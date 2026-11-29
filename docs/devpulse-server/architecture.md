@@ -24,7 +24,7 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 | 存储 | `JdbiRunStore`、`WorkflowStore` | 中央库连接池、workflow head 与不可变 revision |
 | 上下文 | `ServerContext` | 组合根：打开中央库、固定 boot 身份、向资源提供依赖，close 释放 |
 | 接口 | `SystemResource`、`WorkflowResource` | JAX-RS 资源：路径、动词与媒体类型声明在方法上 |
-| 序列化 | `Json` | Jackson 3 record 绑定、`JacksonJsonProvider` 与统一错误体 |
+| 序列化 | `Json` | Jackson 3 record 绑定、`Instant` 固定输出 ISO-8601、`NON_NULL`、`JacksonJsonProvider` 与统一错误体 |
 | 装配 | `ServerBootstrap` | 建 MuServer、装配资源与认证、启动后写状态文件 |
 
 ### 包结构
@@ -95,7 +95,7 @@ The server opens `~/.devpulse/server.mv.db` pooled and migrates it at startup. I
 
 ### Relation to the reference implementation
 
-The layering follows host-helper without its company libraries: a Host check plus a client header instead of zora-sso, and command-line configuration until a second configuration source appears. `ServerContext` plays the role of the reference `AppContext`: one composition root owns the configuration, store and boot identity, and resources receive it; devpulse uses typed accessors instead of a string-keyed bean map because the graph is a single store. The HTTP layer uses MuServer's built-in JAX-RS (`RestHandlerBuilder`): resources declare paths and verbs with `jakarta.ws.rs` annotations, request and response bodies are record DTOs, `Json` is the single Jackson configuration (`NON_NULL` omits optional fields), and `ApiException` maps to the error envelope. The state file remains a tiny fixed object read and written field by field.
+The layering follows host-helper without its company libraries: a Host check plus a client header instead of zora-sso, and command-line configuration until a second configuration source appears. `ServerContext` plays the role of the reference `AppContext`: one composition root owns the configuration, store and boot identity, and resources receive it; devpulse uses typed accessors instead of a string-keyed bean map because the graph is a single store. The HTTP layer uses MuServer's built-in JAX-RS (`RestHandlerBuilder`): resources declare paths and verbs with `jakarta.ws.rs` annotations, request and response bodies are record DTOs, `Json` is the single Jackson configuration (`NON_NULL` omits optional fields, and `Instant` fields are pinned to ISO-8601 strings), and `ApiException` maps to the error envelope. The state file remains a tiny fixed object read and written field by field.
 
 ### Native image
 

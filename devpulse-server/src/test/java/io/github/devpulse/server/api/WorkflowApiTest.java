@@ -14,6 +14,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
@@ -105,6 +106,8 @@ class WorkflowApiTest {
             assertThat(head.get("revision").asInt()).isEqualTo(1);
             assertThat(head.get("hash").asText()).hasSize(64);
             assertThat(head.get("content").asText()).isEqualTo(CONTENT);
+            assertThat(head.get("updatedAt").isTextual()).isTrue();
+            assertThat(Instant.parse(head.get("updatedAt").asText())).isNotNull();
 
             var listed = get(running, "/api/workflows?project=" + encode(directory));
             assertThat(listed.statusCode()).isEqualTo(200);
@@ -168,6 +171,8 @@ class WorkflowApiTest {
             var workflow = tree(revision).get("workflow");
             assertThat(workflow.get("revision").asInt()).isEqualTo(1);
             assertThat(workflow.get("content").asText()).isEqualTo(CONTENT);
+            assertThat(workflow.get("createdAt").isTextual()).isTrue();
+            assertThat(Instant.parse(workflow.get("createdAt").asText())).isNotNull();
             // A revision has no display name; the mapper omits the null rather than sending it.
             assertThat(workflow.has("name")).isFalse();
 
