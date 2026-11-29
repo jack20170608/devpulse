@@ -36,7 +36,7 @@ public final class AuthHandler implements MuHandler {
         response.contentType("application/json");
         response.status(status);
         response.write(
-                Json.write(
+                Json.toJson(
                         new ErrorEnvelope(new ErrorEnvelope.ErrorBody(code, message, null, null))));
     }
 }

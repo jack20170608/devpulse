@@ -70,8 +70,8 @@ public final class ServerBootstrap {
         var rest =
                 RestHandlerBuilder.restHandler(
                                 new SystemResource(context), new WorkflowResource(context))
-                        .addCustomReader(Json.PROVIDER)
-                        .addCustomWriter(Json.PROVIDER)
+                        .addCustomReader(Json.provider())
+                        .addCustomWriter(Json.provider())
                         .addExceptionMapper(ApiException.class, ApiException::response)
                         .addExceptionMapper(
                                 JacksonException.class,

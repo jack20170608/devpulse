@@ -43,7 +43,7 @@ public record ServerState(long pid, int port, String bootId, String version, Ins
             return Optional.empty();
         }
         try {
-            var root = Json.MAPPER.readTree(Files.readString(file, StandardCharsets.UTF_8));
+            var root = Json.parse(Files.readString(file, StandardCharsets.UTF_8));
             return Optional.of(
                     new ServerState(
                             root.get("pid").asLong(),

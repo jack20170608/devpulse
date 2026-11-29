@@ -89,11 +89,11 @@ class WorkflowApiTest {
     }
 
     private String push(String content) {
-        return Json.write(new WorkflowDto.PushRequest(directory.toString(), content, "Build"));
+        return Json.toJson(new WorkflowDto.PushRequest(directory.toString(), content, "Build"));
     }
 
     private static JsonNode tree(HttpResponse<String> response) {
-        return Json.MAPPER.readTree(response.body());
+        return Json.parse(response.body());
     }
 
     @Test
