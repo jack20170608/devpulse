@@ -18,6 +18,7 @@
         <typesafe-config.version>1.4.3</typesafe-config.version>
         <snakeyaml-engine.version>3.2</snakeyaml-engine.version>
         <gson.version>2.13.1</gson.version>
+        <jackson.version>3.2.3</jackson.version>
         <h2.version>2.5.252</h2.version>
         <slf4j-nop.version>2.0.17</slf4j-nop.version>
         <commonmark.version>0.24.0</commonmark.version>
@@ -92,6 +93,16 @@
                 <groupId>com.google.code.gson</groupId>
                 <artifactId>gson</artifactId>
                 <version>${gson.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>tools.jackson.core</groupId>
+                <artifactId>jackson-databind</artifactId>
+                <version>${jackson.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>tools.jackson.jakarta.rs</groupId>
+                <artifactId>jackson-jakarta-rs-json-provider</artifactId>
+                <version>${jackson.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.h2database</groupId>

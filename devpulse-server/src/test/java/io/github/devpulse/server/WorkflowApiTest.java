@@ -2,14 +2,16 @@ package io.github.devpulse.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.google.gson.JsonParser;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Guards the workflow registry API: push creates a revision, a stale base revision is refused with
@@ -52,18 +54,12 @@ class WorkflowApiTest {
     }
 
     private String push(Integer baseRevision, String content) {
-        var base = baseRevision == null ? "" : ",\"baseRevision\":" + baseRevision;
-        return "{\"project\":"
-                + quote(directory.toString())
-                + ",\"content\":"
-                + quote(content)
-                + ",\"name\":\"Build\""
-                + base
-                + "}";
+        return Json.write(
+                new WorkflowDto.PushRequest(directory.toString(), content, "Build", baseRevision));
     }
 
-    private static String quote(String value) {
-        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    private static JsonNode tree(HttpResponse<String> response) {
+        return Json.MAPPER.readTree(response.body());
     }
 
     @Test
@@ -72,31 +68,18 @@ class WorkflowApiTest {
             var pushed = put(running, "/api/workflows/build", push(null, CONTENT));
 
             assertThat(pushed.statusCode()).isEqualTo(200);
-            var head =
-                    JsonParser.parseString(pushed.body())
-                            .getAsJsonObject()
-                            .getAsJsonObject("workflow");
-            assertThat(head.get("revision").getAsInt()).isEqualTo(1);
-            assertThat(head.get("hash").getAsString()).hasSize(64);
-            assertThat(head.get("content").getAsString()).isEqualTo(CONTENT);
+            var head = tree(pushed).get("workflow");
+            assertThat(head.get("revision").asInt()).isEqualTo(1);
+            assertThat(head.get("hash").asText()).hasSize(64);
+            assertThat(head.get("content").asText()).isEqualTo(CONTENT);
 
             var listed = get(running, "/api/workflows?project=" + encode(directory));
             assertThat(listed.statusCode()).isEqualTo(200);
-            assertThat(
-                            JsonParser.parseString(listed.body())
-                                    .getAsJsonObject()
-                                    .getAsJsonArray("workflows"))
-                    .hasSize(1);
+            assertThat(tree(listed).get("workflows").size()).isEqualTo(1);
 
             var detail = get(running, "/api/workflows/build?project=" + encode(directory));
             assertThat(detail.statusCode()).isEqualTo(200);
-            assertThat(
-                            JsonParser.parseString(detail.body())
-                                    .getAsJsonObject()
-                                    .getAsJsonObject("workflow")
-                                    .get("content")
-                                    .getAsString())
-                    .isEqualTo(CONTENT);
+            assertThat(tree(detail).get("workflow").get("content").asText()).isEqualTo(CONTENT);
         }
     }
 
@@ -108,10 +91,9 @@ class WorkflowApiTest {
             var stale = put(running, "/api/workflows/build", push(0, CONTENT));
 
             assertThat(stale.statusCode()).isEqualTo(409);
-            var error =
-                    JsonParser.parseString(stale.body()).getAsJsonObject().getAsJsonObject("error");
-            assertThat(error.get("code").getAsString()).isEqualTo("WORKFLOW_CONFLICT");
-            assertThat(error.get("currentRevision").getAsInt()).isEqualTo(1);
+            var error = tree(stale).get("error");
+            assertThat(error.get("code").asText()).isEqualTo("WORKFLOW_CONFLICT");
+            assertThat(error.get("currentRevision").asInt()).isEqualTo(1);
         }
     }
 
@@ -125,13 +107,29 @@ class WorkflowApiTest {
                     get(running, "/api/workflows/build/revisions?project=" + encode(directory));
 
             assertThat(revisions.statusCode()).isEqualTo(200);
-            var list =
-                    JsonParser.parseString(revisions.body())
-                            .getAsJsonObject()
-                            .getAsJsonArray("revisions");
-            assertThat(list).hasSize(2);
-            assertThat(list.get(0).getAsJsonObject().get("revision").getAsInt()).isEqualTo(2);
-            assertThat(list.get(1).getAsJsonObject().get("revision").getAsInt()).isEqualTo(1);
+            var list = tree(revisions).get("revisions");
+            assertThat(list.size()).isEqualTo(2);
+            assertThat(list.get(0).get("revision").asInt()).isEqualTo(2);
+            assertThat(list.get(1).get("revision").asInt()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void readsAnImmutableRevisionByNumber() throws Exception {
+        try (var running = start()) {
+            put(running, "/api/workflows/build", push(null, CONTENT));
+
+            var revision =
+                    get(
+                            running,
+                            "/api/workflows/build?project=" + encode(directory) + "&revision=1");
+
+            assertThat(revision.statusCode()).isEqualTo(200);
+            var workflow = tree(revision).get("workflow");
+            assertThat(workflow.get("revision").asInt()).isEqualTo(1);
+            assertThat(workflow.get("content").asText()).isEqualTo(CONTENT);
+            // A revision has no display name; the mapper omits the null rather than sending it.
+            assertThat(workflow.has("name")).isFalse();
         }
     }
 
@@ -167,6 +165,6 @@ class WorkflowApiTest {
     }
 
     private static String encode(Path path) {
-        return java.net.URLEncoder.encode(path.toString(), java.nio.charset.StandardCharsets.UTF_8);
+        return URLEncoder.encode(path.toString(), StandardCharsets.UTF_8);
     }
 }

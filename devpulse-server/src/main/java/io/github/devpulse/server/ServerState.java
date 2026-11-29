@@ -1,6 +1,5 @@
 package io.github.devpulse.server;
 
-import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -43,16 +42,14 @@ public record ServerState(long pid, int port, String bootId, String version, Ins
             return Optional.empty();
         }
         try {
-            var root =
-                    JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8))
-                            .getAsJsonObject();
+            var root = Json.MAPPER.readTree(Files.readString(file, StandardCharsets.UTF_8));
             return Optional.of(
                     new ServerState(
-                            root.get("pid").getAsLong(),
-                            root.get("port").getAsInt(),
-                            root.get("bootId").getAsString(),
-                            root.get("version").getAsString(),
-                            Instant.parse(root.get("startedAt").getAsString())));
+                            root.get("pid").asLong(),
+                            root.get("port").asInt(),
+                            root.get("bootId").asText(),
+                            root.get("version").asText(),
+                            Instant.parse(root.get("startedAt").asText())));
         } catch (IOException | RuntimeException exception) {
             return Optional.empty();
         }

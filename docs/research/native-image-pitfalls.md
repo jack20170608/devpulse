@@ -55,6 +55,8 @@ native-image -jar devpulse-cli/target/devpulse.jar -o devpulse-native --no-fallb
 
 **反射式序列化不如手写。** 服务端状态文件刻意手写 JSON，而不是用 Gson 的 record 支持——后者在 native 下需要额外注册。`StatusJson`、`PulseJson`、`DoctorJson` 同样是显式拼装。这个决定值得沿用：**能用显式代码表达的序列化，不要交给反射。**
 
+> **更新（2026-11）：** 服务端 HTTP JSON 已改用 Jackson 3 + MuServer JAX-RS（record DTO）；只有状态文件仍手写。native 已推迟且不作为 server 目标，因此这条不再是 server 的约束，保留作为恢复 native 时的提醒。
+
 **picocli 依赖注解反射。** 每个 `@Command`/`@Option` 都是反射读取。agent 录制能解决，但更稳的是加 `picocli-codegen` 注解处理器，在编译期生成反射配置，新增子命令自动覆盖，不依赖"记得重录"。
 
 **JDBI 与 H2。** `SqlObject` 走动态代理，`RowMapper` 与 record 构造走反射；JDBC 驱动通过 `META-INF/services/java.sql.Driver` 发现。三者都要在元数据里体现，缺一处就是运行期异常。
@@ -185,6 +187,8 @@ native-image -jar devpulse-cli/target/devpulse.jar -o devpulse-native --no-fallb
 ```
 
 **Hand-written serialization beats reflective serialization.** The server state file is deliberately hand-written JSON rather than Gson's record support, which needs extra registration under native. `StatusJson`, `PulseJson` and `DoctorJson` are assembled explicitly the same way. Keep this: **if serialization can be explicit code, do not route it through reflection.**
+
+> **Update (Nov 2026):** the server's HTTP JSON now uses Jackson 3 with MuServer JAX-RS (record DTOs); only the state file remains hand-written. Native is deferred and is not a server goal, so this is no longer a server constraint — it stays as a reminder for resuming native.
 
 **picocli relies on annotation reflection.** Every `@Command`/`@Option` is read reflectively. Agent recording works, but the `picocli-codegen` annotation processor is more robust: it generates the reflection configuration at compile time, so a new subcommand is covered automatically instead of depending on someone remembering to re-record.
 

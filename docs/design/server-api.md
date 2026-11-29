@@ -60,6 +60,8 @@ devpulse server stop     请求优雅停止，超时后退出
 | PUT | `/api/workflows/{id}` | 推送新 revision；`baseRevision` 过期返回 409 |
 | GET | `/api/workflows/{id}/revisions?project=&limit=` | revision 历史（新到旧） |
 
+实现上使用 MuServer 自带的 JAX-RS（`RestHandlerBuilder`）与 Jackson 3：资源用 `jakarta.ws.rs` 注解声明路径与动词，请求/响应体是 record DTO。
+
 workflow 注册表：服务端是 workflow 内容的真相源，项目里的 `.workflow/<id>.yaml` 是数字孪生。`PUT`
 请求体为 `{"project": "...", "content": "<YAML 原文>", "name": "...", "baseRevision": 2}`；每次推送写入
 一条不可变 revision 并前移 head。`baseRevision` 与服务端当前 revision 不一致时返回
@@ -184,6 +186,8 @@ Loopback HTTP/1.1 with JSON and SSE, bound to `127.0.0.1` only, on port 12580 by
 ### 3. Endpoints
 
 Health, doctor, projects, submit a run, list runs, run detail, events, task logs, cancel, plan, stopping a daemon, and the workflow registry. Submission returns `202` with the run id; the plan endpoint shares the run payload but creates no record and executes nothing.
+
+The implementation uses MuServer's built-in JAX-RS (`RestHandlerBuilder`) with Jackson 3: resources declare paths and verbs with `jakarta.ws.rs` annotations, and request/response bodies are record DTOs.
 
 The workflow registry is implemented: `GET /api/workflows`, `GET /api/workflows/{id}` (optionally `revision=`), `PUT /api/workflows/{id}`, and `GET /api/workflows/{id}/revisions`. The server is the source of truth; a project's `.workflow/<id>.yaml` is its twin. A push writes an immutable revision and moves the head. A `baseRevision` that no longer matches the head returns `409 WORKFLOW_CONFLICT` with `currentRevision` and `currentHash`; omitting it overwrites without a precondition.
 

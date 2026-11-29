@@ -79,7 +79,7 @@ Run state lives in `.devpulse/state.mv.db` (H2 via JDBI); `.devpulse/runs/<run-i
 The canonical repository rules are in `.github/copilot-instructions.md`. Key points:
 
 - **Java 21 only**: `release=21` is enforced. Do not use Java 22+ syntax/APIs (unnamed variables `_`, `Stream.gather`, `ScopedValue`, ClassFile API). Prefer records, sealed types/pattern matching/switch expressions, text blocks for prompts, virtual threads for blocking waits, and try-with-resources.
-- **Libraries**: picocli (`@Command`) for CLIs; Typesafe Config for HOCON; SnakeYAML Engine for task YAML. Do not introduce Jackson for configuration mapping.
+- **Libraries**: picocli (`@Command`) for CLIs; Typesafe Config for HOCON; SnakeYAML Engine for task YAML; Jackson 3 for server HTTP JSON (MuServer JAX-RS + record DTOs). Do not introduce Jackson for configuration mapping.
 - **Formatting**: Spotless with google-java-format AOSP style (4-space) runs at `verify`; fix with `mvn spotless:apply`. Do not hand-adjust wrapping/indentation.
 - **Static analysis**: SpotBugs runs at `verify`. Lines prefixed `[ERROR]` in its output are report content, not build failures; judge the gate only by `verify.sh`'s exit code and `BUILD SUCCESS`. Do not suppress warnings to clean the report.
 - **Tests**: test-on-touch — add the smallest test for each change; no repo-wide backfill. Keep test files under 150 lines and put large expected output in `src/test/resources` golden files. Never delete tests, weaken assertions, or add `@Disabled`/`assumeTrue` to make the build green.

@@ -19,13 +19,16 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 |---|---|---|
 | 设置 | `ServerSettings` | 绑定地址、端口、状态文件、doctor 目录、中央库路径 |
 | 路径 | `ServerPaths` | `~/.devpulse` 下 `server.json` 与 `server.mv.db` 的位置 |
-| 认证 | `Auth` | 客户头与 Host 两个纯函数校验 |
+| 认证 | `AuthHandler`、`Auth` | 先于资源执行 Host 与客户头校验，两个纯函数 |
 | 状态 | `ServerState` | `{pid, port, bootId, version, startedAt}` 的读写 |
 | 存储 | `JdbiRunStore`、`WorkflowStore` | 中央库连接池、workflow head 与不可变 revision |
-| 接口 | `WorkflowApi`、`ApiJson`、`ApiError` | workflow 端点、JSON 响应与统一错误信封 |
-| 装配 | `ServerBootstrap` | 建 MuServer、注册路由、守卫每个请求、启动后写状态文件 |
+| 接口 | `SystemResource`、`WorkflowResource` | JAX-RS 资源：路径、动词与媒体类型声明在方法上 |
+| 序列化 | `Json` | Jackson 3 record 绑定、`JacksonJsonProvider` 与统一错误体 |
+| 装配 | `ServerBootstrap` | 建 MuServer、装配 JAX-RS 资源、启动后写状态文件 |
 
 `Auth` 与 `ServerState` 不依赖 socket，可以在没有网络的测试里覆盖。
+
+HTTP 层直接用 MuServer 自带的 JAX-RS（`RestHandlerBuilder`）：资源用 `jakarta.ws.rs` 注解声明路径与动词，请求/响应体是 record DTO，`Json` 是唯一的 Jackson 配置（`NON_NULL` 省略可选字段），`ApiException` 统一映射为错误信封。状态文件仍是固定小对象，字段逐个读写。
 
 ### workflow 注册表
 
@@ -47,7 +50,7 @@ CLI 本地运行把 workflow id、路径与内容 SHA-256 写入 run 记录；`w
 
 ### 原生镜像
 
-服务端在 GraalVM CE 25.0.2 下验证通过（`native.sh --verify` 11 项 + 原生 `server run` 端到端）。状态文件刻意手写 JSON，避免 Gson 的 record 反射；新增命令或 record 后需重新录制反射元数据。
+原生镜像已推迟（`native.sh` 保留但不在发布路径）。上一轮曾在 GraalVM CE 25.0.2 下验证通过（11 项冒烟 + 原生 `server run` 端到端）；恢复时仍需重录反射元数据。服务端不是 native 的优先目标，HTTP JSON 因此采用 Jackson 而不是为反射做规避。
 
 ### 响应与错误
 
@@ -69,11 +72,11 @@ The server opens `~/.devpulse/server.mv.db` pooled and migrates it at startup. I
 
 ### Relation to the reference implementation
 
-The layering follows host-helper without its company libraries: a local token instead of zora-sso, and command-line configuration until a second configuration source appears.
+The layering follows host-helper without its company libraries: a local token instead of zora-sso, and command-line configuration until a second configuration source appears. The HTTP layer uses MuServer's built-in JAX-RS (`RestHandlerBuilder`): resources declare paths and verbs with `jakarta.ws.rs` annotations, request and response bodies are record DTOs, `Json` is the single Jackson configuration (`NON_NULL` omits optional fields), and `ApiException` maps to the error envelope. The state file remains a tiny fixed object read and written field by field.
 
 ### Native image
 
-The server is verified under GraalVM CE 25.0.2 (the native smoke suite plus a native `server run` round trip). The state file is written as plain JSON to avoid Gson record reflection, and new commands or records require re-recording the metadata.
+The native image is deferred (`native.sh` stays but is not on the release path). It was verified once under GraalVM CE 25.0.2 (the smoke suite plus a native `server run` round trip); resuming it still requires re-recording the reflection metadata. The server is not a native priority, which is why its HTTP JSON uses Jackson instead of avoiding reflection.
 
 ### Responses and errors
 

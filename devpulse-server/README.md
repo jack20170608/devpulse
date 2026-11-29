@@ -35,17 +35,18 @@ devpulse server stop         # 请求停止（SIGTERM）
 
 ### 原生镜像
 
-服务端依赖 MuServer（Netty），已在 GraalVM CE 25.0.2（`GRAALVM_HOME` 指向本机 `runtime/graalvm`）下验证：
+服务端依赖 MuServer（Netty）。原生镜像已在 GraalVM CE 25.0.2 下验证过一次，但 **native 已推迟且不作为 server 的目标**（`native.sh` 保留，不在发布路径）：
 
 | 检查 | 结果 |
 |---|---|
 | `bash native.sh --verify` | 11 项冒烟全过（含 MuServer 类链接进镜像） |
 | 原生 `server run` | 启动、写状态文件、`/api/health` 200、缺客户端头 403、`/api/doctor` 正常、`server stop` 退出 |
 
-两点实现约束：
+实现约定：
 
-1. 状态文件**手写 JSON**，不用反射式序列化——Gson 的 record 支持在 native 下需要额外注册。
-2. 新增命令或 record 后，必须用 GraalVM agent 重新录制反射元数据，否则 native 版只在该路径运行时失败。
+1. HTTP JSON 用 Jackson 3：资源是 MuServer JAX-RS 的 record DTO，`JacksonJsonProvider` 同时负责读写。
+2. 状态文件是固定小对象，字段逐个读写。
+3. 若恢复 native，需要重新录制反射元数据；新增 record 也必须在录制路径里覆盖。
 
 ## English
 
@@ -63,6 +64,6 @@ The reference project authenticates with zora-sso because it serves multiple use
 
 ### Native image
 
-The server uses MuServer (Netty) and is verified under GraalVM CE 25.0.2: the native smoke suite passes all eleven checks, and a native `server run` starts, writes its state file, answers `/api/health` (200 with the client header, 403 without), serves `/api/doctor`, and stops on request.
+The server uses MuServer (Netty). The native image was verified once under GraalVM CE 25.0.2, but it is deferred and is not a server goal (`native.sh` stays off the release path).
 
-Two implementation constraints follow: the state file is written as plain JSON rather than through a reflective mapper, and new commands or records require re-recording the reflection metadata with the GraalVM agent — otherwise the native build succeeds and fails only on that path at runtime.
+Implementation notes: HTTP JSON uses Jackson 3 — resources are MuServer JAX-RS record DTOs, with `JacksonJsonProvider` reading and writing. The state file is a tiny fixed object written field by field. Resuming native would require re-recording the reflection metadata, including for new records.
