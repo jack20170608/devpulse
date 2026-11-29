@@ -3,6 +3,7 @@ package io.github.devpulse.server.api;
 import io.github.devpulse.bash.EnvironmentGatherer;
 import io.github.devpulse.server.ServerBootstrap;
 import io.github.devpulse.server.ServerContext;
+import io.muserver.rest.Description;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
@@ -13,6 +14,7 @@ import java.time.Instant;
 import java.util.List;
 
 /** The read-only environment endpoints, matching what {@code devpulse doctor} reports. */
+@Description("Health and environment endpoints.")
 @Path("/api")
 @Produces(MediaType.APPLICATION_JSON)
 public final class SystemResource {
@@ -24,6 +26,7 @@ public final class SystemResource {
 
     @GET
     @Path("/health")
+    @Description("Liveness, build version, boot id, uptime and project directory.")
     public Health health() {
         return new Health(
                 "health",
@@ -40,6 +43,7 @@ public final class SystemResource {
      */
     @GET
     @Path("/doctor")
+    @Description("Bash discovery and external-tool availability for this machine.")
     public Doctor doctor() {
         try {
             var facts = new EnvironmentGatherer().gather(context.settings().directory(), null);

@@ -6,6 +6,7 @@ import io.github.devpulse.storage.JdbiRunStore;
 import io.github.devpulse.storage.ProjectRecord;
 import io.github.devpulse.storage.WorkflowConflictException;
 import io.github.devpulse.storage.WorkflowRecord;
+import io.muserver.rest.Description;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
@@ -27,6 +28,7 @@ import java.util.List;
  * a workflow that does not exist yet. A missing precondition answers 428; a failed one answers 412
  * with the current revision, hash and ETag.
  */
+@Description("Workflow registry: list, read, push and inspect revisions.")
 @Path("/api/workflows")
 @Produces(MediaType.APPLICATION_JSON)
 public final class WorkflowResource {
@@ -43,6 +45,7 @@ public final class WorkflowResource {
     }
 
     @GET
+    @Description("Lists the workflows in a project.")
     public WorkflowDto.ListEnvelope list(@QueryParam("project") String project) {
         var resolved = Projects.resolve(project);
         List<WorkflowDto.Summary> workflows =
@@ -54,6 +57,7 @@ public final class WorkflowResource {
 
     @GET
     @Path("/{id}")
+    @Description("Reads the current head or a numbered revision, with its ETag.")
     public Response get(
             @PathParam("id") String id,
             @QueryParam("project") String project,
@@ -72,6 +76,7 @@ public final class WorkflowResource {
 
     @GET
     @Path("/{id}/revisions/{revision}")
+    @Description("Reads one numbered revision.")
     public Response getRevision(
             @PathParam("id") String id,
             @PathParam("revision") String revision,
@@ -83,6 +88,7 @@ public final class WorkflowResource {
     @PUT
     @Path("/{id}")
     @Consumes(MediaType.APPLICATION_JSON)
+    @Description("Pushes a revision; requires If-Match or If-None-Match: *.")
     public Response push(
             @PathParam("id") String id,
             WorkflowDto.PushRequest body,
@@ -141,6 +147,7 @@ public final class WorkflowResource {
 
     @GET
     @Path("/{id}/revisions")
+    @Description("Lists recent revisions, newest first.")
     public WorkflowDto.RevisionEnvelope revisions(
             @PathParam("id") String id,
             @QueryParam("project") String project,

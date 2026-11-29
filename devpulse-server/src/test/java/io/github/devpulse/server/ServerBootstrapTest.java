@@ -117,6 +117,33 @@ class ServerBootstrapTest {
     }
 
     @Test
+    void servesTheOpenApiDocumentWithoutCredentials() throws Exception {
+        var settings =
+                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
+
+        try (var running = start(settings)) {
+            var spec = getByToken(running, "/openapi.json");
+
+            assertThat(spec.statusCode()).isEqualTo(200);
+            assertThat(spec.body())
+                    .contains("\"openapi\"")
+                    .contains("devpulse server API")
+                    .contains("/api/health")
+                    .contains("/api/workflows")
+                    .contains("/api/workflows/{id}")
+                    .contains("devpulse_session")
+                    .contains("X-Devpulse-Client")
+                    .contains("\"security\"");
+
+            var page = getByToken(running, "/openapi.html");
+            assertThat(page.statusCode()).isEqualTo(200);
+
+            // The documentation is public; the API it describes is not.
+            assertThat(get(running, "/api/health", null).statusCode()).isEqualTo(401);
+        }
+    }
+
+    @Test
     void recordsItsPortInTheStateFile() throws Exception {
         var stateFile = directory.resolve("server.json");
         var settings = new ServerSettings("127.0.0.1", 0, stateFile, directory);

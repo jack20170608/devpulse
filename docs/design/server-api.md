@@ -63,6 +63,15 @@ devpulse server stop     请求优雅停止，超时后退出
 | PUT | `/api/workflows/{id}` | 推送新 revision；`If-Match` 更新、`If-None-Match: *` 创建，缺失 428 |
 | GET | `/api/workflows/{id}/revisions?project=&limit=` | revision 历史（新到旧） |
 
+OpenAPI 契约由 MuServer 从 JAX-RS 注解生成，公开在：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/openapi.json` | OpenAPI 3.0 文档；包含 paths、参数与两种安全方案 |
+| GET | `/openapi.html` | 浏览器查看/试用；同样只做 Host 校验，不走 token/Cookie |
+
+生成结果目前是**基础契约**：path、方法、query/path/header 参数、描述和安全方案已经可用；record DTO 的 schema 仍是通用 object，412/428 等错误响应与 `ETag` 响应头尚未显式建模。后续如果生成质量不够，会转成手写 spec + contract test。
+
 实现上使用 MuServer 自带的 JAX-RS（`RestHandlerBuilder`）与 Jackson 3：资源用 `jakarta.ws.rs` 注解声明路径与动词，请求/响应体是 record DTO。单资源 `GET` 返回 `ETag`（内容 SHA-256）；`PUT` 使用 HTTP 原生乐观锁：`If-Match` 更新、`If-None-Match: *` 创建，前置条件失败返回 `412 PRECONDITION_FAILED` 并附带当前 `ETag/currentRevision/currentHash`，缺失前置条件返回 `428 PRECONDITION_REQUIRED`。
 
 workflow 注册表：服务端是 workflow 内容的真相源，项目里的 `.workflow/<id>.yaml` 是数字孪生。`PUT`

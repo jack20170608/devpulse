@@ -19,6 +19,7 @@
 | Host 校验 | 只接受 `127.0.0.1:<port>`、`localhost:<port>`、`[::1]:<port>` |
 | 端口 | 默认 **12580**；被占用时报错并提示 `--port` |
 | 状态文件 | `{pid, port, bootId, version, startedAt}`，`devpulse server status` 读取 |
+| OpenAPI | `GET /openapi.json`、`GET /openapi.html`；Host 校验通过即可访问 |
 
 ### 认证为何不用 SSO
 

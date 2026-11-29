@@ -45,6 +45,11 @@ public final class AuthHandler implements MuHandler {
             write(response, 400, "BAD_HOST", "The Host header does not name this server.");
             return true;
         }
+        var requestPath = request.uri().getPath();
+        if (requestPath != null && requestPath.startsWith("/openapi.")) {
+            // The generated contract and its viewer are read-only; the Host check still applies.
+            return false;
+        }
         var presented = request.query().get(TOKEN_PARAM);
         if (presented != null) {
             if (!SessionTokens.matches(token, presented)) {

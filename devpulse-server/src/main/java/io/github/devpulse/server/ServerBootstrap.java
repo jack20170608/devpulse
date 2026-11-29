@@ -1,5 +1,12 @@
 package io.github.devpulse.server;
 
+import static io.muserver.openapi.ComponentsObjectBuilder.componentsObject;
+import static io.muserver.openapi.InfoObjectBuilder.infoObject;
+import static io.muserver.openapi.OpenAPIObjectBuilder.openAPIObject;
+import static io.muserver.openapi.SecurityRequirementObjectBuilder.securityRequirementObject;
+import static io.muserver.openapi.SecuritySchemeObjectBuilder.securitySchemeObject;
+import static io.muserver.openapi.ServerObjectBuilder.serverObject;
+
 import io.github.devpulse.server.api.SystemResource;
 import io.github.devpulse.server.api.WorkflowResource;
 import io.github.devpulse.server.http.ApiException;
@@ -13,6 +20,8 @@ import io.muserver.rest.RestHandlerBuilder;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -93,7 +102,79 @@ public final class ServerBootstrap {
                                                         400,
                                                         "USAGE",
                                                         "The request body must be one JSON object.")
-                                                .response());
+                                                .response())
+                        .withOpenApiJsonUrl("/openapi.json")
+                        .withOpenApiHtmlUrl("/openapi.html")
+                        .withOpenApiDocument(
+                                openAPIObject()
+                                        .withInfo(
+                                                infoObject()
+                                                        .withTitle("devpulse server API")
+                                                        .withDescription(
+                                                                "Loopback API for health, environment"
+                                                                        + " checks and the workflow"
+                                                                        + " registry.")
+                                                        .withVersion(VERSION)
+                                                        .build())
+                                        .withServers(
+                                                List.of(
+                                                        serverObject()
+                                                                .withUrl("http://127.0.0.1:12580")
+                                                                .withDescription(
+                                                                        "Default loopback endpoint;"
+                                                                                + " the actual port is in"
+                                                                                + " the server state file.")
+                                                                .build()))
+                                        .withComponents(
+                                                componentsObject()
+                                                        .withSecuritySchemes(
+                                                                Map.of(
+                                                                        "sessionCookie",
+                                                                        securitySchemeObject()
+                                                                                .withType("apiKey")
+                                                                                .withIn("cookie")
+                                                                                .withName(
+                                                                                        "devpulse_session")
+                                                                                .withDescription(
+                                                                                        "Browser"
+                                                                                                + " session"
+                                                                                                + " cookie set"
+                                                                                                + " by the"
+                                                                                                + " boot-token"
+                                                                                                + " URL;"
+                                                                                                + " the token"
+                                                                                                + " URL is the"
+                                                                                                + " first visit.")
+                                                                                .build(),
+                                                                        "clientHeader",
+                                                                        securitySchemeObject()
+                                                                                .withType("apiKey")
+                                                                                .withIn("header")
+                                                                                .withName(
+                                                                                        "X-Devpulse-Client")
+                                                                                .withDescription(
+                                                                                        "CLI/script"
+                                                                                                + " client"
+                                                                                                + " header;"
+                                                                                                + " any"
+                                                                                                + " non-blank"
+                                                                                                + " value.")
+                                                                                .build()))
+                                                        .build())
+                                        .withSecurity(
+                                                List.of(
+                                                        securityRequirementObject()
+                                                                .withRequirements(
+                                                                        Map.of(
+                                                                                "sessionCookie",
+                                                                                List.of()))
+                                                                .build(),
+                                                        securityRequirementObject()
+                                                                .withRequirements(
+                                                                        Map.of(
+                                                                                "clientHeader",
+                                                                                List.of()))
+                                                                .build())));
         MuServer server;
         try {
             server =

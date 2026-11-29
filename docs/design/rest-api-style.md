@@ -122,7 +122,7 @@
 | 错误模型 | `{"error":{"code","message",...}}` | 保持；补 `requestId`，需要时再迁 RFC 9457 |
 | 分页 | `limit` | `limit` + `after` 游标 |
 | 版本化 | `/api` 无版本 | 只做加法；对外前再决定 `/v1` |
-| OpenAPI | 未生成 | MuServer 生成 `/openapi.json` + contract test |
+| OpenAPI | 已生成 `/openapi.json` + `/openapi.html` | 补齐 record schema、错误响应与 ETag header，并加 contract test |
 | 幂等 | `PUT` 幂等 | `POST /api/runs` 增加 `Idempotency-Key` |
 
 ### 13. 明确不做
@@ -199,7 +199,7 @@ An internal tool may skip `/v1`; before exposing it, decide between a URI prefix
 | Error model | `{"error":{"code","message",...}}` | Keep; add `requestId`; move to RFC 9457 only if needed |
 | Paging | `limit` | `limit` + `after` cursor |
 | Versioning | `/api` unversioned | Additive only; decide `/v1` before external exposure |
-| OpenAPI | Not generated | Serve `/openapi.json` and add contract tests |
+| OpenAPI | `/openapi.json` and `/openapi.html` served | Fill in record schemas, error responses and ETag headers; add contract tests |
 | Idempotency | `PUT` is idempotent | `POST /api/runs` accepts `Idempotency-Key` |
 
 ### 13. Explicitly out of scope
