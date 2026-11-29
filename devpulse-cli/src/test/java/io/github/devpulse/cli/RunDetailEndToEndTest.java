@@ -60,7 +60,7 @@ class RunDetailEndToEndTest {
         try (var writer = new RunHistory(directory).begin("dev", graph.build(), 2, manifest)) {
             writer.started("build");
             try (var log = writer.openLog("build")) {
-                log.write("build finished\n");
+                log.transcript().write("build finished\n");
             }
             writer.completed("build", RunHistory.State.SUCCESS, 0, null, Instant.now());
             writer.started("server");

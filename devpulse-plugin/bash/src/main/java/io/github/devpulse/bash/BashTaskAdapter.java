@@ -7,7 +7,6 @@ import java.io.BufferedWriter;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
@@ -79,11 +78,11 @@ public final class BashTaskAdapter {
             }
             try (var taskLog =
                     history == null
-                            ? new BufferedWriter(Writer.nullWriter())
+                            ? TaskLog.discard()
                             : history.openLog(name, context.attempt() > 1)) {
                 context.checkCancelled();
                 var process = bash.script(directory).redirectErrorStream(true).start();
-                log(name, "Started.");
+                event(taskLog, name, "INFO", "Started.");
                 return waitFor(name, command, context, process, taskLog);
             }
         } catch (IOException exception) {
@@ -99,17 +98,14 @@ public final class BashTaskAdapter {
     }
 
     private int waitFor(
-            String name,
-            String command,
-            TaskContext context,
-            Process process,
-            BufferedWriter taskLog)
+            String name, String command, TaskContext context, Process process, TaskLog taskLog)
             throws IOException, InterruptedException, ExecutionException, ExitFailure {
+        var transcript = taskLog.transcript();
         var io = Executors.newVirtualThreadPerTaskExecutor();
         try {
             var output =
                     io.submit(() -> {
-                        readOutput(name, context, process, taskLog);
+                        readOutput(name, context, process, transcript);
                         return null;
                     });
             var input =
@@ -135,7 +131,8 @@ public final class BashTaskAdapter {
                     }
                 }
             }
-            log(name, "Finished with exit code " + code + ".");
+            var level = code == 0 ? "INFO" : "ERROR";
+            event(taskLog, name, level, "Finished with exit code " + code + ".");
             if (code != 0) {
                 throw new ExitFailure(code);
             }
@@ -149,14 +146,17 @@ public final class BashTaskAdapter {
 
     private DagDaemon.Handle<ProcessHandle> start(BashTaskDefinition task, TaskContext context)
             throws IOException, InterruptedException {
-        try {
+        try (var taskLog =
+                history == null
+                        ? TaskLog.discard()
+                        : history.openLog(task.name(), context.attempt() > 1)) {
             context.checkCancelled();
             if (history != null) {
                 history.started(task.name());
             }
             context.checkCancelled();
             var handle = daemons.start(task, context.daemonOptions(), context.attempt());
-            log(task.name(), "Daemon started; waiting for readiness.");
+            event(taskLog, task.name(), "INFO", "Daemon started; waiting for readiness.");
             return new DagDaemon.Handle<>() {
                 @Override
                 public ProcessHandle value() {
@@ -180,7 +180,7 @@ public final class BashTaskAdapter {
     }
 
     private void readOutput(
-            String name, TaskContext context, Process process, BufferedWriter taskLog)
+            String name, TaskContext context, Process process, BufferedWriter transcript)
             throws IOException, InterruptedException {
         try (var stream = process.getInputStream();
                 var line = new ByteArrayOutputStream()) {
@@ -213,14 +213,14 @@ public final class BashTaskAdapter {
                     }
                     previousCarriageReturn = buffer[index] == '\r';
                     if (buffer[index] == '\n' || previousCarriageReturn) {
-                        writeLine(name, taskLog, line);
+                        writeLine(name, transcript, line);
                     } else {
                         line.write(buffer[index]);
                     }
                 }
             }
             if (line.size() > 0) {
-                writeLine(name, taskLog, line);
+                writeLine(name, transcript, line);
             }
         } catch (IOException exception) {
             context.failRun(exception);
@@ -228,14 +228,14 @@ public final class BashTaskAdapter {
         }
     }
 
-    private void writeLine(String task, BufferedWriter taskLog, ByteArrayOutputStream bytes)
+    private void writeLine(String task, BufferedWriter transcript, ByteArrayOutputStream bytes)
             throws IOException {
         var line = bytes.toString(StandardCharsets.UTF_8);
         bytes.reset();
-        log(task, line);
-        taskLog.write(line);
-        taskLog.newLine();
-        taskLog.flush();
+        transcript.write(line);
+        transcript.newLine();
+        transcript.flush();
+        console(task, line);
     }
 
     private void terminate(ProcessHandle process) {
@@ -248,7 +248,13 @@ public final class BashTaskAdapter {
         }
     }
 
-    private void log(String task, String message) {
+    private void event(TaskLog taskLog, String task, String level, String message)
+            throws IOException {
+        taskLog.event(level, message);
+        console(task, message);
+    }
+
+    private void console(String task, String message) {
         synchronized (out) {
             out.println("[" + task + "] " + message);
             out.flush();

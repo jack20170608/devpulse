@@ -20,7 +20,7 @@
 
 ### 依赖倒置：`TaskHistory`
 
-执行器需要写运行记录，但运行记录由 `devpulse-execution` 实现。若执行器直接依赖它，会形成 `execution → bash → execution` 的环。因此本模块定义 `TaskHistory`（`id`、`directory`、`taskId`、`started`、`openLog`、`processExited`），`devpulse-execution` 的 `RunHistory.Writer` 实现它。执行器只看见这个接缝，可以用别的记录实现替换，也可以在没有历史的情况下运行。
+执行器需要写运行记录，但运行记录由 `devpulse-execution` 实现。若执行器直接依赖它，会形成 `execution → bash → execution` 的环。因此本模块定义 `TaskHistory`（`id`、`directory`、`taskId`、`started`、`openLog`、`processExited`），`devpulse-execution` 的 `RunHistory.Writer` 实现它。`openLog` 返回 `TaskLog`：`transcript()` 是命令原始输出，`event()` 是该任务独立的事件流；执行器只看见这个接缝，可以用别的记录实现替换，也可以在没有历史的情况下运行。
 
 ### Bash 基础组件（`BashShell.java`）
 
@@ -61,7 +61,7 @@
 
 ### Dependency inversion: `TaskHistory`
 
-The executor has to record runs, but the run record belongs to `devpulse-execution`. Depending on it directly would create `execution → bash → execution`. This module therefore defines `TaskHistory` (`id`, `directory`, `taskId`, `started`, `openLog`, `processExited`) and `RunHistory.Writer` in `devpulse-execution` implements it. The executor sees only this seam, so another recorder can replace it, and the executor can also run without history.
+The executor has to record runs, but the run record belongs to `devpulse-execution`. Depending on it directly would create `execution → bash → execution`. This module therefore defines `TaskHistory` (`id`, `directory`, `taskId`, `started`, `openLog`, `processExited`) and `RunHistory.Writer` in `devpulse-execution` implements it. `openLog` returns a `TaskLog`: `transcript()` is the raw command output and `event()` is the task's separate event stream. The executor sees only this seam, so another recorder can replace it, and the executor can also run without history.
 
 ### Bash component (`BashShell.java`)
 

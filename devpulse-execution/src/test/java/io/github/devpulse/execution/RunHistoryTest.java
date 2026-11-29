@@ -95,6 +95,34 @@ class RunHistoryTest {
         assertThat(new RunHistory(project).plan(id).workflow()).isEqualTo(workflow);
     }
 
+    @Test
+    void writesTheTranscriptAndEventsToSeparateFiles(@TempDir Path project) throws IOException {
+        Files.createDirectories(project.resolve(".devpulse"));
+        var graph = DagGraph.builder();
+        graph.node(TaskKey.of("build", Integer.class), List.of());
+        String id;
+        try (var writer = new RunHistory(project).begin("build", graph.build(), 1)) {
+            id = writer.id();
+            writer.started("build");
+            try (var log = writer.openLog("build", false)) {
+                log.transcript().write("hello from bash\n");
+                log.transcript().flush();
+                log.event("INFO", "Started.");
+                log.event("ERROR", "Finished with exit code 1.");
+            }
+            writer.completed("build", RunHistory.State.FAILED, 1, "exit 1", Instant.now());
+            writer.ended(RunHistory.State.FAILED);
+        }
+
+        var task = new RunHistory(project).get(id).snapshot().tasks().getFirst();
+        var logs = project.resolve(".devpulse").resolve("runs").resolve(id).resolve("logs");
+        assertThat(Files.readString(logs.resolve(task.id() + ".log")))
+                .isEqualTo("hello from bash\n");
+        var events = Files.readString(logs.resolve(task.id() + ".events.log"));
+        assertThat(events).contains("INFO Started.").contains("ERROR Finished with exit code 1.");
+        assertThat(events).doesNotContain("hello from bash");
+    }
+
     private static TaskRecord task(String runId, String name, List<String> needs) {
         return new TaskRecord(
                 runId,

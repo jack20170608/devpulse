@@ -15,6 +15,7 @@ import com.typesafe.config.ConfigResolveOptions;
 import com.typesafe.config.ConfigSyntax;
 import com.typesafe.config.ConfigValueFactory;
 import io.github.devpulse.bash.TaskHistory;
+import io.github.devpulse.bash.TaskLog;
 import io.github.devpulse.core.dag.DagDaemon;
 import io.github.devpulse.core.dag.DagGraph;
 import io.github.devpulse.storage.DaemonRecord;
@@ -23,7 +24,6 @@ import io.github.devpulse.storage.ProjectRecord;
 import io.github.devpulse.storage.RunRecord;
 import io.github.devpulse.storage.RunStore;
 import io.github.devpulse.storage.TaskRecord;
-import java.io.BufferedWriter;
 import java.io.File;
 import java.io.IOException;
 import java.net.URL;
@@ -79,6 +79,11 @@ public final class RunHistory {
 
         public String logPath() {
             return "logs/" + id + ".log";
+        }
+
+        /** Framework events for this task, kept apart from the raw transcript. */
+        public String eventLogPath() {
+            return "logs/" + id + ".events.log";
         }
 
         private TaskState finish(State result, Instant time, Integer code, String reason) {
@@ -734,17 +739,32 @@ public final class RunHistory {
             saveTask(name);
         }
 
-        public synchronized BufferedWriter openLog(String name) throws IOException {
+        public synchronized TaskLog openLog(String name) throws IOException {
             return openLog(name, false);
         }
 
         @Override
-        public synchronized BufferedWriter openLog(String name, boolean append) throws IOException {
-            return Files.newBufferedWriter(
-                    directory.resolve(task(name).logPath()),
-                    StandardCharsets.UTF_8,
-                    append ? StandardOpenOption.APPEND : StandardOpenOption.CREATE_NEW,
-                    StandardOpenOption.WRITE);
+        public synchronized TaskLog openLog(String name, boolean append) throws IOException {
+            var task = task(name);
+            var options =
+                    append
+                            ? new java.nio.file.OpenOption[] {
+                                StandardOpenOption.CREATE,
+                                StandardOpenOption.APPEND,
+                                StandardOpenOption.WRITE
+                            }
+                            : new java.nio.file.OpenOption[] {
+                                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE
+                            };
+            var transcript =
+                    Files.newBufferedWriter(
+                            directory.resolve(task.logPath()), StandardCharsets.UTF_8, options);
+            var events =
+                    Files.newBufferedWriter(
+                            directory.resolve(task.eventLogPath()),
+                            StandardCharsets.UTF_8,
+                            options);
+            return new TaskLogSink(transcript, events);
         }
 
         public synchronized void processExited(String name, int exitCode) throws IOException {

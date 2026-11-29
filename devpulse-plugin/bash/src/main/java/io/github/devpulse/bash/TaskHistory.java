@@ -1,6 +1,5 @@
 package io.github.devpulse.bash;
 
-import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.file.Path;
 
@@ -26,8 +25,8 @@ public interface TaskHistory {
     /** Records that a task started. */
     void started(String name) throws IOException;
 
-    /** Opens a task log; {@code append} keeps output from an earlier attempt. */
-    BufferedWriter openLog(String name, boolean append) throws IOException;
+    /** Opens a task's transcript and event streams; {@code append} keeps an earlier attempt. */
+    TaskLog openLog(String name, boolean append) throws IOException;
 
     /** Records that a task's process exited with {@code exitCode}. */
     void processExited(String name, int exitCode) throws IOException;

@@ -28,7 +28,7 @@ devpulse-storage ──┘                       └─→ devpulse-server
 
 - `PulseConfiguration` 只做"读取与校验"，不执行；`PulsePlan` 只做"解析与闭包"，不调度。
 - `RunService.execute` 是唯一的执行入口：它绑定 `BashTaskAdapter`、创建 `WorkflowRun`、安装取消钩子、写入复用索引。
-- `RunHistory` 是运行记录的唯一写入者，并实现 `devpulse-plugin/bash` 的 `TaskHistory` 接缝；这样执行器不必依赖本模块。
+- `RunHistory` 是运行记录的唯一写入者，并实现 `devpulse-plugin/bash` 的 `TaskHistory` 接缝；这样执行器不必依赖本模块。`TaskLogSink` 把一个任务的原始 transcript 与事件流分成两个文件：`logs/<task>.log` 和 `logs/<task>.events.log`。
 - `PlanManifest` 记录一次运行不可变的输入与指纹，`WorkflowRun` 只消费 `DagRun` 事件并汇总结果。
 - 取消语义由 `RunService` 内的 shutdown hook 维护；调用方无需关心。
 
@@ -64,7 +64,7 @@ devpulse-storage ──┘                       └─→ devpulse-server
 
 - `PulseConfiguration` reads and validates only; `PulsePlan` resolves and computes closure only.
 - `RunService.execute` is the single execution entry point: it binds `BashTaskAdapter`, creates `WorkflowRun`, installs the cancellation hook, and writes the reuse index.
-- `RunHistory` is the only writer of run records and implements the `TaskHistory` seam from `devpulse-plugin/bash`, so the executor never depends on this module.
+- `RunHistory` is the only writer of run records and implements the `TaskHistory` seam from `devpulse-plugin/bash`, so the executor never depends on this module. `TaskLogSink` keeps a task's raw transcript and event stream in separate files: `logs/<task>.log` and `logs/<task>.events.log`.
 - `PlanManifest` records a run's immutable inputs and fingerprints, and `WorkflowRun` only consumes `DagRun` events and summarises the result.
 - Cancellation semantics live inside `RunService`; callers do not manage the hook.
 
