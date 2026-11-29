@@ -22,11 +22,12 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 | 认证 | `AuthHandler`、`Auth` | 先于资源执行 Host 与客户头校验，两个纯函数 |
 | 状态 | `ServerState` | `{pid, port, bootId, version, startedAt}` 的读写 |
 | 存储 | `JdbiRunStore`、`WorkflowStore` | 中央库连接池、workflow head 与不可变 revision |
+| 上下文 | `ServerContext` | 组合根：打开中央库、固定 boot 身份、向资源提供依赖，close 释放 |
 | 接口 | `SystemResource`、`WorkflowResource` | JAX-RS 资源：路径、动词与媒体类型声明在方法上 |
 | 序列化 | `Json` | Jackson 3 record 绑定、`JacksonJsonProvider` 与统一错误体 |
-| 装配 | `ServerBootstrap` | 建 MuServer、装配 JAX-RS 资源、启动后写状态文件 |
+| 装配 | `ServerBootstrap` | 建 MuServer、装配资源与认证、启动后写状态文件 |
 
-`Auth` 与 `ServerState` 不依赖 socket，可以在没有网络的测试里覆盖。
+`Auth` 与 `ServerState` 不依赖 socket，可以在没有网络的测试里覆盖。`ServerContext` 参考 host-helper 的 `AppContext`：集中持有配置、存储与启动信息并管理生命周期；devpulse 用显式字段而不是 string-keyed bean map，因为依赖图只有一个 store，类型化访问更直接。
 
 HTTP 层直接用 MuServer 自带的 JAX-RS（`RestHandlerBuilder`）：资源用 `jakarta.ws.rs` 注解声明路径与动词，请求/响应体是 record DTO，`Json` 是唯一的 Jackson 配置（`NON_NULL` 省略可选字段），`ApiException` 统一映射为错误信封。状态文件仍是固定小对象，字段逐个读写。
 
@@ -72,7 +73,7 @@ The server opens `~/.devpulse/server.mv.db` pooled and migrates it at startup. I
 
 ### Relation to the reference implementation
 
-The layering follows host-helper without its company libraries: a local token instead of zora-sso, and command-line configuration until a second configuration source appears. The HTTP layer uses MuServer's built-in JAX-RS (`RestHandlerBuilder`): resources declare paths and verbs with `jakarta.ws.rs` annotations, request and response bodies are record DTOs, `Json` is the single Jackson configuration (`NON_NULL` omits optional fields), and `ApiException` maps to the error envelope. The state file remains a tiny fixed object read and written field by field.
+The layering follows host-helper without its company libraries: a local token instead of zora-sso, and command-line configuration until a second configuration source appears. `ServerContext` plays the role of the reference `AppContext`: one composition root owns the configuration, store and boot identity, and resources receive it; devpulse uses typed accessors instead of a string-keyed bean map because the graph is a single store. The HTTP layer uses MuServer's built-in JAX-RS (`RestHandlerBuilder`): resources declare paths and verbs with `jakarta.ws.rs` annotations, request and response bodies are record DTOs, `Json` is the single Jackson configuration (`NON_NULL` omits optional fields), and `ApiException` maps to the error envelope. The state file remains a tiny fixed object read and written field by field.
 
 ### Native image
 

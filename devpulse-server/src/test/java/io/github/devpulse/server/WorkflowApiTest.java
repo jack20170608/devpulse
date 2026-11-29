@@ -24,12 +24,13 @@ class WorkflowApiTest {
 
     private ServerBootstrap.Running start() throws Exception {
         return ServerBootstrap.start(
-                new ServerSettings(
-                        "127.0.0.1",
-                        0,
-                        directory.resolve("server.json"),
-                        directory,
-                        directory.resolve("server.mv.db")));
+                ServerContext.open(
+                        new ServerSettings(
+                                "127.0.0.1",
+                                0,
+                                directory.resolve("server.json"),
+                                directory,
+                                directory.resolve("server.mv.db"))));
     }
 
     private HttpResponse<String> get(ServerBootstrap.Running running, String path)

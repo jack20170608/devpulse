@@ -18,7 +18,7 @@
 | [`devpulse-plugin/bash`](devpulse-plugin/bash/architecture.md) | Bash 执行插件：进程执行、Daemon 管理、环境采集与 `TaskHistory` 接缝 |
 | [`devpulse-storage`](design/relational-storage.md) | 运行状态的关系型存储、schema 迁移与复用索引 |
 | [`devpulse-execution`](devpulse-execution/architecture.md) | 执行内核：配置解析、计划、指纹、运行编排与运行记录 |
-| [`devpulse-server`](devpulse-server/architecture.md) | 本地服务端：回环 HTTP、token 认证与健康/环境端点 |
+| [`devpulse-server`](devpulse-server/architecture.md) | 本地服务端：回环 HTTP、JAX-RS + Jackson、workflow 注册表与健康/环境端点 |
 | [`devpulse-cli`](devpulse-cli/architecture.md) | 统一 CLI：入口装配、Pulse 命令与呈现 |
 | [`devpulse-tools/jira`](devpulse-tools/jira/architecture.md) | Jira REST、连接配置与内容转换 |
 | [`devpulse-dist`](devpulse-dist/architecture.md) | 工具归档、校验与安装 |
@@ -57,7 +57,7 @@ The former monolithic architecture document has been split by Maven module; this
 | [`devpulse-plugin/bash`](devpulse-plugin/bash/architecture.md) | Bash execution plugin: process execution, daemons, environment collection, and the `TaskHistory` seam |
 | [`devpulse-storage`](design/relational-storage.md) | Relational run state, schema migrations, and the reuse index |
 | [`devpulse-execution`](devpulse-execution/architecture.md) | Execution kernel: configuration, plan, fingerprints, run orchestration, and run records |
-| [`devpulse-server`](devpulse-server/architecture.md) | Local server: loopback HTTP, token auth, health and environment endpoints |
+| [`devpulse-server`](devpulse-server/architecture.md) | Local server: loopback HTTP, JAX-RS + Jackson, workflow registry, health and environment endpoints |
 | [`devpulse-cli`](devpulse-cli/architecture.md) | Unified CLI: entry assembly, Pulse commands, and presentation |
 | [`devpulse-tools/jira`](devpulse-tools/jira/architecture.md) | Jira REST, connection configuration, and content conversion |
 | [`devpulse-dist`](devpulse-dist/architecture.md) | Tool archives, checksums, and installation |

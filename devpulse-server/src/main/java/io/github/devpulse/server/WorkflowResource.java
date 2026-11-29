@@ -36,8 +36,8 @@ public final class WorkflowResource {
 
     private final JdbiRunStore store;
 
-    public WorkflowResource(JdbiRunStore store) {
-        this.store = store;
+    public WorkflowResource(ServerContext context) {
+        this.store = context.store();
     }
 
     @GET

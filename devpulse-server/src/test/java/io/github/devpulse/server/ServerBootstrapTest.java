@@ -17,6 +17,10 @@ import org.junit.jupiter.api.io.TempDir;
 class ServerBootstrapTest {
     @TempDir Path directory;
 
+    private static ServerBootstrap.Running start(ServerSettings settings) throws Exception {
+        return ServerBootstrap.start(ServerContext.open(settings));
+    }
+
     private static HttpResponse<String> get(ServerBootstrap.Running running, String path)
             throws Exception {
         return get(running, path, "test");
@@ -39,7 +43,7 @@ class ServerBootstrapTest {
         var settings =
                 new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
 
-        try (var running = ServerBootstrap.start(settings)) {
+        try (var running = start(settings)) {
             var response = get(running, "/api/health");
 
             assertThat(response.statusCode()).isEqualTo(200);
@@ -53,7 +57,7 @@ class ServerBootstrapTest {
         var settings =
                 new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
 
-        try (var running = ServerBootstrap.start(settings)) {
+        try (var running = start(settings)) {
             var response = get(running, "/api/health", null);
 
             assertThat(response.statusCode()).isEqualTo(403);
@@ -66,7 +70,7 @@ class ServerBootstrapTest {
         var stateFile = directory.resolve("server.json");
         var settings = new ServerSettings("127.0.0.1", 0, stateFile, directory);
 
-        try (var running = ServerBootstrap.start(settings)) {
+        try (var running = start(settings)) {
             var state = ServerState.read(stateFile).orElseThrow();
 
             assertThat(state.port()).isEqualTo(running.port());

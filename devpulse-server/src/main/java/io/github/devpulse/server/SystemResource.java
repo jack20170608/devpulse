@@ -14,14 +14,10 @@ import java.util.List;
 @Path("/api")
 @Produces(MediaType.APPLICATION_JSON)
 public final class SystemResource {
-    private final String bootId;
-    private final Instant startedAt;
-    private final java.nio.file.Path directory;
+    private final ServerContext context;
 
-    public SystemResource(String bootId, Instant startedAt, java.nio.file.Path directory) {
-        this.bootId = bootId;
-        this.startedAt = startedAt;
-        this.directory = directory;
+    public SystemResource(ServerContext context) {
+        this.context = context;
     }
 
     @GET
@@ -30,10 +26,10 @@ public final class SystemResource {
         return new Health(
                 "health",
                 ServerBootstrap.VERSION,
-                bootId,
-                Duration.between(startedAt, Instant.now()).toMillis(),
+                context.bootId(),
+                Duration.between(context.startedAt(), Instant.now()).toMillis(),
                 ProcessHandle.current().pid(),
-                directory.toString());
+                context.settings().directory().toString());
     }
 
     /**
@@ -44,7 +40,7 @@ public final class SystemResource {
     @Path("/doctor")
     public Doctor doctor() {
         try {
-            var facts = new EnvironmentGatherer().gather(directory, null);
+            var facts = new EnvironmentGatherer().gather(context.settings().directory(), null);
             var environment =
                     new Environment(
                             facts.os(), facts.javaVersion(), facts.bash().executable().toString());

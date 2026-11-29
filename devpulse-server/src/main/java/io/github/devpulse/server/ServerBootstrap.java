@@ -1,21 +1,22 @@
 package io.github.devpulse.server;
 
-import io.github.devpulse.storage.JdbiRunStore;
 import io.muserver.MuServer;
 import io.muserver.MuServerBuilder;
 import io.muserver.rest.RestHandlerBuilder;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
 
 /**
- * Builds the loopback HTTP server: MuServer's JAX-RS layer serves the environment endpoints and the
- * workflow registry, an {@link AuthHandler} guards every request first, and a state file records
- * the port the OS assigned.
+ * Builds the loopback HTTP server around a {@link ServerContext}: MuServer's JAX-RS layer serves
+ * the environment endpoints and the workflow registry, an {@link AuthHandler} guards every request
+ * first, and a state file records the port the OS assigned.
+ *
+ * <p>{@link #start(ServerContext)} takes ownership of the context. On success the returned {@link
+ * Running} closes it; on failure the context is closed before the exception escapes.
  */
 public final class ServerBootstrap {
     public static final String VERSION = implementationVersion();
@@ -26,14 +27,12 @@ public final class ServerBootstrap {
     /** A running server and the facts a caller needs to reach or stop it. */
     public static final class Running implements AutoCloseable {
         private final MuServer server;
-        private final JdbiRunStore store;
-        private final String bootId;
+        private final ServerContext context;
         private final Instant startedAt = Instant.now();
 
-        private Running(MuServer server, JdbiRunStore store, String bootId) {
+        private Running(MuServer server, ServerContext context) {
             this.server = server;
-            this.store = store;
-            this.bootId = bootId;
+            this.context = context;
         }
 
         public int port() {
@@ -41,7 +40,7 @@ public final class ServerBootstrap {
         }
 
         public String bootId() {
-            return bootId;
+            return context.bootId();
         }
 
         public Duration uptime() {
@@ -50,30 +49,21 @@ public final class ServerBootstrap {
 
         @Override
         public void close() {
-            LOGGER.info("Shutting down (boot {})", bootId);
+            LOGGER.info("Shutting down (boot {})", context.bootId());
             server.stop();
             try {
-                store.close();
+                context.close();
             } catch (IOException exception) {
-                LOGGER.warn("Could not close the workflow store: {}", exception.getMessage());
+                LOGGER.warn("Could not close the server context: {}", exception.getMessage());
             }
         }
     }
 
-    public static Running start(ServerSettings settings) throws IOException {
-        var store = JdbiRunStore.pooled(settings.database());
-        try {
-            store.migrate();
-        } catch (IOException | RuntimeException exception) {
-            store.close();
-            throw exception;
-        }
-        var bootId = UUID.randomUUID().toString();
-        var startedAt = Instant.now();
+    public static Running start(ServerContext context) throws IOException {
+        var settings = context.settings();
         var rest =
                 RestHandlerBuilder.restHandler(
-                                new SystemResource(bootId, startedAt, settings.directory()),
-                                new WorkflowResource(store))
+                                new SystemResource(context), new WorkflowResource(context))
                         .addCustomReader(Json.PROVIDER)
                         .addCustomWriter(Json.PROVIDER)
                         .addExceptionMapper(ApiException.class, ApiException::response)
@@ -95,16 +85,35 @@ public final class ServerBootstrap {
                             .addHandler(rest)
                             .start();
         } catch (RuntimeException exception) {
-            store.close();
+            try {
+                context.close();
+            } catch (IOException close) {
+                exception.addSuppressed(close);
+            }
             throw exception;
         }
-        var handle = new Running(server, store, bootId);
-        new ServerState(ProcessHandle.current().pid(), handle.port(), bootId, VERSION, startedAt)
-                .write(settings.stateFile());
+        var handle = new Running(server, context);
+        try {
+            new ServerState(
+                            ProcessHandle.current().pid(),
+                            handle.port(),
+                            context.bootId(),
+                            VERSION,
+                            context.startedAt())
+                    .write(settings.stateFile());
+        } catch (IOException exception) {
+            server.stop();
+            try {
+                context.close();
+            } catch (IOException close) {
+                exception.addSuppressed(close);
+            }
+            throw exception;
+        }
         LOGGER.info(
                 "Listening on http://127.0.0.1:{} (boot {}, version {})",
                 handle.port(),
-                bootId,
+                context.bootId(),
                 VERSION);
         return handle;
     }

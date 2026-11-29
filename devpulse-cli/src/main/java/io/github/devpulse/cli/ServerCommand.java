@@ -2,6 +2,7 @@ package io.github.devpulse.cli;
 
 import io.github.devpulse.cli.config.AppConfig;
 import io.github.devpulse.server.ServerBootstrap;
+import io.github.devpulse.server.ServerContext;
 import io.github.devpulse.server.ServerPaths;
 import io.github.devpulse.server.ServerSettings;
 import io.github.devpulse.server.ServerState;
@@ -202,10 +203,10 @@ public final class ServerCommand implements Runnable {
             } catch (IllegalArgumentException exception) {
                 return fail(exception.getMessage(), ExitCodes.USAGE);
             }
-            ServerBootstrap.Running running;
+            ServerContext context;
             try {
-                running =
-                        ServerBootstrap.start(
+                context =
+                        ServerContext.open(
                                 new ServerSettings(
                                         config.host(),
                                         config.port(),
@@ -213,6 +214,14 @@ public final class ServerCommand implements Runnable {
                                         config.runDirectory().toAbsolutePath(),
                                         paths.database()));
             } catch (IOException exception) {
+                return fail(
+                        "cannot open the server context: " + exception.getMessage(),
+                        ExitCodes.INFRASTRUCTURE);
+            }
+            ServerBootstrap.Running running;
+            try {
+                running = ServerBootstrap.start(context);
+            } catch (IOException | RuntimeException exception) {
                 return fail(
                         "cannot start the server: " + exception.getMessage(),
                         ExitCodes.INFRASTRUCTURE);
