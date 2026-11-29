@@ -1,0 +1,21 @@
+### generated OpenAPI document (public under the Host check)
+GET {{host}}/openapi.json
+
+> {%
+  client.test("openapi", function () {
+    client.assert(response.status === 200, "expected 200");
+    client.assert(response.body.openapi, "expected an OpenAPI version");
+    client.assert(response.body.paths["/api/health"], "expected the health path");
+    client.assert(response.body.components.securitySchemes.sessionCookie,
+        "expected the cookie security scheme");
+  });
+%}
+
+### human-readable API viewer
+GET {{host}}/openapi.html
+
+> {%
+  client.test("viewer", function () {
+    client.assert(response.status === 200, "expected 200");
+  });
+%}

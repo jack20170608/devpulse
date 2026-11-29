@@ -1,0 +1,105 @@
+### list workflows in the project
+GET {{host}}/api/workflows?project={{project}}
+X-Devpulse-Client: {{client}}
+
+> {%
+  client.test("list", function () {
+    client.assert(response.status === 200, "expected 200");
+    client.assert(response.body.view === "workflows");
+  });
+%}
+
+### read the current head and capture its ETag
+GET {{host}}/api/workflows/{{workflowId}}?project={{project}}
+X-Devpulse-Client: {{client}}
+
+> {%
+  client.test("head", function () {
+    client.assert(response.status === 200 || response.status === 404,
+        "expected 200 or 404 before the first push");
+    if (response.status === 200) {
+      client.global.set("etag", response.headers.valueOf("ETag"));
+    }
+  });
+%}
+
+### list revisions (newest first)
+GET {{host}}/api/workflows/{{workflowId}}/revisions?project={{project}}&limit=10
+X-Devpulse-Client: {{client}}
+
+> {%
+  client.test("revisions", function () {
+    client.assert(response.status === 200, "expected 200");
+    client.assert(Array.isArray(response.body.revisions), "expected a revision list");
+  });
+%}
+
+### read revision 1
+GET {{host}}/api/workflows/{{workflowId}}/revisions/1?project={{project}}
+X-Devpulse-Client: {{client}}
+
+> {%
+  client.test("revision", function () {
+    client.assert(response.status === 200 || response.status === 404,
+        "expected 200 or 404");
+  });
+%}
+
+### create the workflow; 412 means it already exists
+PUT {{host}}/api/workflows/{{workflowId}}?project={{project}}
+X-Devpulse-Client: {{client}}
+If-None-Match: *
+
+{
+  "project": "{{project}}",
+  "name": "HTTP demo",
+  "content": "tasks:\n  - id: build\n    spec:\n      run: 'echo hello'\n"
+}
+
+> {%
+  client.test("create", function () {
+    client.assert(response.status === 200 || response.status === 412,
+        "expected 200 (created) or 412 (already exists)");
+    if (response.status === 200) {
+      client.global.set("etag", response.headers.valueOf("ETag"));
+    }
+  });
+%}
+
+### update the head; requires the ETag captured above
+PUT {{host}}/api/workflows/{{workflowId}}?project={{project}}
+X-Devpulse-Client: {{client}}
+If-Match: {{etag}}
+
+{
+  "project": "{{project}}",
+  "name": "HTTP demo (updated)",
+  "content": "tasks:\n  - id: build\n    spec:\n      run: 'echo hello again'\n"
+}
+
+> {%
+  client.test("update", function () {
+    client.assert(response.status === 200 || response.status === 412,
+        "expected 200 (updated) or 412 (stale ETag)");
+    if (response.status === 200) {
+      client.global.set("etag", response.headers.valueOf("ETag"));
+    }
+  });
+%}
+
+### push without a precondition is 428
+PUT {{host}}/api/workflows/{{workflowId}}?project={{project}}
+X-Devpulse-Client: {{client}}
+
+{
+  "project": "{{project}}",
+  "name": "HTTP demo",
+  "content": "tasks:\n  - id: build\n    spec:\n      run: 'echo hello'\n"
+}
+
+> {%
+  client.test("precondition required", function () {
+    client.assert(response.status === 428, "expected 428");
+    client.assert(response.body.error.code === "PRECONDITION_REQUIRED");
+  });
+%}

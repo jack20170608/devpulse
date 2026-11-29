@@ -1,0 +1,32 @@
+### health returns 200 and identifies this boot
+GET {{host}}/api/health
+X-Devpulse-Client: {{client}}
+
+> {%
+  client.test("health", function () {
+    client.assert(response.status === 200, "expected 200");
+    client.assert(response.body.view === "health", "expected the health view");
+    client.assert(response.body.bootId, "expected a boot id");
+  });
+%}
+
+### doctor reports the environment
+GET {{host}}/api/doctor
+X-Devpulse-Client: {{client}}
+
+> {%
+  client.test("doctor", function () {
+    client.assert(response.status === 200, "expected 200");
+    client.assert(response.body.view === "doctor", "expected the doctor view");
+  });
+%}
+
+### health without credentials is 401
+GET {{host}}/api/health
+
+> {%
+  client.test("unauthenticated", function () {
+    client.assert(response.status === 401, "expected 401");
+    client.assert(response.body.error.code === "AUTH_REQUIRED");
+  });
+%}

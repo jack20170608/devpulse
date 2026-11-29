@@ -1,0 +1,30 @@
+### API without credentials is rejected
+GET {{host}}/api/health
+
+> {%
+  client.test("guarded", function () {
+    client.assert(response.status === 401, "expected 401");
+    client.assert(response.body.error.code === "AUTH_REQUIRED");
+  });
+%}
+
+### exchange the per-boot token for a session cookie
+# Put the token from the server log in http-client.private.env.json:
+#   {"dev": {"token": "<token>"}}
+# The redirect sets devpulse_session; IntelliJ keeps the cookie for later requests.
+GET {{host}}/?token={{token}}
+
+> {%
+  client.test("token accepted", function () {
+    client.assert(response.status === 200, "expected the redirect target");
+  });
+%}
+
+### the same API now works with the cookie (no client header)
+GET {{host}}/api/health
+
+> {%
+  client.test("cookie session", function () {
+    client.assert(response.status === 200, "expected 200");
+  });
+%}
