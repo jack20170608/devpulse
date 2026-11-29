@@ -101,7 +101,7 @@
 
 ### 10. 安全与运维
 
-- 回环绑定 + `Host` 校验 + 客户端头（现有做法）；不做 token 认证不等于不做输入校验。
+- 回环绑定 + `Host` 校验；浏览器用启动 token 换 HttpOnly Cookie，CLI 用客户端头。不做账号体系不等于不做输入校验。
 - 请求体大小、数组长度、分页 `limit` 都要有上限。
 - 日志不记录敏感内容；错误响应不泄露内部路径。
 - `/api/health` 只回答"进程是否活着"；依赖健康（数据库、Bash）放 `/api/doctor` 或独立 readiness 端点。
@@ -183,7 +183,7 @@ Prefer cursor paging (`limit` + `after`, a `next` cursor or `Link` header). Offs
 
 ### 10. Security and operations
 
-Loopback bind, `Host` check, and the client header (current behaviour); no token does not mean no validation. Cap request size, array length, and page size. Do not log secrets; do not leak internal paths in errors. `/api/health` says whether the process is alive; dependency health belongs to `/api/doctor` or a readiness endpoint.
+Loopback bind and `Host` check; a browser exchanges the per-boot token for an HttpOnly cookie, and the CLI sends a client header. No accounts does not mean no validation. Cap request size, array length, and page size. Do not log secrets; do not leak internal paths in errors. `/api/health` says whether the process is alive; dependency health belongs to `/api/doctor` or a readiness endpoint.
 
 ### 11. Versioning and documentation
 

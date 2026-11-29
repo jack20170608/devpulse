@@ -4,6 +4,7 @@ import io.github.devpulse.server.api.SystemResource;
 import io.github.devpulse.server.api.WorkflowResource;
 import io.github.devpulse.server.http.ApiException;
 import io.github.devpulse.server.http.AuthHandler;
+import io.github.devpulse.server.http.SessionTokens;
 import io.github.devpulse.server.json.Json;
 import io.github.devpulse.server.state.ServerState;
 import io.muserver.MuServer;
@@ -34,11 +35,13 @@ public final class ServerBootstrap {
     public static final class Running implements AutoCloseable {
         private final MuServer server;
         private final ServerContext context;
+        private final String token;
         private final Instant startedAt = Instant.now();
 
-        private Running(MuServer server, ServerContext context) {
+        private Running(MuServer server, ServerContext context, String token) {
             this.server = server;
             this.context = context;
+            this.token = token;
         }
 
         public int port() {
@@ -51,6 +54,15 @@ public final class ServerBootstrap {
 
         public Duration uptime() {
             return Duration.between(startedAt, Instant.now());
+        }
+
+        /** The per-boot browser token; printed in the log and used by the cookie flow. */
+        String token() {
+            return token;
+        }
+
+        String tokenUrl() {
+            return "http://127.0.0.1:" + port() + "/?token=" + token;
         }
 
         @Override
@@ -67,6 +79,7 @@ public final class ServerBootstrap {
 
     public static Running start(ServerContext context) throws IOException {
         var settings = context.settings();
+        var token = SessionTokens.newToken();
         var rest =
                 RestHandlerBuilder.restHandler(
                                 new SystemResource(context), new WorkflowResource(context))
@@ -87,7 +100,8 @@ public final class ServerBootstrap {
                     MuServerBuilder.httpServer()
                             .withInterface(settings.host())
                             .withHttpPort(settings.port())
-                            .addHandler(new AuthHandler())
+                            .addHandler(new AuthHandler(token))
+                            .addHandler(new RootHandler())
                             .addHandler(rest)
                             .start();
         } catch (RuntimeException exception) {
@@ -98,7 +112,7 @@ public final class ServerBootstrap {
             }
             throw exception;
         }
-        var handle = new Running(server, context);
+        var handle = new Running(server, context, token);
         try {
             new ServerState(
                             ProcessHandle.current().pid(),
@@ -121,6 +135,10 @@ public final class ServerBootstrap {
                 handle.port(),
                 context.bootId(),
                 VERSION);
+        LOGGER.info(
+                "Open {} to authenticate this browser (boot {}).",
+                handle.tokenUrl(),
+                context.bootId());
         return handle;
     }
 

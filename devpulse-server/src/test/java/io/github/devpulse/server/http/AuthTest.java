@@ -19,6 +19,19 @@ class AuthTest {
     }
 
     @Test
+    void generatesUnguessableTokens() {
+        var first = SessionTokens.newToken();
+        var second = SessionTokens.newToken();
+
+        assertThat(first).isNotEqualTo(second);
+        assertThat(first.length()).isGreaterThanOrEqualTo(40);
+        assertThat(SessionTokens.matches(first, first)).isTrue();
+        assertThat(SessionTokens.matches(first, second)).isFalse();
+        assertThat(SessionTokens.matches(first, null)).isFalse();
+        assertThat(SessionTokens.matches(first, " ")).isFalse();
+    }
+
+    @Test
     void requiresANonEmptyClientHeader() {
         assertThat(Auth.clientHeader("web")).isTrue();
         assertThat(Auth.clientHeader("cli")).isTrue();

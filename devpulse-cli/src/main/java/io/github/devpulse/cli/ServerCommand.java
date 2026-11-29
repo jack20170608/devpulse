@@ -7,7 +7,9 @@ import io.github.devpulse.server.state.ServerState;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.concurrent.Callable;
+import java.util.regex.Pattern;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -92,6 +94,37 @@ public final class ServerCommand implements Runnable {
         }
     }
 
+    private static final Pattern TOKEN_URL = Pattern.compile("(http://\\S+\\?token=\\S+)");
+
+    /** The token URL can be logged just after the state file is written; give it a moment. */
+    private static Optional<String> waitForLoginUrl(Path log, String bootId) {
+        var deadline = System.nanoTime() + 2_000_000_000L;
+        while (System.nanoTime() < deadline) {
+            var found = loginUrl(log, bootId);
+            if (found.isPresent()) {
+                return found;
+            }
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                return Optional.empty();
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static Optional<String> loginUrl(Path log, String bootId) {
+        try (var lines = Files.lines(log)) {
+            return lines.filter(line -> line.contains(bootId))
+                    .flatMap(line ->
+                            TOKEN_URL.matcher(line).results().map(result -> result.group(1)))
+                    .reduce((first, second) -> second);
+        } catch (IOException exception) {
+            return Optional.empty();
+        }
+    }
+
     /**
      * The command that re-launches this program.
      *
@@ -173,6 +206,13 @@ public final class ServerCommand implements Runnable {
                                         + " (pid "
                                         + process.pid()
                                         + ")");
+                        var login = waitForLoginUrl(log, state.get().bootId());
+                        out.println(
+                                login.map(url -> "Open " + url + " to authenticate this browser.")
+                                        .orElse(
+                                                "Open the URL in "
+                                                        + log
+                                                        + " to authenticate this browser."));
                         return ExitCodes.OK;
                     }
                     if (!process.isAlive()) {

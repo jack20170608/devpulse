@@ -20,7 +20,7 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 | 入口 | `ServerMain` | 独立进程入口：参数解析、打开 context、前台运行（仍随同一个 JAR 发布） |
 | 设置 | `ServerSettings` | 绑定地址、端口、状态文件、doctor 目录、中央库路径 |
 | 路径 | `ServerPaths` | `~/.devpulse` 下 `server.json` 与 `server.mv.db` 的位置 |
-| 认证 | `AuthHandler`、`Auth` | 先于资源执行 Host 与客户头校验，两个纯函数 |
+| 认证 | `AuthHandler`、`Auth`、`SessionTokens` | Host 校验；启动 token 换 HttpOnly Cookie；CLI 头兜底 |
 | 状态 | `ServerState` | `{pid, port, bootId, version, startedAt}` 的读写 |
 | 存储 | `JdbiRunStore`、`WorkflowStore` | 中央库连接池、workflow head 与不可变 revision |
 | 上下文 | `ServerContext` | 组合根：打开中央库、固定 boot 身份、向资源提供依赖，close 释放 |
@@ -58,7 +58,7 @@ CLI 本地运行把 workflow id、路径与内容 SHA-256 写入 run 记录；`w
 结构参考 host-helper（App → AppContext → Bootstrap → Handler + 统一响应体），但：
 
 - 不引入 zora-sso、zora-rdb 等库；
-- 认证改为回环 Host 校验 + 客户端头（无 token）；
+- 认证改为回环 Host 校验 + 启动 token/Cookie；CLI 用客户端头，无账号；
 - 配置先由命令行参数承载，HOCON 配置层等出现第二个配置来源时再加。
 
 ### 原生镜像
@@ -96,7 +96,7 @@ The server opens `~/.devpulse/server.mv.db` pooled and migrates it at startup. I
 
 ### Relation to the reference implementation
 
-The layering follows host-helper without its company libraries: a Host check plus a client header instead of zora-sso, and command-line configuration until a second configuration source appears. `ServerContext` plays the role of the reference `AppContext`: one composition root owns the configuration, store and boot identity, and resources receive it; devpulse uses typed accessors instead of a string-keyed bean map because the graph is a single store. The HTTP layer uses MuServer's built-in JAX-RS (`RestHandlerBuilder`): resources declare paths and verbs with `jakarta.ws.rs` annotations, request and response bodies are record DTOs, `Json` is the single Jackson configuration with a small `toJson`/`fromJson`/`parse` codec surface; the mapper is private, `NON_NULL` omits optional fields, and `Instant` fields are pinned to ISO-8601 strings. `ApiException` maps to the error envelope. The state file remains a tiny fixed object read and written field by field.
+The layering follows host-helper without its company libraries: a Host check plus a per-boot token/cookie for browsers (the CLI keeps a client header) instead of zora-sso, and command-line configuration until a second configuration source appears. `ServerContext` plays the role of the reference `AppContext`: one composition root owns the configuration, store and boot identity, and resources receive it; devpulse uses typed accessors instead of a string-keyed bean map because the graph is a single store. The HTTP layer uses MuServer's built-in JAX-RS (`RestHandlerBuilder`): resources declare paths and verbs with `jakarta.ws.rs` annotations, request and response bodies are record DTOs, `Json` is the single Jackson configuration with a small `toJson`/`fromJson`/`parse` codec surface; the mapper is private, `NON_NULL` omits optional fields, and `Instant` fields are pinned to ISO-8601 strings. `ApiException` maps to the error envelope. The state file remains a tiny fixed object read and written field by field.
 
 ### Native image
 

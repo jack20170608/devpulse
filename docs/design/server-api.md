@@ -34,9 +34,11 @@ devpulse server stop     请求优雅停止，超时后退出
 |---|---|
 | 协议 | loopback HTTP/1.1 + JSON；事件用 SSE |
 | 绑定 | 仅 `127.0.0.1` |
-| 认证 | **无**（单人本机工具，不加账号与 token） |
+| 认证 | 浏览器用启动 token 换取 HttpOnly Cookie；CLI 用 `X-Devpulse-Client` 头；无账号 |
 | 防 DNS rebinding | 校验 `Host` 头必须是 `127.0.0.1:<port>` 或 `localhost:<port>` |
 | 版本握手 | 请求头 `X-Devpulse-Version`；0.x 阶段要求完全一致，否则 409 |
+
+浏览器首次访问日志里的 `/?token=…`（每次启动重新生成）会得到 `devpulse_session` HttpOnly、SameSite=Strict 的 Cookie，并重定向到去掉 query 的同一路径；CLI 继续用 `X-Devpulse-Client` 头。Token 不落盘，服务端重启后旧 Cookie 失效。
 
 不做：远程访问、TLS、多用户权限。首版只有"本机同一用户"。
 
@@ -99,6 +101,8 @@ POST /api/runs
 | `CONFIG_INVALID` | 422 | 配置读不了或整体校验失败 |
 | `CONFIG_GRAPH` | 422 | 依赖图成环或字段非法 |
 | `TARGET_INVALID` | 404 | 目标不存在 |
+| `AUTH_REQUIRED` | 401 | 缺少 token / Cookie / 客户端头 |
+| `AUTH_INVALID` | 403 | 启动 token 不正确 |
 | `ENVIRONMENT` | 409 | 缺 Bash 等外部能力 |
 | `RETRY_REFUSED` | 409 | 状态不允许该操作 |
 | `VERSION_MISMATCH` | 409 | 客户端与服务端版本不一致 |
@@ -148,7 +152,7 @@ data: {"runId":"r1","task":"build","state":"SUCCESS","exitCode":0,"at":"2026-11-
 
 ```text
 devpulse run dev
-  → 带 `X-Devpulse-Client` 头
+  → 带 `X-Devpulse-Client` 头（浏览器则带会话 Cookie）
   → POST /api/runs
   → GET /api/runs/{id}/events 跟随
   → 断线：带 Last-Event-ID 重连
@@ -186,7 +190,7 @@ A stale lock is a lock whose pid is gone or whose health probe fails; `status` r
 
 ### 2. Transport and authentication
 
-Loopback HTTP/1.1 with JSON and SSE, bound to `127.0.0.1` only, on port 12580 by default; a busy port is an error rather than a silent fallback. There is no authentication: the product serves one local user. The server validates `Host` against the loopback names and port, and every `/api` request must carry `X-Devpulse-Client`, which a cross-site form cannot set without a preflight. `X-Devpulse-Version` must match exactly while the product is 0.x. Remote access, TLS and multi-user permissions are out of scope.
+Loopback HTTP/1.1 with JSON and SSE, bound to `127.0.0.1` only, on port 12580 by default; a busy port is an error rather than a silent fallback. There are no accounts: a browser authenticates with the per-boot token printed in the server log, which sets an HttpOnly, SameSite=Strict `devpulse_session` cookie and redirects to the same path without the query; the CLI keeps using `X-Devpulse-Client`. The token is regenerated on every start and never persisted, so an old cookie stops working after a restart. `X-Devpulse-Version` must match exactly while the product is 0.x. Remote access, TLS and multi-user permissions are out of scope.
 
 ### 3. Endpoints
 

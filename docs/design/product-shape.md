@@ -66,7 +66,7 @@ devpulse server stop    → 发 SIGTERM，等进程退出并清理状态文件
 devpulse server run     → 前台运行（调试用）
 ```
 
-服务的边界：绑定 `127.0.0.1`，默认端口 **12580**，端口被占用时报错并提示 `--port`；**不做认证**，只用 Host 校验 + `X-Devpulse-Client` 头挡住跨站请求与 DNS rebinding。
+服务的边界：绑定 `127.0.0.1`，默认端口 **12580**，端口被占用时报错并提示 `--port`；不做账号体系，浏览器用每次启动生成的 token 换 HttpOnly Cookie，CLI 用 `X-Devpulse-Client` 头，Host 校验挡住 DNS rebinding。
 
 **自动拉起暂不实现**。等客户端命令真正改为“提交到服务端”时再决定是否引入（届时需要区分启动失败、版本不匹配、拉起竞争三种情形）。
 
@@ -195,7 +195,7 @@ The client parses arguments, renders, maps exit codes, and talks HTTP/SSE. The s
 
 ### 4. Auto-start
 
-`server start` relaunches the binary in the background, waits up to ten seconds for readiness and prints the port; `status` reads the state file and probes liveness; `stop` sends SIGTERM, waits for exit and clears the state file; `run` stays in the foreground for debugging. The server binds `127.0.0.1` on port 12580 by default, reports a busy port as an error, and has no authentication: a Host check plus the `X-Devpulse-Client` header are the boundary. Auto-start is deliberately not implemented yet; it is revisited when client commands move to the server.
+`server start` relaunches the binary in the background, waits up to ten seconds for readiness and prints the port; `status` reads the state file and probes liveness; `stop` sends SIGTERM, waits for exit and clears the state file; `run` stays in the foreground for debugging. The server binds `127.0.0.1` on port 12580 by default and reports a busy port as an error. There are no accounts: a browser exchanges the per-boot token from the log for an HttpOnly cookie, the CLI sends `X-Devpulse-Client`, and the Host check blocks DNS rebinding. Auto-start is deliberately not implemented yet; it is revisited when client commands move to the server.
 
 ### 5. Doctor
 

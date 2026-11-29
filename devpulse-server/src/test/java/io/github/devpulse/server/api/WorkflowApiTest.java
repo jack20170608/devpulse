@@ -217,7 +217,7 @@ class WorkflowApiTest {
     }
 
     @Test
-    void refusesAWorkflowRequestWithoutTheClientHeader() throws Exception {
+    void refusesAWorkflowRequestWithoutCredentials() throws Exception {
         try (var running = start()) {
             var request =
                     HttpRequest.newBuilder(
@@ -231,8 +231,8 @@ class WorkflowApiTest {
             var response =
                     HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
 
-            assertThat(response.statusCode()).isEqualTo(403);
-            assertThat(response.body()).contains("CLIENT_HEADER_REQUIRED");
+            assertThat(response.statusCode()).isEqualTo(401);
+            assertThat(response.body()).contains("AUTH_REQUIRED");
         }
     }
 

@@ -41,6 +41,28 @@ class ServerBootstrapTest {
                 .send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    private static HttpResponse<String> getWithCookie(
+            ServerBootstrap.Running running, String path, String cookie) throws Exception {
+        var request =
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + running.port() + path))
+                        .header("Cookie", cookie)
+                        .GET()
+                        .build();
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static HttpResponse<String> getByToken(ServerBootstrap.Running running, String path)
+            throws Exception {
+        var request =
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + running.port() + path))
+                        .GET()
+                        .build();
+        return HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build()
+                .send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
     @Test
     void servesHealthWhenTheClientHeaderIsPresent() throws Exception {
         var settings =
@@ -63,8 +85,34 @@ class ServerBootstrapTest {
         try (var running = start(settings)) {
             var response = get(running, "/api/health", null);
 
-            assertThat(response.statusCode()).isEqualTo(403);
-            assertThat(response.body()).contains("CLIENT_HEADER_REQUIRED");
+            assertThat(response.statusCode()).isEqualTo(401);
+            assertThat(response.body()).contains("AUTH_REQUIRED");
+        }
+    }
+
+    @Test
+    void authenticatesWithTheBootTokenAndSetsACookie() throws Exception {
+        var settings =
+                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
+
+        try (var running = start(settings)) {
+            var login = getByToken(running, "/?token=" + running.token());
+
+            assertThat(login.statusCode()).isEqualTo(302);
+            var setCookie = login.headers().firstValue("Set-Cookie").orElseThrow();
+            assertThat(setCookie)
+                    .contains("devpulse_session=")
+                    .containsIgnoringCase("HttpOnly")
+                    .contains("SameSite=Strict");
+            var cookie = setCookie.split(";", 2)[0];
+
+            var page = getWithCookie(running, "/", cookie);
+            assertThat(page.statusCode()).isEqualTo(200);
+            assertThat(page.body()).contains("devpulse server");
+
+            var api = getWithCookie(running, "/api/health", cookie);
+            assertThat(api.statusCode()).isEqualTo(200);
+            assertThat(api.body()).contains("\"view\":\"health\"");
         }
     }
 

@@ -108,6 +108,7 @@ public final class ServerMain {
                         + " (boot "
                         + running.bootId()
                         + ")");
+        System.out.println("Open " + running.tokenUrl() + " to authenticate this browser.");
         System.out.flush();
         try {
             latch.await();
