@@ -1,4 +1,4 @@
-package io.github.devpulse.server;
+package io.github.devpulse.server.config;
 
 import java.nio.file.Path;
 

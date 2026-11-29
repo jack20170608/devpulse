@@ -1,6 +1,8 @@
-package io.github.devpulse.server;
+package io.github.devpulse.server.api;
 
 import io.github.devpulse.bash.EnvironmentGatherer;
+import io.github.devpulse.server.ServerBootstrap;
+import io.github.devpulse.server.ServerContext;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;

@@ -1,7 +1,12 @@
-package io.github.devpulse.server;
+package io.github.devpulse.server.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.devpulse.server.ServerBootstrap;
+import io.github.devpulse.server.ServerContext;
+import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.http.Auth;
+import io.github.devpulse.server.json.Json;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;

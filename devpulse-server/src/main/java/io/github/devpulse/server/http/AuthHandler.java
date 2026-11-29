@@ -1,5 +1,6 @@
-package io.github.devpulse.server;
+package io.github.devpulse.server.http;
 
+import io.github.devpulse.server.json.Json;
 import io.muserver.MuHandler;
 import io.muserver.MuRequest;
 import io.muserver.MuResponse;
@@ -12,7 +13,7 @@ import java.io.IOException;
  * <p>Registered before the REST handler; returning {@code true} ends the chain, {@code false}
  * passes the request on.
  */
-final class AuthHandler implements MuHandler {
+public final class AuthHandler implements MuHandler {
     @Override
     public boolean handle(MuRequest request, MuResponse response) throws IOException {
         if (!Auth.hostAllowed(request.headers().get("Host"), request.serverURI().getPort())) {

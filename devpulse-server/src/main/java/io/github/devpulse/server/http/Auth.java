@@ -1,4 +1,4 @@
-package io.github.devpulse.server;
+package io.github.devpulse.server.http;
 
 /**
  * The two request checks a loopback-only server still needs.

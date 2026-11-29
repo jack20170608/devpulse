@@ -1,4 +1,4 @@
-package io.github.devpulse.server;
+package io.github.devpulse.server.api;
 
 import io.github.devpulse.storage.ProjectRecord;
 import io.github.devpulse.storage.WorkflowRecord;

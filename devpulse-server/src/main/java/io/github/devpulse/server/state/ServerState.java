@@ -1,5 +1,6 @@
-package io.github.devpulse.server;
+package io.github.devpulse.server.state;
 
+import io.github.devpulse.server.json.Json;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

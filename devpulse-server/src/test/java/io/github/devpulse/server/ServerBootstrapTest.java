@@ -2,6 +2,9 @@ package io.github.devpulse.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.http.Auth;
+import io.github.devpulse.server.state.ServerState;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;

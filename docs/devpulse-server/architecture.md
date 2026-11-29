@@ -27,6 +27,17 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 | 序列化 | `Json` | Jackson 3 record 绑定、`JacksonJsonProvider` 与统一错误体 |
 | 装配 | `ServerBootstrap` | 建 MuServer、装配资源与认证、启动后写状态文件 |
 
+### 包结构
+
+| 包 | 内容 |
+|---|---|
+| `io.github.devpulse.server` | `ServerBootstrap`、`ServerContext`：启动、装配与生命周期 |
+| `.config` | `ServerSettings`、`ServerPaths`：启动参数与文件布局 |
+| `.state` | `ServerState`：运行状态文件 |
+| `.json` | `Json`：唯一的 Jackson mapper 与 JAX-RS provider |
+| `.http` | `Auth`、`AuthHandler`、`ApiException`、`ErrorEnvelope`：传输层 |
+| `.api` | `SystemResource`、`WorkflowResource`、`WorkflowDto`、`Projects`：JAX-RS 资源与 DTO |
+
 `Auth` 与 `ServerState` 不依赖 socket，可以在没有网络的测试里覆盖。`ServerContext` 参考 host-helper 的 `AppContext`：集中持有配置、存储与启动信息并管理生命周期；devpulse 用显式字段而不是 string-keyed bean map，因为依赖图只有一个 store，类型化访问更直接。
 
 HTTP 层直接用 MuServer 自带的 JAX-RS（`RestHandlerBuilder`）：资源用 `jakarta.ws.rs` 注解声明路径与动词，请求/响应体是 record DTO，`Json` 是唯一的 Jackson 配置（`NON_NULL` 省略可选字段），`ApiException` 统一映射为错误信封。状态文件仍是固定小对象，字段逐个读写。
@@ -46,7 +57,7 @@ CLI 本地运行把 workflow id、路径与内容 SHA-256 写入 run 记录；`w
 结构参考 host-helper（App → AppContext → Bootstrap → Handler + 统一响应体），但：
 
 - 不引入 zora-sso、zora-rdb 等库；
-- 认证改为本地 token；
+- 认证改为回环 Host 校验 + 客户端头（无 token）；
 - 配置先由命令行参数承载，HOCON 配置层等出现第二个配置来源时再加。
 
 ### 原生镜像
@@ -65,15 +76,26 @@ The server owns execution and persistence. Clients speak HTTP only: they never o
 
 ### Layers
 
-`ServerSettings` (bind address, port, state file, doctor directory, central database), `ServerPaths` (`server.json` and `server.mv.db` under `~/.devpulse`), `Auth` (two pure checks), `ServerState` (pid, port, boot id, version, started time), `JdbiRunStore` and `WorkflowStore` (the pooled central database, workflow heads and immutable revisions), `WorkflowApi` with `ApiJson` and `ApiError` (the workflow endpoints, JSON bodies and the uniform error envelope), and `ServerBootstrap` (build MuServer, register routes, guard every request, write the state file). `Auth` and `ServerState` touch no socket, so tests cover them without a network.
+`ServerContext` is the composition root: it opens the pooled central database, fixes the boot identity, and hands itself to the resources; `ServerBootstrap` builds MuServer, registers the JAX-RS resources and the auth handler, and writes the state file. `ServerSettings` and `ServerPaths` describe startup settings and the files under `~/.devpulse`; `ServerState` reads and writes the state file. `SystemResource` and `WorkflowResource` are the JAX-RS resources, `WorkflowDto` their records, `Json` the single Jackson mapper/provider, and `ApiException` with `ErrorEnvelope` the uniform error contract. `Auth` and `ServerState` touch no socket, so tests cover them without a network.
 
 ### Workflow registry
 
 The server opens `~/.devpulse/server.mv.db` pooled and migrates it at startup. It is the source of truth for workflow content; a project's `.workflow/<id>.yaml` is a twin: `GET /api/workflows`, `GET /api/workflows/{id}` (optionally `revision=`) and `GET /api/workflows/{id}/revisions` read; `PUT /api/workflows/{id}` appends an immutable revision and moves the head, never rewriting an old one. It uses HTTP-native optimistic locking: `If-Match` for updates and `If-None-Match: *` for creation; a missing precondition returns 428, a failed one 412 with the current head. A local CLI run records the workflow id, path and content SHA-256 on the run; `workflow_revision` stays `null` until the server submission path lands.
 
+### Package layout
+
+| Package | Contents |
+|---|---|
+| `io.github.devpulse.server` | `ServerBootstrap`, `ServerContext`: startup, assembly and lifecycle |
+| `.config` | `ServerSettings`, `ServerPaths`: startup settings and file layout |
+| `.state` | `ServerState`: the run-state file |
+| `.json` | `Json`: the single Jackson mapper and JAX-RS provider |
+| `.http` | `Auth`, `AuthHandler`, `ApiException`, `ErrorEnvelope`: transport layer |
+| `.api` | `SystemResource`, `WorkflowResource`, `WorkflowDto`, `Projects`: JAX-RS resources and DTOs |
+
 ### Relation to the reference implementation
 
-The layering follows host-helper without its company libraries: a local token instead of zora-sso, and command-line configuration until a second configuration source appears. `ServerContext` plays the role of the reference `AppContext`: one composition root owns the configuration, store and boot identity, and resources receive it; devpulse uses typed accessors instead of a string-keyed bean map because the graph is a single store. The HTTP layer uses MuServer's built-in JAX-RS (`RestHandlerBuilder`): resources declare paths and verbs with `jakarta.ws.rs` annotations, request and response bodies are record DTOs, `Json` is the single Jackson configuration (`NON_NULL` omits optional fields), and `ApiException` maps to the error envelope. The state file remains a tiny fixed object read and written field by field.
+The layering follows host-helper without its company libraries: a Host check plus a client header instead of zora-sso, and command-line configuration until a second configuration source appears. `ServerContext` plays the role of the reference `AppContext`: one composition root owns the configuration, store and boot identity, and resources receive it; devpulse uses typed accessors instead of a string-keyed bean map because the graph is a single store. The HTTP layer uses MuServer's built-in JAX-RS (`RestHandlerBuilder`): resources declare paths and verbs with `jakarta.ws.rs` annotations, request and response bodies are record DTOs, `Json` is the single Jackson configuration (`NON_NULL` omits optional fields), and `ApiException` maps to the error envelope. The state file remains a tiny fixed object read and written field by field.
 
 ### Native image
 

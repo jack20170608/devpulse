@@ -1,4 +1,4 @@
-package io.github.devpulse.server;
+package io.github.devpulse.server.http;
 
 /**
  * The uniform error body: {@code {"error":{"code","message",...}}}.

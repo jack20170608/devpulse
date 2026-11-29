@@ -1,4 +1,4 @@
-package io.github.devpulse.server;
+package io.github.devpulse.server.state;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -1,5 +1,6 @@
-package io.github.devpulse.server;
+package io.github.devpulse.server.api;
 
+import io.github.devpulse.server.http.ApiException;
 import io.github.devpulse.storage.ProjectRecord;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
