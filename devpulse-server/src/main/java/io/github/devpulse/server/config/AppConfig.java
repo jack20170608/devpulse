@@ -1,4 +1,4 @@
-package io.github.devpulse.cli.config;
+package io.github.devpulse.server.config;
 
 import com.typesafe.config.Config;
 import com.typesafe.config.ConfigException;

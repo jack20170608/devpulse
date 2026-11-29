@@ -17,6 +17,7 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 
 | 层 | 类 | 职责 |
 |---|---|---|
+| 入口 | `ServerMain` | 独立进程入口：参数解析、打开 context、前台运行（仍随同一个 JAR 发布） |
 | 设置 | `ServerSettings` | 绑定地址、端口、状态文件、doctor 目录、中央库路径 |
 | 路径 | `ServerPaths` | `~/.devpulse` 下 `server.json` 与 `server.mv.db` 的位置 |
 | 认证 | `AuthHandler`、`Auth` | 先于资源执行 Host 与客户头校验，两个纯函数 |
@@ -31,7 +32,7 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 
 | 包 | 内容 |
 |---|---|
-| `io.github.devpulse.server` | `ServerBootstrap`、`ServerContext`：启动、装配与生命周期 |
+| `io.github.devpulse.server` | `ServerMain`、`ServerBootstrap`、`ServerContext`：进程入口、启动装配与生命周期 |
 | `.config` | `ServerSettings`、`ServerPaths`：启动参数与文件布局 |
 | `.state` | `ServerState`：运行状态文件 |
 | `.json` | `Json`：唯一的 Jackson mapper 与 JAX-RS provider |

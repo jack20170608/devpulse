@@ -36,7 +36,7 @@ devpulse server start|stop|status   常驻进程
 devpulse version
 ```
 
-服务端不是独立程序，而是 `devpulse server` 子命令。统一的意义不只是少装一个文件：**客户端与服务端永远是同一版本**，而这正是这类架构最常见的故障来源。
+服务端不是独立发行物，而是 `devpulse server` 子命令。统一的意义不只是少装一个文件：**客户端与服务端永远是同一版本**，而这正是这类架构最常见的故障来源。服务端内部有独立的进程入口 `ServerMain`（同一个 JAR），`server start` 和系统服务脚本都走它，但用户命令面仍然只有一个 `devpulse`。
 
 代价是二进制合体后，客户端会带上服务端的全部代码（HTTP、存储、执行器），native 镜像体积上升；启动速度基本不受影响。
 
@@ -185,7 +185,7 @@ devpulse-dist          发行
 
 ### 2. One binary
 
-`run`, `status`, `review`, `init`, `stop`, `doctor`, `server start|stop|status`, `version`. The server is a subcommand, not a second program. The point is not saving a file: the client and the server are always the same version, which is the most common failure mode of this architecture.
+`run`, `status`, `review`, `init`, `stop`, `doctor`, `server start|stop|status`, `version`. The server is a subcommand, not a second distributed product. The point is not saving a file: the client and the server are always the same version, which is the most common failure mode of this architecture. Internally the server has a dedicated process entry point, `ServerMain`, in the same JAR; `server start` and service scripts use it, while the user-facing command surface stays a single `devpulse`.
 
 The cost is that the client binary carries the server's code, so the native image grows; startup speed barely changes. The `pulse` name retires, so shell completion matters.
 

@@ -1,16 +1,13 @@
 package io.github.devpulse.cli;
 
-import io.github.devpulse.cli.config.AppConfig;
-import io.github.devpulse.server.ServerBootstrap;
-import io.github.devpulse.server.ServerContext;
+import io.github.devpulse.server.ServerMain;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.config.ServerPaths;
-import io.github.devpulse.server.config.ServerSettings;
 import io.github.devpulse.server.state.ServerState;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -67,6 +64,31 @@ public final class ServerCommand implements Runnable {
 
         AppConfig config() {
             return AppConfig.load(configFile, port, directory);
+        }
+
+        /** The process to spawn: ServerMain for a JAR, the subcommand for a native binary. */
+        java.util.List<String> serverCommand(java.util.List<String> self, AppConfig config) {
+            var command = new java.util.ArrayList<String>();
+            if (self.size() >= 3 && "-jar".equals(self.get(1))) {
+                command.add(self.get(0));
+                command.add("-cp");
+                command.add(self.get(2));
+                command.add(ServerMain.class.getName());
+            } else {
+                command.addAll(self);
+                command.add("server");
+                command.add("run");
+            }
+            command.add("--port");
+            command.add(Integer.toString(config.port()));
+            command.add("--directory");
+            command.add(config.runDirectory().toAbsolutePath().toString());
+            command.add("--config");
+            command.add(
+                    (configFile == null ? AppConfig.defaultFile() : configFile)
+                            .toAbsolutePath()
+                            .toString());
+            return command;
         }
     }
 
@@ -135,18 +157,7 @@ public final class ServerCommand implements Runnable {
             try {
                 Files.createDirectories(paths.home());
                 var log = paths.home().resolve("server.log");
-                var command = new java.util.ArrayList<>(self.get());
-                command.add("server");
-                command.add("run");
-                command.add("--port");
-                command.add(Integer.toString(config.port()));
-                command.add("--directory");
-                command.add(config.runDirectory().toAbsolutePath().toString());
-                command.add("--config");
-                command.add(
-                        (configFile == null ? AppConfig.defaultFile() : configFile)
-                                .toAbsolutePath()
-                                .toString());
+                var command = serverCommand(self.get(), config);
                 var process =
                         new ProcessBuilder(command)
                                 .redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile()))
@@ -195,58 +206,13 @@ public final class ServerCommand implements Runnable {
     public static final class Run extends Binding {
         @Override
         public Integer call() {
-            var out = spec.commandLine().getOut();
-            var paths = ServerPaths.defaults();
             AppConfig config;
             try {
                 config = config();
             } catch (IllegalArgumentException exception) {
                 return fail(exception.getMessage(), ExitCodes.USAGE);
             }
-            ServerContext context;
-            try {
-                context =
-                        ServerContext.open(
-                                new ServerSettings(
-                                        config.host(),
-                                        config.port(),
-                                        paths.state(),
-                                        config.runDirectory().toAbsolutePath(),
-                                        paths.database()));
-            } catch (IOException exception) {
-                return fail(
-                        "cannot open the server context: " + exception.getMessage(),
-                        ExitCodes.INFRASTRUCTURE);
-            }
-            ServerBootstrap.Running running;
-            try {
-                running = ServerBootstrap.start(context);
-            } catch (IOException | RuntimeException exception) {
-                return fail(
-                        "cannot start the server: " + exception.getMessage(),
-                        ExitCodes.INFRASTRUCTURE);
-            }
-            var latch = new CountDownLatch(1);
-            var shutdown =
-                    Thread.ofPlatform()
-                            .unstarted(() -> {
-                                running.close();
-                                latch.countDown();
-                            });
-            Runtime.getRuntime().addShutdownHook(shutdown);
-            out.println(
-                    "devpulse server listening on http://127.0.0.1:"
-                            + running.port()
-                            + " (boot "
-                            + running.bootId()
-                            + ")");
-            out.flush();
-            try {
-                latch.await();
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-            }
-            return ExitCodes.OK;
+            return ServerMain.serve(config) == 0 ? ExitCodes.OK : ExitCodes.INFRASTRUCTURE;
         }
     }
 

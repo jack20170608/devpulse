@@ -1,4 +1,4 @@
-package io.github.devpulse.cli.config;
+package io.github.devpulse.server.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
