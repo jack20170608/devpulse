@@ -4,7 +4,7 @@ import java.time.Instant;
 
 /** The payload of one workflow revision, retained after the head moves on. */
 public record WorkflowRevisionRecord(
-        String projectId,
+        String workspaceId,
         String workflowId,
         int revision,
         String content,

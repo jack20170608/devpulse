@@ -10,7 +10,7 @@ import java.nio.file.Path;
  *     silent fallback so clients always know where to connect. Zero asks the OS for a port and is
  *     used only by tests.
  * @param stateFile where the running server records pid, port and boot id
- * @param directory the project directory the doctor report inspects
+ * @param directory the workspace directory the doctor report inspects
  * @param database the central workflow database the server owns
  */
 public record ServerSettings(String host, int port, Path stateFile, Path directory, Path database) {

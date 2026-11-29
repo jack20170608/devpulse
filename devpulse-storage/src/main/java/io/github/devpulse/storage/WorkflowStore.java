@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The server's workflow registry: the source of truth a project's local file mirrors.
+ * The server's workflow registry: the source of truth a workspace's local file mirrors.
  *
  * <p>Every push creates an immutable revision and moves the head. A push that names a stale base
  * revision is refused rather than silently overwriting a newer version; the caller decides how to
@@ -22,20 +22,20 @@ public interface WorkflowStore {
      * @throws WorkflowConflictException when {@code baseRevision} is stale
      */
     WorkflowRecord push(
-            ProjectRecord project,
+            WorkspaceRecord workspace,
             String workflowId,
             String name,
             String content,
             Integer baseRevision)
             throws IOException;
 
-    Optional<WorkflowRecord> findWorkflow(String projectId, String workflowId) throws IOException;
+    Optional<WorkflowRecord> findWorkflow(String workspaceId, String workflowId) throws IOException;
 
-    List<WorkflowRecord> listWorkflows(String projectId) throws IOException;
+    List<WorkflowRecord> listWorkflows(String workspaceId) throws IOException;
 
-    Optional<WorkflowRevisionRecord> findRevision(String projectId, String workflowId, int revision)
-            throws IOException;
+    Optional<WorkflowRevisionRecord> findRevision(
+            String workspaceId, String workflowId, int revision) throws IOException;
 
-    List<WorkflowRevisionRecord> listRevisions(String projectId, String workflowId, int limit)
+    List<WorkflowRevisionRecord> listRevisions(String workspaceId, String workflowId, int limit)
             throws IOException;
 }

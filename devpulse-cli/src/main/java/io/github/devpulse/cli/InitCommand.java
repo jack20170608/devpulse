@@ -30,13 +30,13 @@ public final class InitCommand implements Callable<Integer> {
               - id: check
                 kind: bash
                 spec:
-                  run: echo 'devpulse: replace with a project check'
+                  run: echo 'devpulse: replace with a workspace check'
 
               - id: build
                 kind: bash
                 needs: [check]
                 spec:
-                  run: echo 'devpulse: replace with a project build'
+                  run: echo 'devpulse: replace with a workspace build'
             """;
 
     @Spec private CommandSpec spec;
@@ -51,7 +51,7 @@ public final class InitCommand implements Callable<Integer> {
     @Option(
             names = "--directory",
             defaultValue = ".",
-            description = "Project directory to initialize " + "(default: ${DEFAULT-VALUE}).")
+            description = "Workspace directory to initialize " + "(default: ${DEFAULT-VALUE}).")
     private Path directory;
 
     @Option(names = "--force", description = "Overwrite an existing workflow file.")
@@ -64,7 +64,7 @@ public final class InitCommand implements Callable<Integer> {
         var target = root.resolve(".workflow").resolve(id + ".yaml");
         var err = spec.commandLine().getErr();
         if (!Files.isDirectory(root)) {
-            err.println("init: project directory does not exist: " + root);
+            err.println("init: workspace directory does not exist: " + root);
             return 1;
         }
         try {

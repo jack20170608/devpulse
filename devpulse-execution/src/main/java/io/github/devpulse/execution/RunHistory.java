@@ -20,10 +20,10 @@ import io.github.devpulse.core.dag.DagDaemon;
 import io.github.devpulse.core.dag.DagGraph;
 import io.github.devpulse.storage.DaemonRecord;
 import io.github.devpulse.storage.JdbiRunStore;
-import io.github.devpulse.storage.ProjectRecord;
 import io.github.devpulse.storage.RunRecord;
 import io.github.devpulse.storage.RunStore;
 import io.github.devpulse.storage.TaskRecord;
+import io.github.devpulse.storage.WorkspaceRecord;
 import java.io.File;
 import java.io.IOException;
 import java.net.URL;
@@ -105,7 +105,7 @@ public final class RunHistory {
     public record Snapshot(
             String id,
             String target,
-            String project,
+            String workspace,
             int parallelism,
             long executorPid,
             Instant executorStartedAt,
@@ -120,31 +120,31 @@ public final class RunHistory {
 
     public record Observation(Snapshot snapshot, String warning) {}
 
-    private final Path project;
+    private final Path workspace;
     private final Path runs;
-    private final String projectId;
+    private final String workspaceId;
     private RunStore store;
 
     public RunHistory(Path directory) throws IOException {
-        project = directory.toAbsolutePath().normalize();
-        if (!Files.isDirectory(project)) {
-            throw new IOException("Project directory does not exist: " + project);
+        workspace = directory.toAbsolutePath().normalize();
+        if (!Files.isDirectory(workspace)) {
+            throw new IOException("Workspace directory does not exist: " + workspace);
         }
-        runs = project.resolve(".devpulse").resolve("runs");
-        projectId =
-                UUID.nameUUIDFromBytes(project.toString().getBytes(StandardCharsets.UTF_8))
+        runs = workspace.resolve(".devpulse").resolve("runs");
+        workspaceId =
+                UUID.nameUUIDFromBytes(workspace.toString().getBytes(StandardCharsets.UTF_8))
                         .toString();
     }
 
-    /** The store identity of this project, derived from its canonical path. */
-    public String projectId() {
-        return projectId;
+    /** The store identity of this workspace, derived from its canonical path. */
+    public String workspaceId() {
+        return workspaceId;
     }
 
     /** Open the run store on first use, so read-only commands never create one. */
     private synchronized RunStore store() throws IOException {
         if (store == null) {
-            var opened = JdbiRunStore.open(project.resolve(".devpulse").resolve("state"));
+            var opened = JdbiRunStore.open(workspace.resolve(".devpulse").resolve("state"));
             opened.migrate();
             store = opened;
         }
@@ -198,7 +198,7 @@ public final class RunHistory {
                     new Snapshot(
                             id,
                             target,
-                            project.toString(),
+                            workspace.toString(),
                             parallelism,
                             owner.pid(),
                             owner.info().startInstant().orElse(null),
@@ -213,11 +213,12 @@ public final class RunHistory {
             }
             var opened = store();
             opened.begin(
-                    projectRecord(),
+                    workspaceRecord(),
                     runRecord(snapshot, manifest),
                     taskRecords(snapshot, manifest));
             var writer =
-                    new Writer(directory, channel, lock, snapshot, opened, fingerprints, projectId);
+                    new Writer(
+                            directory, channel, lock, snapshot, opened, fingerprints, workspaceId);
             if (manifest != null) {
                 writePlan(directory, id, manifest);
             }
@@ -249,7 +250,7 @@ public final class RunHistory {
     }
 
     /**
-     * The newest recorded run, or empty when the project has none.
+     * The newest recorded run, or empty when the workspace has none.
      *
      * <p>Callers that show only the latest run must use this instead of {@link #list()}: the full
      * list observes every recorded run, so its cost grows with the history, while this reads one.
@@ -290,7 +291,7 @@ public final class RunHistory {
             }
             return new PlanManifest(
                     config.getString("target"),
-                    config.getString("project"),
+                    config.getString("workspace"),
                     config.getInt("parallelism"),
                     config.hasPath("bash") ? config.getString("bash") : null,
                     config.hasPath("toolVersion") ? config.getString("toolVersion") : null,
@@ -385,20 +386,20 @@ public final class RunHistory {
         }
     }
 
-    private ProjectRecord projectRecord() {
+    private WorkspaceRecord workspaceRecord() {
         var now = Instant.now();
         var name =
-                project.getFileName() == null
-                        ? project.toString()
-                        : project.getFileName().toString();
-        return new ProjectRecord(projectId, project.toString(), name, now, now);
+                workspace.getFileName() == null
+                        ? workspace.toString()
+                        : workspace.getFileName().toString();
+        return new WorkspaceRecord(workspaceId, workspace.toString(), name, now, now);
     }
 
     private RunRecord runRecord(Snapshot snapshot, PlanManifest manifest) {
         var workflow = manifest == null ? null : manifest.workflow();
         return new RunRecord(
                 snapshot.id(),
-                projectId,
+                workspaceId,
                 snapshot.target(),
                 snapshot.parallelism(),
                 snapshot.state().name(),
@@ -489,7 +490,7 @@ public final class RunHistory {
         return new Snapshot(
                 run.id(),
                 run.target(),
-                project.toString(),
+                workspace.toString(),
                 run.parallelism(),
                 run.workerPid() == null ? 0L : run.workerPid(),
                 run.workerStartedAt(),
@@ -543,7 +544,7 @@ public final class RunHistory {
         return new Snapshot(
                 snapshot.id(),
                 snapshot.target(),
-                snapshot.project(),
+                snapshot.workspace(),
                 snapshot.parallelism(),
                 snapshot.executorPid(),
                 snapshot.executorStartedAt(),
@@ -559,7 +560,7 @@ public final class RunHistory {
         data.put("version", 1);
         data.put("runId", runId);
         data.put("target", manifest.target());
-        data.put("project", manifest.project());
+        data.put("workspace", manifest.workspace());
         data.put("parallelism", manifest.parallelism());
         put(data, "bash", manifest.bash());
         put(data, "toolVersion", manifest.toolVersion());
@@ -668,7 +669,7 @@ public final class RunHistory {
         private final FileLock lock;
         private final RunStore store;
         private final Map<String, String> fingerprints;
-        private final String projectId;
+        private final String workspaceId;
         private Snapshot snapshot;
 
         private Writer(
@@ -678,23 +679,23 @@ public final class RunHistory {
                 Snapshot snapshot,
                 RunStore store,
                 Map<String, String> fingerprints,
-                String projectId) {
+                String workspaceId) {
             this.directory = directory;
             this.channel = channel;
             this.lock = lock;
             this.snapshot = snapshot;
             this.store = store;
             this.fingerprints = fingerprints;
-            this.projectId = projectId;
+            this.workspaceId = workspaceId;
         }
 
         public String id() {
             return snapshot.id();
         }
 
-        /** The store identity of the project this run belongs to. */
-        public String projectId() {
-            return projectId;
+        /** The store identity of the workspace this run belongs to. */
+        public String workspaceId() {
+            return workspaceId;
         }
 
         /** The store backing this run, so a caller can consult the cross-run reuse index. */
@@ -843,7 +844,7 @@ public final class RunHistory {
                     new Snapshot(
                             snapshot.id(),
                             snapshot.target(),
-                            snapshot.project(),
+                            snapshot.workspace(),
                             snapshot.parallelism(),
                             snapshot.executorPid(),
                             snapshot.executorStartedAt(),

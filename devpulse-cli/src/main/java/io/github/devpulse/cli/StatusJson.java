@@ -92,7 +92,7 @@ final class StatusJson {
         var run = new JsonObject();
         run.addProperty("id", snapshot.id());
         run.addProperty("target", snapshot.target());
-        run.addProperty("project", snapshot.project());
+        run.addProperty("workspace", snapshot.workspace());
         run.addProperty("state", snapshot.state().name());
         run.addProperty("parallelism", snapshot.parallelism());
         run.addProperty("executorPid", snapshot.executorPid());

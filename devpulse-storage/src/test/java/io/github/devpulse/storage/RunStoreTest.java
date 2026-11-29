@@ -36,10 +36,10 @@ class RunStoreTest {
         store.close();
     }
 
-    private static RunRecord run(String id, String project, Instant startedAt, String state) {
+    private static RunRecord run(String id, String workspace, Instant startedAt, String state) {
         return new RunRecord(
                 id,
-                project,
+                workspace,
                 "dev",
                 4,
                 state,
@@ -92,11 +92,11 @@ class RunStoreTest {
                 List.of());
     }
 
-    /** Begin a run, creating the project row it points at. */
+    /** Begin a run, creating the workspace row it points at. */
     private void begin(RunRecord run, List<TaskRecord> tasks) throws IOException {
         store.begin(
-                new ProjectRecord(
-                        run.projectId(), "/" + run.projectId(), run.projectId(), BASE, BASE),
+                new WorkspaceRecord(
+                        run.workspaceId(), "/" + run.workspaceId(), run.workspaceId(), BASE, BASE),
                 run,
                 tasks);
     }
@@ -226,7 +226,7 @@ class RunStoreTest {
     }
 
     @Test
-    void listsRunsOfAProjectNewestFirst() throws IOException {
+    void listsRunsOfAWorkspaceNewestFirst() throws IOException {
         begin(run("r1", "proj", BASE, "SUCCESS"), List.of());
         begin(run("r2", "proj", BASE.plusSeconds(60), "SUCCESS"), List.of());
         begin(run("r3", "other", BASE.plusSeconds(120), "SUCCESS"), List.of());

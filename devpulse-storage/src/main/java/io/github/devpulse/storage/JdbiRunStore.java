@@ -3,13 +3,13 @@ package io.github.devpulse.storage;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import io.github.devpulse.storage.dao.DaemonInstanceDao;
-import io.github.devpulse.storage.dao.ProjectDao;
 import io.github.devpulse.storage.dao.RunDao;
 import io.github.devpulse.storage.dao.TaskDao;
 import io.github.devpulse.storage.dao.TaskEdgeDao;
 import io.github.devpulse.storage.dao.TaskResultDao;
 import io.github.devpulse.storage.dao.WorkflowDao;
 import io.github.devpulse.storage.dao.WorkflowRevisionDao;
+import io.github.devpulse.storage.dao.WorkspaceDao;
 import io.github.devpulse.storage.jdbi.Bindings;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -29,13 +29,13 @@ import org.jdbi.v3.core.JdbiException;
  *
  * <p>Every statement lives with the table it belongs to; this class only orders the calls and
  * translates JDBI failures into {@link IOException}. The method worth reading is {@link #begin},
- * which writes the project, the run, its tasks and their edges in one transaction so a failed start
- * leaves no row behind.
+ * which writes the workspace, the run, its tasks and their edges in one transaction so a failed
+ * start leaves no row behind.
  */
 public final class JdbiRunStore implements RunStore, WorkflowStore {
 
     private final Jdbi jdbi;
-    private final ProjectDao projectDao;
+    private final WorkspaceDao workspaceDao;
     private final RunDao runDao;
     private final TaskDao taskDao;
     private final TaskEdgeDao edgeDao;
@@ -54,7 +54,7 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
     private JdbiRunStore(Jdbi jdbi, AutoCloseable closeable) {
         this.jdbi = jdbi;
         this.closeable = closeable;
-        this.projectDao = new ProjectDao(jdbi);
+        this.workspaceDao = new WorkspaceDao(jdbi);
         this.runDao = new RunDao(jdbi);
         this.taskDao = new TaskDao(jdbi);
         this.edgeDao = new TaskEdgeDao(jdbi);
@@ -127,11 +127,11 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
     }
 
     @Override
-    public void begin(ProjectRecord project, RunRecord run, List<TaskRecord> tasks)
+    public void begin(WorkspaceRecord workspace, RunRecord run, List<TaskRecord> tasks)
             throws IOException {
         try {
             jdbi.useTransaction(handle -> {
-                projectDao.upsert(handle, project);
+                workspaceDao.upsert(handle, workspace);
                 runDao.invokeCreate(run).withHandle(handle);
                 for (var task : tasks) {
                     taskDao.invokeCreate(task).withHandle(handle);
@@ -189,18 +189,18 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
     }
 
     @Override
-    public List<RunRecord> runs(String projectId, int limit) throws IOException {
+    public List<RunRecord> runs(String workspaceId, int limit) throws IOException {
         try {
-            return runDao.list(projectId, limit);
+            return runDao.list(workspaceId, limit);
         } catch (JdbiException exception) {
             throw wrap(exception);
         }
     }
 
     @Override
-    public Optional<ProjectRecord> project(String id) throws IOException {
+    public Optional<WorkspaceRecord> workspace(String id) throws IOException {
         try {
-            return projectDao.find(id);
+            return workspaceDao.find(id);
         } catch (JdbiException exception) {
             throw wrap(exception);
         }
@@ -253,10 +253,10 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
     }
 
     @Override
-    public Optional<TaskResult> successfulResult(String projectId, String name, String fingerprint)
-            throws IOException {
+    public Optional<TaskResult> successfulResult(
+            String workspaceId, String name, String fingerprint) throws IOException {
         try {
-            return resultDao.successful(projectId, name, fingerprint);
+            return resultDao.successful(workspaceId, name, fingerprint);
         } catch (JdbiException exception) {
             throw wrap(exception);
         }
@@ -311,7 +311,7 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
 
     @Override
     public WorkflowRecord push(
-            ProjectRecord project,
+            WorkspaceRecord workspace,
             String workflowId,
             String name,
             String content,
@@ -332,14 +332,14 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
         var displayName = name == null || name.isBlank() ? null : name;
         try {
             return jdbi.inTransaction(handle -> {
-                projectDao.upsert(handle, project);
+                workspaceDao.upsert(handle, workspace);
                 var current =
                         handle.createQuery(
                                         "SELECT * FROM workflow "
-                                                + "WHERE project_id = :projectId "
+                                                + "WHERE workspace_id = :workspaceId "
                                                 + "AND workflow_id = :workflowId "
                                                 + "FOR UPDATE")
-                                .bind("projectId", project.id())
+                                .bind("workspaceId", workspace.id())
                                 .bind("workflowId", workflowId)
                                 .mapTo(WorkflowRecord.class)
                                 .findOne();
@@ -353,13 +353,13 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
                 var createdAt = current.map(WorkflowRecord::createdAt).orElse(now);
                 var update =
                         handle.createUpdate(
-                                "MERGE INTO workflow (project_id, workflow_id, name, "
+                                "MERGE INTO workflow (workspace_id, workflow_id, name, "
                                         + "content, content_hash, revision, created_at, "
-                                        + "updated_at) KEY (project_id, workflow_id) "
-                                        + "VALUES (:projectId, :workflowId, :name, "
+                                        + "updated_at) KEY (workspace_id, workflow_id) "
+                                        + "VALUES (:workspaceId, :workflowId, :name, "
                                         + ":content, :contentHash, :revision, :createdAt, "
                                         + ":updatedAt)");
-                Bindings.text(update, "projectId", project.id());
+                Bindings.text(update, "workspaceId", workspace.id());
                 Bindings.text(update, "workflowId", workflowId);
                 Bindings.text(update, "name", displayName);
                 Bindings.text(update, "content", content);
@@ -371,10 +371,10 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
                 workflowRevisionDao
                         .invokeCreate(
                                 new WorkflowRevisionRecord(
-                                        project.id(), workflowId, revision, content, hash, now))
+                                        workspace.id(), workflowId, revision, content, hash, now))
                         .withHandle(handle);
                 return new WorkflowRecord(
-                        project.id(),
+                        workspace.id(),
                         workflowId,
                         displayName,
                         content,
@@ -391,19 +391,19 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
     }
 
     @Override
-    public Optional<WorkflowRecord> findWorkflow(String projectId, String workflowId)
+    public Optional<WorkflowRecord> findWorkflow(String workspaceId, String workflowId)
             throws IOException {
         try {
-            return workflowDao.findOne(new WorkflowKey(projectId, workflowId));
+            return workflowDao.findOne(new WorkflowKey(workspaceId, workflowId));
         } catch (JdbiException exception) {
             throw wrap(exception);
         }
     }
 
     @Override
-    public List<WorkflowRecord> listWorkflows(String projectId) throws IOException {
+    public List<WorkflowRecord> listWorkflows(String workspaceId) throws IOException {
         try {
-            return workflowDao.listByProject(projectId);
+            return workflowDao.listByWorkspace(workspaceId);
         } catch (JdbiException exception) {
             throw wrap(exception);
         }
@@ -411,10 +411,10 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
 
     @Override
     public Optional<WorkflowRevisionRecord> findRevision(
-            String projectId, String workflowId, int revision) throws IOException {
+            String workspaceId, String workflowId, int revision) throws IOException {
         try {
             return workflowRevisionDao.findOne(
-                    new WorkflowRevisionKey(projectId, workflowId, revision));
+                    new WorkflowRevisionKey(workspaceId, workflowId, revision));
         } catch (JdbiException exception) {
             throw wrap(exception);
         }
@@ -422,9 +422,9 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
 
     @Override
     public List<WorkflowRevisionRecord> listRevisions(
-            String projectId, String workflowId, int limit) throws IOException {
+            String workspaceId, String workflowId, int limit) throws IOException {
         try {
-            return workflowRevisionDao.list(projectId, workflowId, limit);
+            return workflowRevisionDao.list(workspaceId, workflowId, limit);
         } catch (JdbiException exception) {
             throw wrap(exception);
         }

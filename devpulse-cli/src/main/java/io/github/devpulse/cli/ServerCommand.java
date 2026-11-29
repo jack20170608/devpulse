@@ -55,7 +55,7 @@ public final class ServerCommand implements Runnable {
         @Option(
                 names = "--directory",
                 description =
-                        "Project directory for the doctor report (default: from"
+                        "Workspace directory for the doctor report (default: from"
                                 + " configuration).")
         Path directory;
 

@@ -21,26 +21,28 @@ public final class WorkflowRevisionDao
                 jdbi,
                 revision ->
                         new WorkflowRevisionKey(
-                                revision.projectId(), revision.workflowId(), revision.revision()));
+                                revision.workspaceId(),
+                                revision.workflowId(),
+                                revision.revision()));
     }
 
     private static TableDescription description() {
         return TableDescription.builder()
                 .withName("workflow_revision")
                 .withEntityClass(WorkflowRevisionRecord.class)
-                .withIdFields(List.of("projectId", "workflowId", "revision"))
+                .withIdFields(List.of("workspaceId", "workflowId", "revision"))
                 .build();
     }
 
     /** Newest revisions first. */
-    public List<WorkflowRevisionRecord> list(String projectId, String workflowId, int limit) {
+    public List<WorkflowRevisionRecord> list(String workspaceId, String workflowId, int limit) {
         var params = new LinkedHashMap<String, Object>();
-        params.put("projectId", projectId);
+        params.put("workspaceId", workspaceId);
         params.put("workflowId", workflowId);
         params.put("limit", limit);
         return find(
                 "SELECT * FROM workflow_revision "
-                        + "WHERE project_id = :projectId AND workflow_id = :workflowId "
+                        + "WHERE workspace_id = :workspaceId AND workflow_id = :workflowId "
                         + "ORDER BY revision DESC LIMIT :limit",
                 params,
                 null);
@@ -53,7 +55,7 @@ public final class WorkflowRevisionDao
 
     private static WorkflowRevisionRecord map(ResultSet result) throws SQLException {
         return new WorkflowRevisionRecord(
-                result.getString("project_id"),
+                result.getString("workspace_id"),
                 result.getString("workflow_id"),
                 result.getInt("revision"),
                 result.getString("content"),

@@ -11,7 +11,7 @@ import picocli.CommandLine.Spec;
 
 /**
  * Report the environment the tasks will actually run in: which Bash was found, and whether the
- * tools a typical project needs are on the path.
+ * tools a typical workspace needs are on the path.
  *
  * <p>This is the first half of the future two-part {@code doctor}: local diagnostics that work even
  * when nothing else does. The second half — a report from the server — arrives with it.
@@ -27,7 +27,7 @@ public final class DoctorCommand implements Callable<Integer> {
     @Option(
             names = "--directory",
             defaultValue = ".",
-            description = "Project directory used to detect project markers " + "(default: .).")
+            description = "Workspace directory used to detect workspace markers " + "(default: .).")
     private Path directory;
 
     @Option(names = "--bash", paramLabel = "PATH", description = "Explicit path to Bash.")

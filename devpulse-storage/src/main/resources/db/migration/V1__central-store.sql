@@ -1,4 +1,4 @@
--- The schema, version 1: one database holds every project.
+-- The schema, version 1: one database holds every workspace.
 --
 -- This is the whole schema, not an upgrade step. There is no migration history
 -- to preserve yet, so a layout change edits this file and existing stores are
@@ -14,19 +14,19 @@ DROP TABLE IF EXISTS task;
 DROP TABLE IF EXISTS workflow_revision;
 DROP TABLE IF EXISTS workflow;
 DROP TABLE IF EXISTS run;
-DROP TABLE IF EXISTS project;
+DROP TABLE IF EXISTS workspace;
 
-CREATE TABLE project (
+CREATE TABLE workspace (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     path VARCHAR(1024) NOT NULL,
     name VARCHAR(256) NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     last_seen_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    CONSTRAINT project_path_unique UNIQUE (path)
+    CONSTRAINT workspace_path_unique UNIQUE (path)
 );
 
 CREATE TABLE workflow (
-    project_id VARCHAR(64) NOT NULL,
+    workspace_id VARCHAR(64) NOT NULL,
     workflow_id VARCHAR(256) NOT NULL,
     name VARCHAR(256),
     content CLOB NOT NULL,
@@ -34,26 +34,26 @@ CREATE TABLE workflow (
     revision INT NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    PRIMARY KEY (project_id, workflow_id),
-    CONSTRAINT workflow_project FOREIGN KEY (project_id) REFERENCES project (id)
+    PRIMARY KEY (workspace_id, workflow_id),
+    CONSTRAINT workflow_workspace FOREIGN KEY (workspace_id) REFERENCES workspace (id)
         ON DELETE CASCADE
 );
 
 CREATE TABLE workflow_revision (
-    project_id VARCHAR(64) NOT NULL,
+    workspace_id VARCHAR(64) NOT NULL,
     workflow_id VARCHAR(256) NOT NULL,
     revision INT NOT NULL,
     content CLOB NOT NULL,
     content_hash VARCHAR(64) NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    PRIMARY KEY (project_id, workflow_id, revision),
-    CONSTRAINT revision_workflow FOREIGN KEY (project_id, workflow_id)
-        REFERENCES workflow (project_id, workflow_id) ON DELETE CASCADE
+    PRIMARY KEY (workspace_id, workflow_id, revision),
+    CONSTRAINT revision_workflow FOREIGN KEY (workspace_id, workflow_id)
+        REFERENCES workflow (workspace_id, workflow_id) ON DELETE CASCADE
 );
 
 CREATE TABLE run (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
-    project_id VARCHAR(64) NOT NULL,
+    workspace_id VARCHAR(64) NOT NULL,
     target VARCHAR(256) NOT NULL,
     workflow_id VARCHAR(256),
     workflow_path VARCHAR(1024),
@@ -71,14 +71,14 @@ CREATE TABLE run (
     bash VARCHAR(1024),
     tool_version VARCHAR(128),
     parent_run_id VARCHAR(64),
-    CONSTRAINT run_project FOREIGN KEY (project_id) REFERENCES project (id)
+    CONSTRAINT run_workspace FOREIGN KEY (workspace_id) REFERENCES workspace (id)
         ON DELETE CASCADE,
     CONSTRAINT run_state CHECK (state IN
         ('QUEUED', 'PENDING', 'READY', 'RUNNING', 'SUCCESS', 'FAILED',
          'SKIPPED', 'CANCELLED', 'INTERRUPTED'))
 );
 
-CREATE INDEX IF NOT EXISTS run_project_started ON run (project_id, started_at);
+CREATE INDEX IF NOT EXISTS run_workspace_started ON run (workspace_id, started_at);
 
 CREATE TABLE task (
     run_id VARCHAR(64) NOT NULL,
@@ -116,19 +116,19 @@ CREATE TABLE task_edge (
 );
 
 CREATE TABLE task_result (
-    project_id VARCHAR(64) NOT NULL,
+    workspace_id VARCHAR(64) NOT NULL,
     name VARCHAR(256) NOT NULL,
     fingerprint VARCHAR(128) NOT NULL,
     run_id VARCHAR(64),
     finished_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    PRIMARY KEY (project_id, name, fingerprint),
-    CONSTRAINT result_project FOREIGN KEY (project_id) REFERENCES project (id)
+    PRIMARY KEY (workspace_id, name, fingerprint),
+    CONSTRAINT result_workspace FOREIGN KEY (workspace_id) REFERENCES workspace (id)
         ON DELETE CASCADE,
     CONSTRAINT result_run FOREIGN KEY (run_id) REFERENCES run (id)
         ON DELETE SET NULL
 );
 
-CREATE INDEX IF NOT EXISTS task_result_lookup ON task_result (project_id, name);
+CREATE INDEX IF NOT EXISTS task_result_lookup ON task_result (workspace_id, name);
 
 CREATE TABLE daemon_instance (
     run_id VARCHAR(64) NOT NULL,

@@ -17,14 +17,14 @@ import org.junit.jupiter.api.Test;
  */
 class RunStorePoolingTest {
     private static final Instant BASE = Instant.parse("2026-11-25T00:00:00Z");
-    private static final ProjectRecord PROJECT =
-            new ProjectRecord("proj", "/proj", "proj", BASE, BASE);
+    private static final WorkspaceRecord WORKSPACE =
+            new WorkspaceRecord("proj", "/proj", "proj", BASE, BASE);
 
     @Test
     void pooledStoreReadsAndWritesLikeTheDirectOne() throws IOException {
         try (var store = JdbiRunStore.pooled(memoryUrl())) {
             store.migrate();
-            store.begin(PROJECT, run("r1"), List.of());
+            store.begin(WORKSPACE, run("r1"), List.of());
 
             assertThat(store.schemaVersion()).isEqualTo(Schema.VERSION);
             assertThat(store.run("r1")).isPresent();
@@ -37,7 +37,7 @@ class RunStorePoolingTest {
         try (var store = JdbiRunStore.pooled(memoryUrl());
                 var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             store.migrate();
-            store.begin(PROJECT, run("r1"), List.of());
+            store.begin(WORKSPACE, run("r1"), List.of());
 
             List<Callable<Integer>> reads =
                     IntStream.range(0, 16)
@@ -58,7 +58,7 @@ class RunStorePoolingTest {
         var started = Instant.parse("2026-11-25T00:00:00Z");
         return new RunRecord(
                 id,
-                PROJECT.id(),
+                WORKSPACE.id(),
                 "dev",
                 1,
                 "SUCCESS",

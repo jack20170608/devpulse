@@ -17,16 +17,16 @@ import java.util.Locale;
 final class WorkflowFiles {
     private WorkflowFiles() {}
 
-    /** The workflow directory, resolved against the project directory. */
-    static Path directory(Path project, Path configured) {
-        return configured.isAbsolute() ? configured : project.resolve(configured);
+    /** The workflow directory, resolved against the workspace directory. */
+    static Path directory(Path workspace, Path configured) {
+        return configured.isAbsolute() ? configured : workspace.resolve(configured);
     }
 
-    static Path resolve(Path project, Path configured, String argument) throws IOException {
+    static Path resolve(Path workspace, Path configured, String argument) throws IOException {
         if (argument == null || argument.isBlank()) {
             throw new IOException(
                     "No workflow given. Available: "
-                            + String.join(", ", available(project, configured)));
+                            + String.join(", ", available(workspace, configured)));
         }
         var lower = argument.toLowerCase(Locale.ROOT);
         var looksLikePath =
@@ -36,20 +36,20 @@ final class WorkflowFiles {
                         || lower.endsWith(".yml");
         var file =
                 looksLikePath
-                        ? project.resolve(argument).normalize()
-                        : directory(project, configured).resolve(argument + ".yaml").normalize();
+                        ? workspace.resolve(argument).normalize()
+                        : directory(workspace, configured).resolve(argument + ".yaml").normalize();
         if (!Files.isRegularFile(file)) {
             throw new IOException(
                     "Workflow not found: "
                             + file
                             + ". Available: "
-                            + String.join(", ", available(project, configured)));
+                            + String.join(", ", available(workspace, configured)));
         }
         return file;
     }
 
-    static List<String> available(Path project, Path configured) throws IOException {
-        var directory = directory(project, configured);
+    static List<String> available(Path workspace, Path configured) throws IOException {
+        var directory = directory(workspace, configured);
         if (!Files.isDirectory(directory)) {
             return List.of();
         }

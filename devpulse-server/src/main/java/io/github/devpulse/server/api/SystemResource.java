@@ -26,7 +26,7 @@ public final class SystemResource {
 
     @GET
     @Path("/health")
-    @Description("Liveness, build version, boot id, uptime and project directory.")
+    @Description("Liveness, build version, boot id, uptime and workspace directory.")
     public Health health() {
         return new Health(
                 "health",

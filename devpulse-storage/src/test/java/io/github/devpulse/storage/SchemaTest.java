@@ -57,7 +57,7 @@ class SchemaTest {
 
         assertThat(tables(jdbi))
                 .contains(
-                        "PROJECT",
+                        "WORKSPACE",
                         "RUN",
                         "TASK",
                         "TASK_EDGE",
@@ -88,7 +88,7 @@ class SchemaTest {
                 handle.execute(statement);
             }
             handle.execute(
-                    "INSERT INTO project (id, path, name, created_at, last_seen_at)"
+                    "INSERT INTO workspace (id, path, name, created_at, last_seen_at)"
                             + " VALUES ('p1', '/p1', 'p1', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
 
             for (var statement : Schema.statements(baseline)) {
@@ -96,7 +96,7 @@ class SchemaTest {
             }
 
             assertThat(
-                            handle.createQuery("SELECT COUNT(*) FROM project")
+                            handle.createQuery("SELECT COUNT(*) FROM workspace")
                                     .mapTo(Integer.class)
                                     .one())
                     .isZero();

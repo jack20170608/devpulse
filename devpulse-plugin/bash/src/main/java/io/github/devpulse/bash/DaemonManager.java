@@ -56,7 +56,7 @@ public final class DaemonManager {
             String instanceId,
             int attempt,
             String name,
-            Path project,
+            Path workspace,
             Path bash,
             Owner owner,
             BashTaskDefinition.Daemon configuration,
@@ -71,7 +71,7 @@ public final class DaemonManager {
                     instanceId,
                     attempt,
                     name,
-                    project,
+                    workspace,
                     bash,
                     owner,
                     configuration,
@@ -88,7 +88,7 @@ public final class DaemonManager {
                     instanceId,
                     attempt,
                     name,
-                    project,
+                    workspace,
                     bash,
                     owner,
                     configuration,
@@ -110,24 +110,25 @@ public final class DaemonManager {
 
     private final TaskHistory history;
     private final BashShell bash;
-    private final Path project;
+    private final Path workspace;
     private final String runId;
     private final Path directory;
     private final ConcurrentHashMap<String, String> taskIds = new ConcurrentHashMap<>();
 
-    public DaemonManager(TaskHistory history, BashShell bash, Path project) {
+    public DaemonManager(TaskHistory history, BashShell bash, Path workspace) {
         this.history = history;
         this.bash = Objects.requireNonNull(bash, "bash");
-        this.project = Objects.requireNonNull(project, "project").toAbsolutePath().normalize();
+        this.workspace =
+                Objects.requireNonNull(workspace, "workspace").toAbsolutePath().normalize();
         runId = history == null ? UUID.randomUUID().toString() : history.id();
         directory =
                 history == null
-                        ? this.project.resolve(".devpulse").resolve("daemons").resolve(runId)
+                        ? this.workspace.resolve(".devpulse").resolve("daemons").resolve(runId)
                         : history.directory();
     }
 
-    public DaemonManager(BashShell bash, Path project) {
-        this(null, bash, project);
+    public DaemonManager(BashShell bash, Path workspace) {
+        this(null, bash, workspace);
     }
 
     public DagDaemon.Handle<ProcessHandle> start(BashTaskDefinition task) throws IOException {
@@ -165,7 +166,7 @@ public final class DaemonManager {
             script(files.resolve(instanceId + "-stop.sh"), task.daemon().stopCommand());
         }
         var process =
-                bash.script(project)
+                bash.script(workspace)
                         .redirectInput(start.toFile())
                         .redirectErrorStream(true)
                         .redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile()))
@@ -185,7 +186,7 @@ public final class DaemonManager {
                             instanceId,
                             attempt,
                             task.name(),
-                            project,
+                            workspace,
                             bash.executable(),
                             new Owner(process.pid(), startedAt),
                             task.daemon(),
@@ -486,7 +487,7 @@ public final class DaemonManager {
         }
         var builder =
                 new BashShell(record.bash())
-                        .script(projectOf(record.directory()))
+                        .script(workspaceOf(record.directory()))
                         .redirectInput(script.toFile())
                         .redirectErrorStream(true);
         builder.environment().put("DEVPULSE_DAEMON_PID", Long.toString(record.owner().pid()));
@@ -535,8 +536,8 @@ public final class DaemonManager {
         return directory.resolve("daemons").resolve(taskId);
     }
 
-    /** A run directory is {@code <project>/.devpulse/runs/<runId>}. */
-    private static Path projectOf(Path runDirectory) {
+    /** A run directory is {@code <workspace>/.devpulse/runs/<runId>}. */
+    private static Path workspaceOf(Path runDirectory) {
         return runDirectory.getParent().getParent().getParent();
     }
 
@@ -555,13 +556,13 @@ public final class DaemonManager {
         return result;
     }
 
-    /** Resolve the store from a run directory: {@code <project>/.devpulse/runs/<runId>}. */
+    /** Resolve the store from a run directory: {@code <workspace>/.devpulse/runs/<runId>}. */
     private static RunStore storeForRunDirectory(Path directory) throws IOException {
-        return storeForProject(directory.getParent().getParent().getParent());
+        return storeForWorkspace(directory.getParent().getParent().getParent());
     }
 
-    private static RunStore storeForProject(Path project) throws IOException {
-        var store = JdbiRunStore.open(project.resolve(".devpulse").resolve("state"));
+    private static RunStore storeForWorkspace(Path workspace) throws IOException {
+        var store = JdbiRunStore.open(workspace.resolve(".devpulse").resolve("state"));
         store.migrate();
         return store;
     }
@@ -598,7 +599,7 @@ public final class DaemonManager {
                 record.instanceId(),
                 record.attempt(),
                 record.name(),
-                projectOf(directory),
+                workspaceOf(directory),
                 Path.of(record.bash()),
                 new Owner(record.pid(), record.processStartedAt()),
                 new BashTaskDefinition.Daemon(
@@ -632,6 +633,6 @@ public final class DaemonManager {
     }
 
     private static void save(Path directory, Record record) throws IOException {
-        storeForProject(projectOf(record.directory())).recordDaemon(toDaemonRecord(record));
+        storeForWorkspace(workspaceOf(record.directory())).recordDaemon(toDaemonRecord(record));
     }
 }

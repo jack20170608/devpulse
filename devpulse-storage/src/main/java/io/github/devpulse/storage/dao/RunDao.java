@@ -46,17 +46,17 @@ public final class RunDao extends BaseDaoJdbiImpl<RunRecord, RunKey> {
         });
     }
 
-    /** Runs of one project, newest first; a {@code null} project means every run. */
-    public List<RunRecord> list(String projectId, int limit) {
+    /** Runs of one workspace, newest first; a {@code null} workspace means every run. */
+    public List<RunRecord> list(String workspaceId, int limit) {
         var params = new LinkedHashMap<String, Object>();
         params.put("limit", limit);
-        if (projectId != null) {
-            params.put("projectId", projectId);
+        if (workspaceId != null) {
+            params.put("workspaceId", workspaceId);
         }
         return find(
-                projectId == null
+                workspaceId == null
                         ? "SELECT * FROM run ORDER BY queued_at DESC LIMIT :limit"
-                        : "SELECT * FROM run WHERE project_id = :projectId "
+                        : "SELECT * FROM run WHERE workspace_id = :workspaceId "
                                 + "ORDER BY queued_at DESC LIMIT :limit",
                 params,
                 null);
@@ -70,7 +70,7 @@ public final class RunDao extends BaseDaoJdbiImpl<RunRecord, RunKey> {
     private static RunRecord map(ResultSet result) throws SQLException {
         return new RunRecord(
                 result.getString("id"),
-                result.getString("project_id"),
+                result.getString("workspace_id"),
                 result.getString("target"),
                 result.getInt("parallelism"),
                 result.getString("state"),

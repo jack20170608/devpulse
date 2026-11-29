@@ -12,9 +12,9 @@ import java.util.Map;
 /**
  * The application configuration: one HOCON file, command-line overrides, built-in defaults.
  *
- * <p>There is deliberately no directory scanning and no project/user layering. A missing file means
- * defaults; a malformed file is an error rather than a silent fallback, because a typo in a port
- * should never start the server somewhere unexpected.
+ * <p>There is deliberately no directory scanning and no workspace/user layering. A missing file
+ * means defaults; a malformed file is an error rather than a silent fallback, because a typo in a
+ * port should never start the server somewhere unexpected.
  *
  * <p>Every resolved value records where it came from, so {@code doctor} can explain the outcome
  * instead of leaving the user to guess which layer won.

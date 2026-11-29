@@ -2,7 +2,7 @@
 
 **状态 / Status**：部分实现（workflow 注册表已落地，运行提交与事件流未实现）/ Partially implemented (workflow registry exists; run submission and events do not)
 
-[项目首页](../../readme.MD) | [中文](#中文) | [English](#english)
+[工作区首页](../../readme.MD) | [中文](#中文) | [English](#english)
 
 产品形态见 [product-shape.md](product-shape.md)；存储模型见 [client-server-model.md](client-server-model.md)；写法规范与现状差距见 [rest-api-style.md](rest-api-style.md)。
 
@@ -24,7 +24,7 @@ devpulse server stop     请求优雅停止，超时后退出
 | 锁文件 | `~/.devpulse/server.json`，含 `pid`、`port`、`bootId`、`version`、`startedAt` |
 | 端口 | 绑定 `127.0.0.1:0`，由系统分配，写回锁文件（避免端口冲突） |
 | 数据 | 中央库 `~/.devpulse/server.mv.db`（v3 单库） |
-| 大文件 | 仍留在项目的 `.devpulse/runs/<id>/`，服务端只写路径 |
+| 大文件 | 仍留在工作区的 `.devpulse/runs/<id>/`，服务端只写路径 |
 
 陈旧锁的处理：`status` 发现 pid 不存在或健康检查失败，视为未运行并清理锁文件。
 
@@ -51,20 +51,20 @@ devpulse server stop     请求优雅停止，超时后退出
 | GET | `/api/health` | `{version, bootId, uptimeMs, database}` |
 | GET | `/api/doctor` | 环境报告（等价于 CLI `doctor --format json`） |
 | GET | `/api/session/token` | 本机客户端取当前 boot token；必须带 `X-Devpulse-Client`，仅回环对端 |
-| GET | `/api/projects` | 已登记项目列表 |
+| GET | `/api/workspaces` | 已登记工作区列表 |
 | POST | `/api/runs` | 提交运行，返回 `202` 与 `{runId, state}` |
-| GET | `/api/runs?project=&state=&limit=&offset=` | 分页列表（复用 `RunQueries`） |
+| GET | `/api/runs?workspace=&state=&limit=&offset=` | 分页列表（复用 `RunQueries`） |
 | GET | `/api/runs/{id}` | 单次运行详情（等价于 `status --run --format json`） |
 | GET | `/api/runs/{id}/events?after=<seq>` | SSE 事件流 |
 | GET | `/api/runs/{id}/logs/{task}?offset=&limit=` | 任务日志片段 |
 | POST | `/api/runs/{id}/cancel` | 取消运行，幂等，返回 `202` |
 | POST | `/api/plan` | 静态计划（等价于 `review` / `--dry-run`） |
 | POST | `/api/daemons/{instanceId}/stop` | 停止长驻进程 |
-| GET | `/api/workflows?project=` | workflow 列表 |
-| GET | `/api/workflows/{id}?project=&revision=` | 当前版本或指定 revision 的内容 |
-| GET | `/api/workflows/{id}/revisions/{revision}?project=` | 指定 revision 的内容 |
+| GET | `/api/workflows?workspace=` | workflow 列表 |
+| GET | `/api/workflows/{id}?workspace=&revision=` | 当前版本或指定 revision 的内容 |
+| GET | `/api/workflows/{id}/revisions/{revision}?workspace=` | 指定 revision 的内容 |
 | PUT | `/api/workflows/{id}` | 推送新 revision；`If-Match` 更新、`If-None-Match: *` 创建，缺失 428 |
-| GET | `/api/workflows/{id}/revisions?project=&limit=` | revision 历史（新到旧） |
+| GET | `/api/workflows/{id}/revisions?workspace=&limit=` | revision 历史（新到旧） |
 
 OpenAPI 契约由 MuServer 从 JAX-RS 注解生成，公开在：
 
@@ -77,8 +77,8 @@ OpenAPI 契约由 MuServer 从 JAX-RS 注解生成，公开在：
 
 实现上使用 MuServer 自带的 JAX-RS（`RestHandlerBuilder`）与 Jackson 3：资源用 `jakarta.ws.rs` 注解声明路径与动词，请求/响应体是 record DTO。单资源 `GET` 返回 `ETag`（内容 SHA-256）；`PUT` 使用 HTTP 原生乐观锁：`If-Match` 更新、`If-None-Match: *` 创建，前置条件失败返回 `412 PRECONDITION_FAILED` 并附带当前 `ETag/currentRevision/currentHash`，缺失前置条件返回 `428 PRECONDITION_REQUIRED`。
 
-workflow 注册表：服务端是 workflow 内容的真相源，项目里的 `.workflow/<id>.yaml` 是数字孪生。`PUT`
-请求体为 `{"project": "...", "content": "<YAML 原文>", "name": "..."}`；每次推送写入一条不可变 revision
+workflow 注册表：服务端是 workflow 内容的真相源，工作区里的 `.workflow/<id>.yaml` 是数字孪生。`PUT`
+请求体为 `{"workspace": "...", "content": "<YAML 原文>", "name": "..."}`；每次推送写入一条不可变 revision
 并前移 head。更新必须带 `If-Match: "<ETag>"`，创建必须带 `If-None-Match: *`；两者都不带返回
 `428 PRECONDITION_REQUIRED`，条件不满足返回 `412 PRECONDITION_FAILED`（附 `currentRevision` 与
 `currentHash`）。服务端在事务内用 revision 做最终校验，避免检查与写入之间的竞态。
@@ -88,7 +88,7 @@ workflow 注册表：服务端是 workflow 内容的真相源，项目里的 `.w
 ```json
 POST /api/runs
 {
-  "directory": "/home/me/project",
+  "directory": "/home/me/workspace",
   "target": "dev",
   "jobs": 4,
   "dryRun": false
@@ -154,8 +154,8 @@ data: {"runId":"r1","task":"build","state":"SUCCESS","exitCode":0,"at":"2026-11-
 
 | 问题 | v1 决定 |
 |---|---|
-| 同一项目并发运行 | 允许，但同一项目同一时间只保留一个"活动运行"，第二个返回 409 |
-| 不同项目并发 | 允许（服务端内部仍受 `jobs` 限制） |
+| 同一工作区并发运行 | 允许，但同一工作区同一时间只保留一个"活动运行"，第二个返回 409 |
+| 不同工作区并发 | 允许（服务端内部仍受 `jobs` 限制） |
 | 客户端断开 | 运行继续；事件照常写入 |
 | 服务端重启 | 运行中的记录标记为 `INTERRUPTED`，不自动续跑 |
 | 长驻进程 | 服务端重启后不自动停止，仍由用户 `stop` |
@@ -179,7 +179,7 @@ devpulse run dev
 
 | 页面 | 内容 |
 |---|---|
-| 运行列表 | 按项目/状态过滤，分页 |
+| 运行列表 | 按工作区/状态过滤，分页 |
 | 运行详情 | 任务表、状态、耗时、退出码 |
 | 日志 | 任务日志尾读（`/api/runs/{id}/logs/{task}`） |
 | 环境 | `doctor` 报告 |
@@ -196,7 +196,7 @@ Style rules and current gaps are in [rest-api-style.md](rest-api-style.md).
 
 ### 1. Process model
 
-`devpulse server run` stays in the foreground; `start` spawns that child and waits for readiness; `status` reads the lock file and probes health; `stop` asks for a graceful shutdown. There is one instance per user, described by `~/.devpulse/server.json` (pid, port, bootId, version, startedAt). The server binds `127.0.0.1:0` and records the assigned port, so a second install never fights over a fixed port. The central database lives at `~/.devpulse/server.mv.db`; run directories stay inside each project.
+`devpulse server run` stays in the foreground; `start` spawns that child and waits for readiness; `status` reads the lock file and probes health; `stop` asks for a graceful shutdown. There is one instance per user, described by `~/.devpulse/server.json` (pid, port, bootId, version, startedAt). The server binds `127.0.0.1:0` and records the assigned port, so a second install never fights over a fixed port. The central database lives at `~/.devpulse/server.mv.db`; run directories stay inside each workspace.
 
 A stale lock is a lock whose pid is gone or whose health probe fails; `status` reports it as not running and clears it.
 
@@ -206,11 +206,11 @@ Loopback HTTP/1.1 with JSON and SSE, bound to `127.0.0.1` only, on port 12580 by
 
 ### 3. Endpoints
 
-Health, doctor, projects, submit a run, list runs, run detail, events, task logs, cancel, plan, stopping a daemon, and the workflow registry. Submission returns `202` with the run id; the plan endpoint shares the run payload but creates no record and executes nothing.
+Health, doctor, workspaces, submit a run, list runs, run detail, events, task logs, cancel, plan, stopping a daemon, and the workflow registry. Submission returns `202` with the run id; the plan endpoint shares the run payload but creates no record and executes nothing.
 
 The implementation uses MuServer's built-in JAX-RS (`RestHandlerBuilder`) with Jackson 3: resources declare paths and verbs with `jakarta.ws.rs` annotations, and request/response bodies are record DTOs. Single-resource `GET` returns an `ETag` (the content SHA-256). `PUT` uses HTTP-native optimistic locking: `If-Match` for an update and `If-None-Match: *` for creation. A failed precondition answers `412 PRECONDITION_FAILED` with the current `ETag/currentRevision/currentHash`; a missing one answers `428 PRECONDITION_REQUIRED`.
 
-The workflow registry is implemented: `GET /api/workflows`, `GET /api/workflows/{id}` (optionally `revision=`), `GET /api/workflows/{id}/revisions/{revision}`, `PUT /api/workflows/{id}`, and `GET /api/workflows/{id}/revisions`. The server is the source of truth; a project's `.workflow/<id>.yaml` is its twin. A push writes an immutable revision and moves the head. Updates send `If-Match`; creation sends `If-None-Match: *`. A missing precondition returns `428 PRECONDITION_REQUIRED`, a failed one `412 PRECONDITION_FAILED` with `currentRevision` and `currentHash`. The store checks the revision inside the transaction, so the read and the write cannot race.
+The workflow registry is implemented: `GET /api/workflows`, `GET /api/workflows/{id}` (optionally `revision=`), `GET /api/workflows/{id}/revisions/{revision}`, `PUT /api/workflows/{id}`, and `GET /api/workflows/{id}/revisions`. The server is the source of truth; a workspace's `.workflow/<id>.yaml` is its twin. A push writes an immutable revision and moves the head. Updates send `If-Match`; creation sends `If-None-Match: *`. A missing precondition returns `428 PRECONDITION_REQUIRED`, a failed one `412 PRECONDITION_FAILED` with `currentRevision` and `currentHash`. The store checks the revision inside the transaction, so the read and the write cannot race.
 
 ### 4. Errors
 
@@ -222,7 +222,7 @@ SSE frames carry the persistent sequence as `id` and a type in `event`: `run.que
 
 ### 6. Concurrency and lifecycle
 
-Different projects run concurrently; one project keeps a single active run, and a second submission answers 409. A disconnected client never stops a run. On restart, in-flight runs become `INTERRUPTED` and are not resumed automatically, and daemons are not stopped.
+Different workspaces run concurrently; one workspace keeps a single active run, and a second submission answers 409. A disconnected client never stops a run. On restart, in-flight runs become `INTERRUPTED` and are not resumed automatically, and daemons are not stopped.
 
 ### 7. Client behaviour
 

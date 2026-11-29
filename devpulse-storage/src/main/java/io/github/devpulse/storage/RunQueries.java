@@ -13,15 +13,16 @@ import java.util.List;
 public interface RunQueries {
 
     /**
-     * Runs newest first, optionally filtered by project and state.
+     * Runs newest first, optionally filtered by workspace and state.
      *
-     * @param projectId project filter, or {@code null} for every project
+     * @param workspaceId workspace filter, or {@code null} for every workspace
      * @param state run state filter, or {@code null} for every state
      * @param limit page size
      * @param offset rows to skip
      */
-    List<RunSummary> runs(String projectId, String state, int limit, int offset) throws IOException;
+    List<RunSummary> runs(String workspaceId, String state, int limit, int offset)
+            throws IOException;
 
     /** How many runs the same filter matches, for a pager. */
-    long count(String projectId, String state) throws IOException;
+    long count(String workspaceId, String state) throws IOException;
 }

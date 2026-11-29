@@ -31,7 +31,7 @@ public final class StatusCommand implements Callable<Integer> {
     @Option(
             names = "--directory",
             defaultValue = ".",
-            description = "Project directory (default: ${DEFAULT-VALUE}).")
+            description = "Workspace directory (default: ${DEFAULT-VALUE}).")
     private Path directory;
 
     @Option(
@@ -167,7 +167,7 @@ public final class StatusCommand implements Callable<Integer> {
     }
 
     /**
-     * Report that the project has no recorded run. Asking for a log implies a run exists, so that
+     * Report that the workspace has no recorded run. Asking for a log implies a run exists, so that
      * case fails instead of describing an empty history.
      */
     private static int noRuns(boolean json, PrintWriter out, PrintWriter err, String log)

@@ -14,22 +14,22 @@ import org.jdbi.v3.core.Jdbi;
 /**
  * DAO for the {@code task_result} table, the cross-run reuse index.
  *
- * <p>The key includes the project: the same task name and fingerprint mean different things in
- * different projects, so reuse must never cross that boundary.
+ * <p>The key includes the workspace: the same task name and fingerprint mean different things in
+ * different workspaces, so reuse must never cross that boundary.
  */
 public final class TaskResultDao extends BaseDaoJdbiImpl<TaskResult, TaskResultKey> {
 
     private static final String MERGE =
             """
-            MERGE INTO task_result (project_id, name, fingerprint, run_id, finished_at)
-            KEY (project_id, name, fingerprint)
-            VALUES (:projectId, :name, :fingerprint, :runId, :finishedAt)
+            MERGE INTO task_result (workspace_id, name, fingerprint, run_id, finished_at)
+            KEY (workspace_id, name, fingerprint)
+            VALUES (:workspaceId, :name, :fingerprint, :runId, :finishedAt)
             """;
 
     private static final String SELECT_KEY =
             """
             SELECT * FROM task_result
-            WHERE project_id = :projectId AND name = :name AND fingerprint = :fingerprint
+            WHERE workspace_id = :workspaceId AND name = :name AND fingerprint = :fingerprint
             """;
 
     public TaskResultDao(Jdbi jdbi) {
@@ -37,14 +37,15 @@ public final class TaskResultDao extends BaseDaoJdbiImpl<TaskResult, TaskResultK
                 description(),
                 jdbi,
                 result ->
-                        new TaskResultKey(result.projectId(), result.name(), result.fingerprint()));
+                        new TaskResultKey(
+                                result.workspaceId(), result.name(), result.fingerprint()));
     }
 
     private static TableDescription description() {
         return TableDescription.builder()
                 .withName("task_result")
                 .withEntityClass(TaskResult.class)
-                .withIdFields(List.of("projectId", "name", "fingerprint"))
+                .withIdFields(List.of("workspaceId", "name", "fingerprint"))
                 .build();
     }
 
@@ -52,7 +53,7 @@ public final class TaskResultDao extends BaseDaoJdbiImpl<TaskResult, TaskResultK
     public void merge(TaskResult result) {
         jdbi.useHandle(handle -> {
             var update = handle.createUpdate(MERGE);
-            Bindings.text(update, "projectId", result.projectId());
+            Bindings.text(update, "workspaceId", result.workspaceId());
             Bindings.text(update, "name", result.name());
             Bindings.text(update, "fingerprint", result.fingerprint());
             Bindings.text(update, "runId", result.runId());
@@ -62,10 +63,10 @@ public final class TaskResultDao extends BaseDaoJdbiImpl<TaskResult, TaskResultK
     }
 
     /** The recorded success for this key, if any. */
-    public Optional<TaskResult> successful(String projectId, String name, String fingerprint) {
+    public Optional<TaskResult> successful(String workspaceId, String name, String fingerprint) {
         return jdbi.withHandle(handle ->
                 handle.createQuery(SELECT_KEY)
-                        .bind("projectId", projectId)
+                        .bind("workspaceId", workspaceId)
                         .bind("name", name)
                         .bind("fingerprint", fingerprint)
                         .mapTo(TaskResult.class)
@@ -79,7 +80,7 @@ public final class TaskResultDao extends BaseDaoJdbiImpl<TaskResult, TaskResultK
 
     private static TaskResult map(ResultSet result) throws SQLException {
         return new TaskResult(
-                result.getString("project_id"),
+                result.getString("workspace_id"),
                 result.getString("name"),
                 result.getString("fingerprint"),
                 result.getString("run_id"),

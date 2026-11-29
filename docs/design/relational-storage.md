@@ -2,7 +2,7 @@
 
 **状态 / Status**：设计参考，存储层已实现（与提案的差异见 §0）/ Design reference, storage implemented (see §0 for differences from the proposal)
 
-[项目首页](../../readme.MD) | [中文](#中文) | [English](#english)
+[工作区首页](../../readme.MD) | [中文](#中文) | [English](#english)
 
 ## 中文
 
@@ -67,15 +67,15 @@
 ### 5. 数据模型（单库基线）
 
 ```text
-project(id PK, path UNIQUE, name, created_at, last_seen_at)
+workspace(id PK, path UNIQUE, name, created_at, last_seen_at)
 
-workflow(project_id FK, workflow_id, name, content, content_hash, revision,
-         created_at, updated_at, PRIMARY KEY (project_id, workflow_id))
+workflow(workspace_id FK, workflow_id, name, content, content_hash, revision,
+         created_at, updated_at, PRIMARY KEY (workspace_id, workflow_id))
 
-workflow_revision(project_id, workflow_id, revision, content, content_hash,
-                  created_at, PRIMARY KEY (project_id, workflow_id, revision))
+workflow_revision(workspace_id, workflow_id, revision, content, content_hash,
+                  created_at, PRIMARY KEY (workspace_id, workflow_id, revision))
 
-run(id PK, project_id FK, target, workflow_id, workflow_path,
+run(id PK, workspace_id FK, target, workflow_id, workflow_path,
     workflow_revision, workflow_hash, parallelism, state,
     requested_by, queued_at, started_at, finished_at,
     worker_pid, worker_started_at, server_boot_id,
@@ -96,8 +96,8 @@ daemon_instance(run_id, task_id FK, instance_id, attempt, name, bash, pid,
                 PRIMARY KEY (run_id, task_id, instance_id),
                 UNIQUE (run_id, instance_id))
 
-task_result(project_id FK, name, fingerprint, run_id, finished_at,
-            PRIMARY KEY (project_id, name, fingerprint))
+task_result(workspace_id FK, name, fingerprint, run_id, finished_at,
+            PRIMARY KEY (workspace_id, name, fingerprint))
 
 run_event(run_id, seq, type, payload, at,
           PRIMARY KEY (run_id, seq))
@@ -108,15 +108,15 @@ schema_version(version, applied_at)
 设计要点：
 
 - **workflow 的 head 与 revision 分表**：`workflow` 只放当前版本，`workflow_revision` 存每次推送的不可变内容；run 记录引用 revision，因此重跑能精确回到当时执行的那一版，而 head 继续前移。
-- **`project` 是一等实体**，路径（`toRealPath()`）唯一。字符串路径不是身份：软链与 Windows 大小写会把同一目录拆成两个项目。
+- **`workspace` 是一等实体**，路径（`toRealPath()`）唯一。字符串路径不是身份：软链与 Windows 大小写会把同一目录拆成两个工作区。
 - **`task_edge` 独立成表**，而不是把依赖序列化进 `task.needs`：web 端要按依赖关系查询与渲染，序列化字段查不了。列名写出方向（dependent 依赖 prerequisite），两侧都有外键——v2 只约束了依赖方。
-- **`task_result` 是跨运行复用索引**，键为 `(project_id, name, fingerprint)`。项目必须进主键：同名同指纹的任务在不同项目里语义不同，跨项目复用必须禁止。
+- **`task_result` 是跨运行复用索引**，键为 `(workspace_id, name, fingerprint)`。工作区必须进主键：同名同指纹的任务在不同工作区里语义不同，跨工作区复用必须禁止。
 - **daemon 健康从 `task` 移到 `daemon_instance`**：一张表不再承载两个实体。检查按任务发生、健康按实例存储，写入时由 store 解析"该任务的最新实例"。
 - **`run_event` 为断线重连预留**：`seq` 即 SSE 的 `Last-Event-ID`。本版本只建表，事件写入属于 server 阶段。
 - **日志正文不入库**，`log_path` 只存相对路径。日志是流式、可能很大、且需要 `tail` 语义，放文件更合适。
 - **`daemon_instance` 保留 `pid` + `process_started_at`**：进程身份校验靠这两个字段，和 `Owner` 逻辑一致。
 
-索引：`run(project_id, started_at)`、`task(run_id, seq)`、`task_result(project_id, name)`、`run_event(at)`。
+索引：`run(workspace_id, started_at)`、`task(run_id, seq)`、`task_result(workspace_id, name)`、`run_event(at)`。
 
 ### 6. 并发与一致性
 
@@ -148,7 +148,7 @@ WHERE name = ? AND fingerprint = ? AND finished_at IS NOT NULL
 
 这份模型能直接回答：
 
-- 某项目最近 N 次运行及其状态
+- 某工作区最近 N 次运行及其状态
 - 某任务的历史耗时分布与失败率
 - daemon 从启动到就绪的耗时分布
 - 跨运行复用命中率
@@ -246,15 +246,15 @@ The engine keeps its role while storage becomes a reusable, independently testab
 ### 5. Data model (one database)
 
 ```text
-project(id PK, path UNIQUE, name, created_at, last_seen_at)
+workspace(id PK, path UNIQUE, name, created_at, last_seen_at)
 
-workflow(project_id FK, workflow_id, name, content, content_hash, revision,
-         created_at, updated_at, PRIMARY KEY (project_id, workflow_id))
+workflow(workspace_id FK, workflow_id, name, content, content_hash, revision,
+         created_at, updated_at, PRIMARY KEY (workspace_id, workflow_id))
 
-workflow_revision(project_id, workflow_id, revision, content, content_hash,
-                  created_at, PRIMARY KEY (project_id, workflow_id, revision))
+workflow_revision(workspace_id, workflow_id, revision, content, content_hash,
+                  created_at, PRIMARY KEY (workspace_id, workflow_id, revision))
 
-run(id PK, project_id FK, target, workflow_id, workflow_path,
+run(id PK, workspace_id FK, target, workflow_id, workflow_path,
     workflow_revision, workflow_hash, parallelism, state,
     requested_by, queued_at, started_at, finished_at,
     worker_pid, worker_started_at, server_boot_id,
@@ -275,8 +275,8 @@ daemon_instance(run_id, task_id FK, instance_id, attempt, name, bash, pid,
                 PRIMARY KEY (run_id, task_id, instance_id),
                 UNIQUE (run_id, instance_id))
 
-task_result(project_id FK, name, fingerprint, run_id, finished_at,
-            PRIMARY KEY (project_id, name, fingerprint))
+task_result(workspace_id FK, name, fingerprint, run_id, finished_at,
+            PRIMARY KEY (workspace_id, name, fingerprint))
 
 run_event(run_id, seq, type, payload, at,
           PRIMARY KEY (run_id, seq))
@@ -287,15 +287,15 @@ schema_version(version, applied_at)
 Design notes:
 
 - **Workflow heads and workflow revisions are separate tables**: `workflow` holds only the current version, while `workflow_revision` keeps every pushed payload immutable. A run references the revision it executed, so a rerun returns to that exact version while the head keeps moving.
-- **`project` is a first-class entity**, unique by path from `toRealPath()`. A path string is not an identity: symlinks and Windows case folding split one directory into two projects.
+- **`workspace` is a first-class entity**, unique by path from `toRealPath()`. A path string is not an identity: symlinks and Windows case folding split one directory into two workspaces.
 - **`task_edge` is its own table** rather than a serialized column: a web client must query and render dependencies, and a serialized field cannot be queried. The column names carry the direction, and both sides have foreign keys — v2 constrained only the dependent.
-- **`task_result` is the cross-run reuse index**, keyed by `(project_id, name, fingerprint)`. The project belongs in the key: the same task name and fingerprint mean different things in different projects, so reuse must never cross that boundary.
+- **`task_result` is the cross-run reuse index**, keyed by `(workspace_id, name, fingerprint)`. The workspace belongs in the key: the same task name and fingerprint mean different things in different workspaces, so reuse must never cross that boundary.
 - **Daemon health moved from `task` to `daemon_instance`**: one table no longer carries two entities. Checks happen per task while health is stored per instance, so the store resolves "the task's latest instance" on write.
 - **`run_event` is reserved for reconnects**: `seq` is SSE's `Last-Event-ID`. This version only creates the table; writing events belongs to the server stage.
 - **Log bodies stay out of the database**; `log_path` stores a relative path. Logs are streaming, potentially large, and need tail semantics.
 - **`daemon_instance` keeps `pid` and `process_started_at`**: process identity verification uses exactly these two fields, matching the `Owner` logic.
 
-Indexes: `run(project_id, started_at)`, `task(run_id, seq)`, `task_result(project_id, name)`, `run_event(at)`.
+Indexes: `run(workspace_id, started_at)`, `task(run_id, seq)`, `task_result(workspace_id, name)`, `run_event(at)`.
 
 ### 6. Concurrency and consistency
 
@@ -327,7 +327,7 @@ Therefore:
 
 This model answers directly:
 
-- The last N runs of a project and their states
+- The last N runs of a workspace and their states
 - Historical duration distribution and failure rate per task
 - Daemon time from start to readiness
 - Cross-run reuse hit rate

@@ -135,7 +135,7 @@ class StatusCommandJsonTest {
                 new RunHistory.Snapshot(
                         "run-1",
                         "dev",
-                        "project",
+                        "workspace",
                         4,
                         99L,
                         START,
@@ -185,7 +185,7 @@ class StatusCommandJsonTest {
                 new RunHistory.Snapshot(
                         "run-2",
                         "dev",
-                        "project",
+                        "workspace",
                         2,
                         99L,
                         START,

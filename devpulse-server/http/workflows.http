@@ -1,5 +1,5 @@
-### list workflows in the project
-GET {{host}}/api/workflows?project={{project}}
+### list workflows in the workspace
+GET {{host}}/api/workflows?workspace={{workspace}}
 X-Devpulse-Client: {{client}}
 
 > {%
@@ -10,7 +10,7 @@ X-Devpulse-Client: {{client}}
 %}
 
 ### read the current head and capture its ETag
-GET {{host}}/api/workflows/{{workflowId}}?project={{project}}
+GET {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}
 X-Devpulse-Client: {{client}}
 
 > {%
@@ -24,7 +24,7 @@ X-Devpulse-Client: {{client}}
 %}
 
 ### list revisions (newest first)
-GET {{host}}/api/workflows/{{workflowId}}/revisions?project={{project}}&limit=10
+GET {{host}}/api/workflows/{{workflowId}}/revisions?workspace={{workspace}}&limit=10
 X-Devpulse-Client: {{client}}
 
 > {%
@@ -35,7 +35,7 @@ X-Devpulse-Client: {{client}}
 %}
 
 ### read revision 1
-GET {{host}}/api/workflows/{{workflowId}}/revisions/1?project={{project}}
+GET {{host}}/api/workflows/{{workflowId}}/revisions/1?workspace={{workspace}}
 X-Devpulse-Client: {{client}}
 
 > {%
@@ -46,12 +46,12 @@ X-Devpulse-Client: {{client}}
 %}
 
 ### create the workflow; 412 means it already exists
-PUT {{host}}/api/workflows/{{workflowId}}?project={{project}}
+PUT {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}
 X-Devpulse-Client: {{client}}
 If-None-Match: *
 
 {
-  "project": "{{project}}",
+  "workspace": "{{workspace}}",
   "name": "HTTP demo",
   "content": "tasks:\n  - id: build\n    spec:\n      run: 'echo hello'\n"
 }
@@ -67,12 +67,12 @@ If-None-Match: *
 %}
 
 ### update the head; requires the ETag captured above
-PUT {{host}}/api/workflows/{{workflowId}}?project={{project}}
+PUT {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}
 X-Devpulse-Client: {{client}}
 If-Match: {{etag}}
 
 {
-  "project": "{{project}}",
+  "workspace": "{{workspace}}",
   "name": "HTTP demo (updated)",
   "content": "tasks:\n  - id: build\n    spec:\n      run: 'echo hello again'\n"
 }
@@ -88,11 +88,11 @@ If-Match: {{etag}}
 %}
 
 ### push without a precondition is 428
-PUT {{host}}/api/workflows/{{workflowId}}?project={{project}}
+PUT {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}
 X-Devpulse-Client: {{client}}
 
 {
-  "project": "{{project}}",
+  "workspace": "{{workspace}}",
   "name": "HTTP demo",
   "content": "tasks:\n  - id: build\n    spec:\n      run: 'echo hello'\n"
 }

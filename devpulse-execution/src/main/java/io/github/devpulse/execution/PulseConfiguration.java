@@ -49,14 +49,14 @@ public record PulseConfiguration(
     /**
      * Loads one workflow file.
      *
-     * @param directory the project directory relative paths are based on
+     * @param directory the workspace directory relative paths are based on
      * @param file the workflow file
      */
     public static PulseConfiguration load(Path directory, Path file) throws IOException {
         var root = directory.toAbsolutePath().normalize();
         var workflow = file.isAbsolute() ? file.normalize() : root.resolve(file).normalize();
         if (!Files.isDirectory(root)) {
-            throw new IOException("Project directory does not exist: " + root);
+            throw new IOException("Workspace directory does not exist: " + root);
         }
         if (!Files.isRegularFile(workflow)) {
             throw new IOException(

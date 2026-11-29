@@ -83,7 +83,7 @@ devpulse server run     → 前台运行（调试用）
 | 段 | 位置 | 检查内容 |
 |---|---|---|
 | 本地诊断 | 客户端 | 服务端进程是否存在、端口是否可连、客户端/服务端版本是否一致 |
-| 环境报告 | 服务端 | bash 路径、17 个工具链（git、docker、kubectl、helm、node、npm、pnpm、yarn、java、mvn、gradle、python、python3、go、cargo、make、terraform）、项目标记文件 |
+| 环境报告 | 服务端 | bash 路径、17 个工具链（git、docker、kubectl、helm、node、npm、pnpm、yarn、java、mvn、gradle、python、python3、go、cargo、make、terraform）、工作区标记文件 |
 
 服务端不可达时，本地诊断照常输出，并明确说明“服务端未运行”，而不是整条命令失败。
 
@@ -199,7 +199,7 @@ The client parses arguments, renders, maps exit codes, and talks HTTP/SSE. The s
 
 ### 5. Doctor
 
-Local diagnostics (process, port, version) always run; the environment report (bash, seventeen tools, project markers) comes from the server. When the server is unreachable, the command says so instead of failing.
+Local diagnostics (process, port, version) always run; the environment report (bash, seventeen tools, workspace markers) comes from the server. When the server is unreachable, the command says so instead of failing.
 
 ### 6. YAML as plain data
 

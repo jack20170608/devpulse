@@ -173,7 +173,7 @@ public final class ReviewTui {
                                                         + jobs,
                                                 ACCENT),
                                         Line.from(
-                                                "Project: "
+                                                "Workspace: "
                                                         + display(
                                                                 configuration
                                                                         .directory()

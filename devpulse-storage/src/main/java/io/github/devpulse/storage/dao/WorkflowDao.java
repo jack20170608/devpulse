@@ -18,23 +18,23 @@ public final class WorkflowDao extends BaseDaoJdbiImpl<WorkflowRecord, WorkflowK
         super(
                 description(),
                 jdbi,
-                workflow -> new WorkflowKey(workflow.projectId(), workflow.workflowId()));
+                workflow -> new WorkflowKey(workflow.workspaceId(), workflow.workflowId()));
     }
 
     private static TableDescription description() {
         return TableDescription.builder()
                 .withName("workflow")
                 .withEntityClass(WorkflowRecord.class)
-                .withIdFields(List.of("projectId", "workflowId"))
+                .withIdFields(List.of("workspaceId", "workflowId"))
                 .build();
     }
 
-    /** Workflows of one project, by id. */
-    public List<WorkflowRecord> listByProject(String projectId) {
+    /** Workflows of one workspace, by id. */
+    public List<WorkflowRecord> listByWorkspace(String workspaceId) {
         var params = new LinkedHashMap<String, Object>();
-        params.put("projectId", projectId);
+        params.put("workspaceId", workspaceId);
         return find(
-                "SELECT * FROM workflow WHERE project_id = :projectId ORDER BY workflow_id",
+                "SELECT * FROM workflow WHERE workspace_id = :workspaceId ORDER BY workflow_id",
                 params,
                 null);
     }
@@ -46,7 +46,7 @@ public final class WorkflowDao extends BaseDaoJdbiImpl<WorkflowRecord, WorkflowK
 
     private static WorkflowRecord map(ResultSet result) throws SQLException {
         return new WorkflowRecord(
-                result.getString("project_id"),
+                result.getString("workspace_id"),
                 result.getString("workflow_id"),
                 result.getString("name"),
                 result.getString("content"),

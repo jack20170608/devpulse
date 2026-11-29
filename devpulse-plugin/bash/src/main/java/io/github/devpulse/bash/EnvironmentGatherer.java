@@ -27,7 +27,7 @@ public final class EnvironmentGatherer {
                     "make",
                     "terraform");
 
-    private static final List<String> PROJECT_MARKERS =
+    private static final List<String> WORKSPACE_MARKERS =
             List.of(
                     ".git",
                     "package.json",
@@ -39,7 +39,7 @@ public final class EnvironmentGatherer {
                     "compose.yml",
                     "docker-compose.yaml",
                     "docker-compose.yml",
-                    "pyproject.toml",
+                    "pyworkspace.toml",
                     "requirements.txt",
                     "go.mod",
                     "Cargo.toml",
@@ -55,10 +55,10 @@ public final class EnvironmentGatherer {
             String javaVersion,
             BashShell bash,
             List<Tool> tools,
-            List<String> projectFiles) {
+            List<String> workspaceFiles) {
         public Facts {
             tools = List.copyOf(tools);
-            projectFiles = List.copyOf(projectFiles);
+            workspaceFiles = List.copyOf(workspaceFiles);
         }
     }
 
@@ -66,7 +66,7 @@ public final class EnvironmentGatherer {
             throws IOException, InterruptedException {
         var root = directory.toAbsolutePath().normalize();
         if (!Files.isDirectory(root)) {
-            throw new IOException("Project directory does not exist: " + root);
+            throw new IOException("Workspace directory does not exist: " + root);
         }
         var bash = BashShell.discover(bashOverride);
         var scan =
@@ -89,7 +89,9 @@ public final class EnvironmentGatherer {
             throw new IOException("Bash returned an incomplete tool inventory.");
         }
         var markers =
-                PROJECT_MARKERS.stream().filter(name -> Files.exists(root.resolve(name))).toList();
+                WORKSPACE_MARKERS.stream()
+                        .filter(name -> Files.exists(root.resolve(name)))
+                        .toList();
         return new Facts(
                 root,
                 System.getProperty("os.name"),

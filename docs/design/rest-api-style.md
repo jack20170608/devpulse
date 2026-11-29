@@ -2,7 +2,7 @@
 
 **状态 / Status**：约定，非实现清单 / Conventions, not an implementation checklist
 
-[项目首页](../../readme.MD) | [中文](#中文) | [English](#english)
+[工作区首页](../../readme.MD) | [中文](#中文) | [English](#english)
 
 服务端接口见 [server-api.md](server-api.md)，产品形态见 [product-shape.md](product-shape.md)。本文只规定"怎么写"，不规定"有哪些接口"。
 
@@ -116,7 +116,7 @@
 
 | 主题 | 现状 | 目标 |
 |---|---|---|
-| 项目定位 | 每个请求传绝对路径 `?project=` | `POST/GET /api/projects` 解析 path → projectId，资源路径用 `/api/projects/{projectId}/workflows` |
+| 工作区定位 | 每个请求传绝对路径 `?workspace=` | `POST/GET /api/workspaces` 解析 path → workspaceId，资源路径用 `/api/workspaces/{workspaceId}/workflows` |
 | revision 读取 | `GET /api/workflows/{id}/revisions/{revision}`；`?revision=` 保留为别名 | 别名在客户端全部迁移后移除 |
 | 并发控制 | HTTP 原生：`If-Match` 更新、`If-None-Match: *` 创建；缺失 428，失败 412 | 已完成，无自定义版本字段 |
 | 错误模型 | `{"error":{"code","message",...}}` | 保持；补 `requestId`，需要时再迁 RFC 9457 |
@@ -193,7 +193,7 @@ An internal tool may skip `/v1`; before exposing it, decide between a URI prefix
 
 | Topic | Today | Target |
 |---|---|---|
-| Project addressing | Absolute path as `?project=` on every call | `POST/GET /api/projects` resolving path to projectId, then `/api/projects/{projectId}/workflows` |
+| Workspace addressing | Absolute path as `?workspace=` on every call | `POST/GET /api/workspaces` resolving path to workspaceId, then `/api/workspaces/{workspaceId}/workflows` |
 | Revision read | `GET /api/workflows/{id}/revisions/{revision}`; `?revision=` stays as an alias | Remove the alias once clients migrate |
 | Concurrency | HTTP-native: `If-Match` to update, `If-None-Match: *` to create; 428 when missing, 412 on mismatch | Done; no custom version field |
 | Error model | `{"error":{"code","message",...}}` | Keep; add `requestId`; move to RFC 9457 only if needed |

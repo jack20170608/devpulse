@@ -10,7 +10,7 @@
 
 | 配置 | 形式 | 位置 | 读取方 |
 |---|---|---|---|
-| 任务定义 | YAML | 项目根 `.devpulse.yaml` | `PulseConfiguration` |
+| 任务定义 | YAML | 工作区根 `.devpulse.yaml` | `PulseConfiguration` |
 | Jira 连接 | HOCON | `--config` / `./.jira/` / `~/.jira/` | `JiraConfiguration` |
 | 服务端参数 | 仅命令行 | `--port`、`--directory` | `ServerCommand` |
 | 日志 | XML | classpath `logback.xml` | logback |
@@ -25,7 +25,7 @@
 |---|---|---|
 | 谁产生 | 用户写给客户端 | 用户写给本机 |
 | 谁消费 | 作为 payload **发给服务端** | 客户端自己读 |
-| 是否进 git | 是（随项目走） | 否（本机偏好） |
+| 是否进 git | 是（随工作区走） | 否（本机偏好） |
 | 换机器 | 原样带走 | 重建 |
 | 格式 | YAML | HOCON |
 
@@ -34,7 +34,7 @@
 ### 3. 文件与目录
 
 ```text
-project/
+workspace/
 ├── .workflow/
 │   ├── build.yaml          # 一个文件 = 一个 workflow
 │   └── deploy.yaml
@@ -47,7 +47,7 @@ project/
 └── server.json             # 服务端运行状态（程序写，不手改）
 ```
 
-**一个工具一份配置文件**，默认位置固定，`--config <path>` 覆盖。不扫描多个目录、不做项目级与用户级的层叠合并。
+**一个工具一份配置文件**，默认位置固定，`--config <path>` 覆盖。不扫描多个目录、不做工作区级与用户级的层叠合并。
 
 这条规则与现有 Jira 一致：Jira 已经是"默认路径 + `--config` 覆盖"的单个 HOCON 文件，本设计把服务端对齐到同一模式。
 
@@ -129,7 +129,7 @@ tasks:
 ```hocon
 devpulse {
   workflows {
-    dir = ".workflow"             # 相对项目目录
+    dir = ".workflow"             # 相对工作区目录
   }
 
   server {
@@ -138,7 +138,7 @@ devpulse {
   }
 
   run {
-    directory = "."               # 服务端 doctor 报告的项目目录
+    directory = "."               # 服务端 doctor 报告的工作区目录
   }
 
   log {
@@ -183,7 +183,7 @@ Effective configuration
 
 ```text
 POST /api/runs
-{ "workflow": "build", "payload": "<文件原文>", "directory": "/path/to/project" }
+{ "workflow": "build", "payload": "<文件原文>", "directory": "/path/to/workspace" }
 ```
 
 服务端负责解析、校验、建图、指纹、执行，"配置语义只有一份"落在服务端。`review` 复用同一份 payload，走 `POST /api/plan`。
@@ -219,16 +219,16 @@ POST /api/runs
 | 列 | 类型 | 说明 |
 |---|---|---|
 | `workflow_id` | text | 提交时的 workflow id（文件 stem） |
-| `workflow_path` | text | 提交时给出的路径；能相对项目目录表示时存相对路径 |
+| `workflow_path` | text | 提交时给出的路径；能相对工作区目录表示时存相对路径 |
 | `workflow_revision` | int | 执行的服务器 revision；本地直接运行、未经服务端时为 `null` |
 | `workflow_hash` | text | 文件内容的 SHA-256，用于区分"跑的是旧快照还是新内容" |
 
-`plan.conf` 快照仍在，重跑以快照为准；新增列让 UI、`status` 和日志能显示"这是哪个 workflow、文件在哪、内容是哪一版"，而不必解析快照。服务端持有 workflow 内容与不可变 revision 历史（`workflow` 与 `workflow_revision` 表），项目里的 `.workflow/<id>.yaml` 是它的数字孪生。
+`plan.conf` 快照仍在，重跑以快照为准；新增列让 UI、`status` 和日志能显示"这是哪个 workflow、文件在哪、内容是哪一版"，而不必解析快照。服务端持有 workflow 内容与不可变 revision 历史（`workflow` 与 `workflow_revision` 表），工作区里的 `.workflow/<id>.yaml` 是它的数字孪生。
 
 ### 14. 明确不做
 
 - 不做多格式兼容（不读 `.devpulse.yaml`、不读 TOML）
-- 不做多目录配置层叠（无项目级 `devpulse.conf`）
+- 不做多目录配置层叠（无工作区级 `devpulse.conf`）
 - 不做配置热加载（改配置需重启服务端）
 - 不做远程配置中心
 - 不做跨文件隐式依赖
@@ -248,7 +248,7 @@ POST /api/runs
 
 ### 1. Problem
 
-Configuration has no system today: a YAML task file at the project root, HOCON for Jira, command-line flags only for the server, and an XML logging file on the classpath. Server settings cannot be stored, three formats coexist, and changing the log level needs a rebuild.
+Configuration has no system today: a YAML task file at the workspace root, HOCON for Jira, command-line flags only for the server, and an XML logging file on the classpath. Server settings cannot be stored, three formats coexist, and changing the log level needs a rebuild.
 
 ### 2. Responsibility boundary
 
@@ -257,14 +257,14 @@ Configuration has no system today: a YAML task file at the project root, HOCON f
 | Written by | the user, for workflows | the user, for this machine |
 | Consumed by | the server, as a **payload** | the client itself |
 | In git | yes | no |
-| Moves with the project | yes | no |
+| Moves with the workspace | yes | no |
 
 A workflow file therefore contains **no** server or machine settings, and the application configuration contains **no** task definitions.
 
 ### 3. Files and directories
 
 ```text
-project/
+workspace/
 ├── .workflow/              # one file per workflow
 └── .devpulse/              # runtime state (generated, gitignored)
 
@@ -273,7 +273,7 @@ project/
 └── server.json             # server runtime state
 ```
 
-**One configuration file per tool**, at a fixed default location, overridden by `--config <path>`. No directory scanning and no project/user layering. Jira already follows this pattern, and the server now matches it.
+**One configuration file per tool**, at a fixed default location, overridden by `--config <path>`. No directory scanning and no workspace/user layering. Jira already follows this pattern, and the server now matches it.
 
 Inputs are `workflows/` and `config.conf`; `.devpulse/` is output.
 
@@ -368,7 +368,7 @@ The client locates and reads the file but does not parse it:
 
 ```text
 POST /api/runs
-{ "workflow": "build", "payload": "<file text>", "directory": "/path/to/project" }
+{ "workflow": "build", "payload": "<file text>", "directory": "/path/to/workspace" }
 ```
 
 The server parses, validates, plans, fingerprints and executes, so configuration semantics live in one place. `review` sends the same payload to `POST /api/plan`.
@@ -388,7 +388,7 @@ Tests keep `logback-test.xml` on the test classpath only.
 
 ### 13. Run record schema change
 
-The `run` table gains four columns: `workflow_id` (the file stem), `workflow_path` (the path as given, relative to the project directory when possible), `workflow_revision` (the server revision executed, `null` for a local run that never touched the server), and `workflow_hash` (SHA-256 of the content, so a rerun can tell a stale snapshot from newly edited content). The baseline `V1__central-store.sql` is still unpublished, so it is edited in place. The `plan.conf` snapshot remains authoritative for reruns; the new columns let the UI, `status` and logs say which workflow, file and revision a run belongs to without parsing the snapshot. The server owns the content and its immutable revision history (`workflow` and `workflow_revision`); the project's `.workflow/<id>.yaml` is its twin.
+The `run` table gains four columns: `workflow_id` (the file stem), `workflow_path` (the path as given, relative to the workspace directory when possible), `workflow_revision` (the server revision executed, `null` for a local run that never touched the server), and `workflow_hash` (SHA-256 of the content, so a rerun can tell a stale snapshot from newly edited content). The baseline `V1__central-store.sql` is still unpublished, so it is edited in place. The `plan.conf` snapshot remains authoritative for reruns; the new columns let the UI, `status` and logs say which workflow, file and revision a run belongs to without parsing the snapshot. The server owns the content and its immutable revision history (`workflow` and `workflow_revision`); the workspace's `.workflow/<id>.yaml` is its twin.
 
 ### 14. Out of scope
 

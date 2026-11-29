@@ -53,7 +53,8 @@ public final class RunCommand implements Callable<Integer> {
             names = "--directory",
             defaultValue = ".",
             description =
-                    "Project directory containing .devpulse.yaml " + "(default: ${DEFAULT-VALUE}).")
+                    "Workspace directory containing .devpulse.yaml "
+                            + "(default: ${DEFAULT-VALUE}).")
     private Path directory;
 
     @Option(
@@ -240,7 +241,7 @@ public final class RunCommand implements Callable<Integer> {
         }
     }
 
-    /** The workflow path as the user gave it, relative to the project when possible. */
+    /** The workflow path as the user gave it, relative to the workspace when possible. */
     private static String workflowPath(Path directory, Path file) {
         var root = directory.toAbsolutePath().normalize();
         var target = file.toAbsolutePath().normalize();

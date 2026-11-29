@@ -109,11 +109,11 @@ class WorkflowApiTest {
             assertThat(head.get("updatedAt").isTextual()).isTrue();
             assertThat(Instant.parse(head.get("updatedAt").asText())).isNotNull();
 
-            var listed = get(running, "/api/workflows?project=" + encode(directory));
+            var listed = get(running, "/api/workflows?workspace=" + encode(directory));
             assertThat(listed.statusCode()).isEqualTo(200);
             assertThat(tree(listed).get("workflows").size()).isEqualTo(1);
 
-            var detail = get(running, "/api/workflows/build?project=" + encode(directory));
+            var detail = get(running, "/api/workflows/build?workspace=" + encode(directory));
             assertThat(detail.statusCode()).isEqualTo(200);
             assertThat(tree(detail).get("workflow").get("content").asText()).isEqualTo(CONTENT);
         }
@@ -142,14 +142,14 @@ class WorkflowApiTest {
         try (var running = start()) {
             create(running, "/api/workflows/build", push(CONTENT));
             var etag =
-                    get(running, "/api/workflows/build?project=" + encode(directory))
+                    get(running, "/api/workflows/build?workspace=" + encode(directory))
                             .headers()
                             .firstValue("ETag")
                             .orElseThrow();
             put(running, "/api/workflows/build", push(CONTENT + "# edited\n"), etag);
 
             var revisions =
-                    get(running, "/api/workflows/build/revisions?project=" + encode(directory));
+                    get(running, "/api/workflows/build/revisions?workspace=" + encode(directory));
 
             assertThat(revisions.statusCode()).isEqualTo(200);
             var list = tree(revisions).get("revisions");
@@ -165,7 +165,7 @@ class WorkflowApiTest {
             create(running, "/api/workflows/build", push(CONTENT));
 
             var revision =
-                    get(running, "/api/workflows/build/revisions/1?project=" + encode(directory));
+                    get(running, "/api/workflows/build/revisions/1?workspace=" + encode(directory));
 
             assertThat(revision.statusCode()).isEqualTo(200);
             var workflow = tree(revision).get("workflow");
@@ -180,7 +180,7 @@ class WorkflowApiTest {
             var alias =
                     get(
                             running,
-                            "/api/workflows/build?project=" + encode(directory) + "&revision=1");
+                            "/api/workflows/build?workspace=" + encode(directory) + "&revision=1");
             assertThat(alias.statusCode()).isEqualTo(200);
         }
     }
@@ -189,7 +189,7 @@ class WorkflowApiTest {
     void usesEtagForOptimisticUpdates() throws Exception {
         try (var running = start()) {
             create(running, "/api/workflows/build", push(CONTENT));
-            var head = get(running, "/api/workflows/build?project=" + encode(directory));
+            var head = get(running, "/api/workflows/build?workspace=" + encode(directory));
             var etag = head.headers().firstValue("ETag").orElseThrow();
 
             assertThat(etag).matches("\"[0-9a-f]{64}\"");
@@ -206,10 +206,12 @@ class WorkflowApiTest {
     }
 
     @Test
-    void reportsAnUnknownProjectAsTargetInvalid() throws Exception {
+    void reportsAnUnknownWorkspaceAsTargetInvalid() throws Exception {
         try (var running = start()) {
             var response =
-                    get(running, "/api/workflows?project=" + encode(directory.resolve("missing")));
+                    get(
+                            running,
+                            "/api/workflows?workspace=" + encode(directory.resolve("missing")));
 
             assertThat(response.statusCode()).isEqualTo(404);
             assertThat(response.body()).contains("TARGET_INVALID");
@@ -224,7 +226,7 @@ class WorkflowApiTest {
                                     URI.create(
                                             "http://127.0.0.1:"
                                                     + running.port()
-                                                    + "/api/workflows?project="
+                                                    + "/api/workflows?workspace="
                                                     + encode(directory)))
                             .GET()
                             .build();

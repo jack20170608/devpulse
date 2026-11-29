@@ -1,8 +1,8 @@
 package io.github.devpulse.server.api;
 
-import io.github.devpulse.storage.ProjectRecord;
 import io.github.devpulse.storage.WorkflowRecord;
 import io.github.devpulse.storage.WorkflowRevisionRecord;
+import io.github.devpulse.storage.WorkspaceRecord;
 import java.time.Instant;
 import java.util.List;
 
@@ -13,7 +13,7 @@ import java.util.List;
 public final class WorkflowDto {
     private WorkflowDto() {}
 
-    public record Project(String id, String path, String name) {}
+    public record Workspace(String id, String path, String name) {}
 
     public record Summary(String id, String name, int revision, String hash, Instant updatedAt) {}
 
@@ -26,20 +26,20 @@ public final class WorkflowDto {
             Instant createdAt,
             String content) {}
 
-    public record Envelope(String view, Project project, Detail workflow) {}
+    public record Envelope(String view, Workspace workspace, Detail workflow) {}
 
-    public record ListEnvelope(String view, Project project, List<Summary> workflows) {}
+    public record ListEnvelope(String view, Workspace workspace, List<Summary> workflows) {}
 
     public record Revision(String id, int revision, String hash, Instant createdAt) {}
 
     public record RevisionEnvelope(
-            String view, Project project, String workflowId, List<Revision> revisions) {}
+            String view, Workspace workspace, String workflowId, List<Revision> revisions) {}
 
-    /** The push body; a missing {@code project} falls back to the query parameter. */
-    public record PushRequest(String project, String content, String name) {}
+    /** The push body; a missing {@code workspace} falls back to the query parameter. */
+    public record PushRequest(String workspace, String content, String name) {}
 
-    static Project project(ProjectRecord project) {
-        return new Project(project.id(), project.path(), project.name());
+    static Workspace workspace(WorkspaceRecord workspace) {
+        return new Workspace(workspace.id(), workspace.path(), workspace.name());
     }
 
     static Summary summary(WorkflowRecord workflow) {

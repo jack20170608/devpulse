@@ -32,7 +32,7 @@ public final class StopCommand implements Callable<Integer> {
     @Option(
             names = "--directory",
             defaultValue = ".",
-            description = "Project directory (default: ${DEFAULT-VALUE}).")
+            description = "Workspace directory (default: ${DEFAULT-VALUE}).")
     private Path directory;
 
     @Option(

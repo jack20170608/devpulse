@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.devpulse.core.dag.DagGraph;
 import io.github.devpulse.core.dag.TaskKey;
 import io.github.devpulse.storage.JdbiRunStore;
-import io.github.devpulse.storage.ProjectRecord;
 import io.github.devpulse.storage.RunRecord;
 import io.github.devpulse.storage.TaskRecord;
+import io.github.devpulse.storage.WorkspaceRecord;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,35 +25,35 @@ class RunHistoryTest {
     private static final Instant BASE = Instant.parse("2026-11-20T00:00:00Z");
 
     @Test
-    void latestIsEmptyWhenNoRunWasRecorded(@TempDir Path project) throws IOException {
-        Files.createDirectories(project.resolve(".devpulse"));
+    void latestIsEmptyWhenNoRunWasRecorded(@TempDir Path workspace) throws IOException {
+        Files.createDirectories(workspace.resolve(".devpulse"));
 
-        assertThat(new RunHistory(project).latest()).isEmpty();
+        assertThat(new RunHistory(workspace).latest()).isEmpty();
     }
 
     @Test
-    void latestReturnsTheNewestRun(@TempDir Path project) throws IOException {
-        record(project, "older", BASE, List.of());
-        record(project, "newer", BASE.plusSeconds(60), List.of());
+    void latestReturnsTheNewestRun(@TempDir Path workspace) throws IOException {
+        record(workspace, "older", BASE, List.of());
+        record(workspace, "newer", BASE.plusSeconds(60), List.of());
 
-        var latest = new RunHistory(project).latest();
+        var latest = new RunHistory(workspace).latest();
 
         assertThat(latest).isPresent();
         assertThat(latest.orElseThrow().snapshot().id()).isEqualTo("newer");
     }
 
     @Test
-    void listReturnsEveryRunNewestFirstWithItsTasks(@TempDir Path project) throws IOException {
-        record(project, "older", BASE, List.of(task("older", "build", List.of())));
+    void listReturnsEveryRunNewestFirstWithItsTasks(@TempDir Path workspace) throws IOException {
+        record(workspace, "older", BASE, List.of(task("older", "build", List.of())));
         record(
-                project,
+                workspace,
                 "newer",
                 BASE.plusSeconds(60),
                 List.of(
                         task("newer", "build", List.of()),
                         task("newer", "test", List.of("build"))));
 
-        var list = new RunHistory(project).list();
+        var list = new RunHistory(workspace).list();
 
         assertThat(list).extracting(item -> item.snapshot().id()).containsExactly("newer", "older");
         assertThat(list.getFirst().snapshot().tasks())
@@ -62,14 +62,14 @@ class RunHistoryTest {
     }
 
     @Test
-    void recordsTheWorkflowIdentityOfTheRun(@TempDir Path project) throws IOException {
-        Files.createDirectories(project.resolve(".devpulse"));
+    void recordsTheWorkflowIdentityOfTheRun(@TempDir Path workspace) throws IOException {
+        Files.createDirectories(workspace.resolve(".devpulse"));
         var workflow =
                 new PlanManifest.WorkflowRef("build", ".workflow/build.yaml", 3, "content-hash");
         var manifest =
                 new PlanManifest(
                         "build",
-                        project.toString(),
+                        workspace.toString(),
                         1,
                         "/bin/bash",
                         "0.1.5",
@@ -79,12 +79,12 @@ class RunHistoryTest {
         var graph = DagGraph.builder();
         graph.node(TaskKey.of("build", Integer.class), List.of());
         String id;
-        try (var writer = new RunHistory(project).begin("build", graph.build(), 1, manifest)) {
+        try (var writer = new RunHistory(workspace).begin("build", graph.build(), 1, manifest)) {
             id = writer.id();
             writer.ended(RunHistory.State.SUCCESS);
         }
 
-        try (var store = JdbiRunStore.open(project.resolve(".devpulse").resolve("state"))) {
+        try (var store = JdbiRunStore.open(workspace.resolve(".devpulse").resolve("state"))) {
             store.migrate();
             var run = store.run(id).orElseThrow();
             assertThat(run.workflowId()).isEqualTo("build");
@@ -92,16 +92,16 @@ class RunHistoryTest {
             assertThat(run.workflowRevision()).isEqualTo(3);
             assertThat(run.workflowHash()).isEqualTo("content-hash");
         }
-        assertThat(new RunHistory(project).plan(id).workflow()).isEqualTo(workflow);
+        assertThat(new RunHistory(workspace).plan(id).workflow()).isEqualTo(workflow);
     }
 
     @Test
-    void writesTheTranscriptAndEventsToSeparateFiles(@TempDir Path project) throws IOException {
-        Files.createDirectories(project.resolve(".devpulse"));
+    void writesTheTranscriptAndEventsToSeparateFiles(@TempDir Path workspace) throws IOException {
+        Files.createDirectories(workspace.resolve(".devpulse"));
         var graph = DagGraph.builder();
         graph.node(TaskKey.of("build", Integer.class), List.of());
         String id;
-        try (var writer = new RunHistory(project).begin("build", graph.build(), 1)) {
+        try (var writer = new RunHistory(workspace).begin("build", graph.build(), 1)) {
             id = writer.id();
             writer.started("build");
             try (var log = writer.openLog("build", false)) {
@@ -114,8 +114,8 @@ class RunHistoryTest {
             writer.ended(RunHistory.State.FAILED);
         }
 
-        var task = new RunHistory(project).get(id).snapshot().tasks().getFirst();
-        var logs = project.resolve(".devpulse").resolve("runs").resolve(id).resolve("logs");
+        var task = new RunHistory(workspace).get(id).snapshot().tasks().getFirst();
+        var logs = workspace.resolve(".devpulse").resolve("runs").resolve(id).resolve("logs");
         assertThat(Files.readString(logs.resolve(task.id() + ".log")))
                 .isEqualTo("hello from bash\n");
         var events = Files.readString(logs.resolve(task.id() + ".events.log"));
@@ -141,13 +141,14 @@ class RunHistoryTest {
                 needs);
     }
 
-    private static void record(Path project, String id, Instant startedAt, List<TaskRecord> tasks)
+    private static void record(Path workspace, String id, Instant startedAt, List<TaskRecord> tasks)
             throws IOException {
-        Files.createDirectories(project.resolve(".devpulse"));
-        try (var store = JdbiRunStore.open(project.resolve(".devpulse").resolve("state"))) {
+        Files.createDirectories(workspace.resolve(".devpulse"));
+        try (var store = JdbiRunStore.open(workspace.resolve(".devpulse").resolve("state"))) {
             store.migrate();
             store.begin(
-                    new ProjectRecord("proj", project.toString(), "project", startedAt, startedAt),
+                    new WorkspaceRecord(
+                            "proj", workspace.toString(), "workspace", startedAt, startedAt),
                     new RunRecord(
                             id,
                             "proj",

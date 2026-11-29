@@ -2,9 +2,9 @@ package io.github.devpulse.storage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.devpulse.storage.dao.ProjectDao;
 import io.github.devpulse.storage.dao.RunDao;
 import io.github.devpulse.storage.dao.TaskDao;
+import io.github.devpulse.storage.dao.WorkspaceDao;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
  */
 class DaoInheritanceTest {
     private static final Instant BASE = Instant.parse("2026-11-20T00:00:00Z");
-    private static final ProjectRecord PROJECT =
-            new ProjectRecord("p1", "/proj", "proj", BASE, BASE);
+    private static final WorkspaceRecord WORKSPACE =
+            new WorkspaceRecord("p1", "/proj", "proj", BASE, BASE);
 
     private RunDao runs;
     private TaskDao tasks;
@@ -29,7 +29,7 @@ class DaoInheritanceTest {
     void open() throws IOException {
         var jdbi = Jdbi.create("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
         Schema.migrate(jdbi);
-        new ProjectDao(jdbi).upsert(PROJECT);
+        new WorkspaceDao(jdbi).upsert(WORKSPACE);
         runs = new RunDao(jdbi);
         tasks = new TaskDao(jdbi);
     }
@@ -37,7 +37,7 @@ class DaoInheritanceTest {
     private static RunRecord run(String id) {
         return new RunRecord(
                 id,
-                PROJECT.id(),
+                WORKSPACE.id(),
                 "dev",
                 4,
                 "RUNNING",
@@ -77,7 +77,7 @@ class DaoInheritanceTest {
 
         var found = runs.findOne(new RunKey("r1")).orElseThrow();
 
-        assertThat(found.projectId()).isEqualTo(PROJECT.id());
+        assertThat(found.workspaceId()).isEqualTo(WORKSPACE.id());
         assertThat(found.startedAt()).isEqualTo(BASE);
         assertThat(found.finishedAt()).isNull();
         assertThat(runs.exists(new RunKey("r1"))).isTrue();
@@ -92,7 +92,7 @@ class DaoInheritanceTest {
         var updated =
                 new RunRecord(
                         "r1",
-                        PROJECT.id(),
+                        WORKSPACE.id(),
                         "dev",
                         8,
                         "SUCCESS",

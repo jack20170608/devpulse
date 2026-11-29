@@ -28,7 +28,7 @@ class RetryPlanTest {
         var nodes = new LinkedHashMap<String, PlanManifest.Node>();
         fingerprints.forEach((name, fingerprint) ->
                 nodes.put(name, new PlanManifest.Node(name, fingerprint, List.of())));
-        return new PlanManifest("dev", "project", 4, "bash", "1.0", null, nodes);
+        return new PlanManifest("dev", "workspace", 4, "bash", "1.0", null, nodes);
     }
 
     private static Map<String, RunHistory.State> allSuccess(String... names) {

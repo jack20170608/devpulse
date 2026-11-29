@@ -136,7 +136,7 @@ public final class RunService {
                 history.store()
                         .recordResult(
                                 new TaskResult(
-                                        history.projectId(),
+                                        history.workspaceId(),
                                         task.name(),
                                         fingerprint,
                                         snapshot.id(),

@@ -2,7 +2,7 @@
 
 **状态 / Status**：提案，未实现 / Proposal, not implemented
 
-[项目首页](../../readme.MD)
+[工作区首页](../../readme.MD)
 
 ## 中文
 
@@ -12,7 +12,7 @@
 
 ### 2. 现有约束（事实）
 
-每次执行在 `<项目>/.devpulse/runs/<run-id>/` 下记录 `state.conf`（运行级：`id`、`target`、`project`、`parallelism`、`executorPid`、`startedAt`、`finishedAt`、`state`，以及 `tasks[]` 每项的 `id`、`name`、`needs`、`state`、`logPath`、时间戳、`exitCode`、`error`、`daemonHealth`／`daemonError`／`daemonCheckedAt`）、`daemons/<taskId>.conf` 或 `daemons/<taskId>/<instanceId>.conf`（进程身份、`attempt`、就绪时间、停止超时）与 `run.lock`。
+每次执行在 `<工作区>/.devpulse/runs/<run-id>/` 下记录 `state.conf`（运行级：`id`、`target`、`workspace`、`parallelism`、`executorPid`、`startedAt`、`finishedAt`、`state`，以及 `tasks[]` 每项的 `id`、`name`、`needs`、`state`、`logPath`、时间戳、`exitCode`、`error`、`daemonHealth`／`daemonError`／`daemonCheckedAt`）、`daemons/<taskId>.conf` 或 `daemons/<taskId>/<instanceId>.conf`（进程身份、`attempt`、就绪时间、停止超时）与 `run.lock`。
 
 三个事实限定设计空间：
 
@@ -61,7 +61,7 @@ fingerprint = SHA-256(
 
 **不进入指纹**：`description`、`pipelines`（不参与该节点执行）、`parallelism`（只影响调度并发，不影响单节点结果）。
 
-运行级另存：`bash`（绝对路径 + 版本输出）、`project`、`target`、`parallelism`、`pulseVersion`，以及**规范化后的完整计划**（`name` → `fingerprint`、`needs`），用于重试时逐节点比对与诊断输出。
+运行级另存：`bash`（绝对路径 + 版本输出）、`workspace`、`target`、`parallelism`、`pulseVersion`，以及**规范化后的完整计划**（`name` → `fingerprint`、`needs`），用于重试时逐节点比对与诊断输出。
 
 ### 6. 数据格式
 
@@ -73,7 +73,7 @@ fingerprint = SHA-256(
 |------|------|
 | `version` | 固定 `1` |
 | `runId` | 所属运行 |
-| `target`、`project`、`parallelism` | 本次运行的定位与并发 |
+| `target`、`workspace`、`parallelism` | 本次运行的定位与并发 |
 | `bash`、`toolVersion` | 执行环境 |
 | `parentRunId` | 重试时指向父运行 |
 | `nodes[]` | 每个实际参与运行的节点：`name`、`fingerprint`、`needs` |
@@ -164,7 +164,7 @@ daemon 接管属于阶段 3，需要真实进程验证。
 
 ### 2. Current constraints (facts)
 
-Each execution records `state.conf` under `<project>/.devpulse/runs/<run-id>/` (run level: `id`, `target`, `project`, `parallelism`, `executorPid`, `startedAt`, `finishedAt`, `state`, plus per-`tasks[]` entry `id`, `name`, `needs`, `state`, `logPath`, timestamps, `exitCode`, `error`, `daemonHealth`/`daemonError`/`daemonCheckedAt`), `daemons/<taskId>.conf` or `daemons/<taskId>/<instanceId>.conf` (process identity, `attempt`, readiness time, stop timeout), and `run.lock`.
+Each execution records `state.conf` under `<workspace>/.devpulse/runs/<run-id>/` (run level: `id`, `target`, `workspace`, `parallelism`, `executorPid`, `startedAt`, `finishedAt`, `state`, plus per-`tasks[]` entry `id`, `name`, `needs`, `state`, `logPath`, timestamps, `exitCode`, `error`, `daemonHealth`/`daemonError`/`daemonCheckedAt`), `daemons/<taskId>.conf` or `daemons/<taskId>/<instanceId>.conf` (process identity, `attempt`, readiness time, stop timeout), and `run.lock`.
 
 Three facts constrain the design:
 
@@ -213,7 +213,7 @@ fingerprint = SHA-256(
 
 **Not in the fingerprint**: `description` and `pipelines` (they do not affect a node's execution) and `parallelism` (scheduling concurrency only, not a node's result).
 
-The run additionally records `bash` (absolute path plus version output), `project`, `target`, `parallelism`, `pulseVersion`, and the **normalized plan** (`name` → `fingerprint`, `needs`) for per-node comparison and diagnostics.
+The run additionally records `bash` (absolute path plus version output), `workspace`, `target`, `parallelism`, `pulseVersion`, and the **normalized plan** (`name` → `fingerprint`, `needs`) for per-node comparison and diagnostics.
 
 ### 6. Data format
 
@@ -225,7 +225,7 @@ The run additionally records `bash` (absolute path plus version output), `projec
 |-------|---------|
 | `version` | Fixed at `1` |
 | `runId` | Owning run |
-| `target`, `project`, `parallelism` | Where the run pointed and its concurrency |
+| `target`, `workspace`, `parallelism` | Where the run pointed and its concurrency |
 | `bash`, `toolVersion` | Execution environment |
 | `parentRunId` | Parent run for a retry |
 | `nodes[]` | Each node that actually ran: `name`, `fingerprint`, `needs` |

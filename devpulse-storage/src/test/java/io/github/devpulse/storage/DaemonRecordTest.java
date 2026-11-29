@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
 /** Guards the daemon instance table that replaced the per-instance metadata files. */
 class DaemonRecordTest {
     private static final Instant BASE = Instant.parse("2026-11-20T00:00:00Z");
-    private static final ProjectRecord PROJECT =
-            new ProjectRecord("p1", "/proj", "proj", BASE, BASE);
+    private static final WorkspaceRecord WORKSPACE =
+            new WorkspaceRecord("p1", "/proj", "proj", BASE, BASE);
 
     private RunStore store;
 
@@ -33,10 +33,10 @@ class DaemonRecordTest {
     /** A run that owns the two nodes the daemon tests refer to. */
     private void run(String runId) throws IOException {
         store.begin(
-                PROJECT,
+                WORKSPACE,
                 new RunRecord(
                         runId,
-                        PROJECT.id(),
+                        WORKSPACE.id(),
                         "dev",
                         4,
                         "RUNNING",

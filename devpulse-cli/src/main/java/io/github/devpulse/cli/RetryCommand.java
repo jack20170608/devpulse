@@ -34,7 +34,8 @@ public final class RetryCommand implements Callable<Integer> {
             names = "--directory",
             defaultValue = ".",
             description =
-                    "Project directory containing .devpulse.yaml " + "(default: ${DEFAULT-VALUE}).")
+                    "Workspace directory containing .devpulse.yaml "
+                            + "(default: ${DEFAULT-VALUE}).")
     private Path directory;
 
     @Option(names = "--jobs", paramLabel = "N", description = "Concurrency limit for the retry.")

@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Test;
 class RunQueriesTest {
 
     private static final Instant BASE = Instant.parse("2026-11-25T00:00:00Z");
-    private static final ProjectRecord PROJECT =
-            new ProjectRecord("proj", "/proj", "proj", BASE, BASE);
+    private static final WorkspaceRecord WORKSPACE =
+            new WorkspaceRecord("proj", "/proj", "proj", BASE, BASE);
 
     @Test
     void listsRunsNewestFirstWithTaskTallies() throws IOException {
@@ -71,20 +71,20 @@ class RunQueriesTest {
 
     private static void seed(RunStore store) throws IOException {
         store.begin(
-                PROJECT,
+                WORKSPACE,
                 run("r1", BASE, "SUCCESS"),
                 List.of(task("r1", "build", "SUCCESS"), task("r1", "test", "SUCCESS")));
         store.begin(
-                PROJECT,
+                WORKSPACE,
                 run("r2", BASE.plusSeconds(60), "FAILED"),
                 List.of(task("r2", "build", "SUCCESS"), task("r2", "deploy", "FAILED")));
-        store.begin(PROJECT, run("r3", BASE.plusSeconds(120), "SUCCESS"), List.of());
+        store.begin(WORKSPACE, run("r3", BASE.plusSeconds(120), "SUCCESS"), List.of());
     }
 
     private static RunRecord run(String id, Instant startedAt, String state) {
         return new RunRecord(
                 id,
-                PROJECT.id(),
+                WORKSPACE.id(),
                 "dev",
                 1,
                 state,

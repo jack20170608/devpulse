@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Durable store for projects, runs, tasks, daemon instances and the cross-run reuse index.
+ * Durable store for workspaces, runs, tasks, daemon instances and the cross-run reuse index.
  *
  * <p>The interface names no SQL and no engine type, so an implementation can be replaced without
  * touching callers. JDBC failures surface as {@link IOException} because every caller already
@@ -21,13 +21,13 @@ public interface RunStore extends AutoCloseable {
     int schemaVersion() throws IOException;
 
     /**
-     * Record a project, a run and its tasks in one transaction, so no reader can observe a run
-     * without its project or its tasks.
+     * Record a workspace, a run and its tasks in one transaction, so no reader can observe a run
+     * without its workspace or its tasks.
      *
-     * <p>The project is upserted first: a run cannot exist without one, and a second run in the
-     * same project only refreshes its {@code last_seen_at}.
+     * <p>The workspace is upserted first: a run cannot exist without one, and a second run in the
+     * same workspace only refreshes its {@code last_seen_at}.
      */
-    void begin(ProjectRecord project, RunRecord run, List<TaskRecord> tasks) throws IOException;
+    void begin(WorkspaceRecord workspace, RunRecord run, List<TaskRecord> tasks) throws IOException;
 
     /** Replace one task's mutable state. Identity, fingerprint and order do not change. */
     void updateTask(TaskRecord task) throws IOException;
@@ -40,10 +40,10 @@ public interface RunStore extends AutoCloseable {
 
     Optional<RunRecord> run(String runId) throws IOException;
 
-    /** Runs of one project, newest first; a {@code null} project means every run. */
-    List<RunRecord> runs(String projectId, int limit) throws IOException;
+    /** Runs of one workspace, newest first; a {@code null} workspace means every run. */
+    List<RunRecord> runs(String workspaceId, int limit) throws IOException;
 
-    Optional<ProjectRecord> project(String id) throws IOException;
+    Optional<WorkspaceRecord> workspace(String id) throws IOException;
 
     /** One run's tasks in their recorded order. */
     List<TaskRecord> tasks(String runId) throws IOException;
@@ -51,8 +51,8 @@ public interface RunStore extends AutoCloseable {
     /** Tasks of several runs, grouped by run id and ordered within each run. */
     Map<String, List<TaskRecord>> tasks(List<String> runIds) throws IOException;
 
-    /** The reuse index lookup: a finished result for this exact node in this project. */
-    Optional<TaskResult> successfulResult(String projectId, String name, String fingerprint)
+    /** The reuse index lookup: a finished result for this exact node in this workspace. */
+    Optional<TaskResult> successfulResult(String workspaceId, String name, String fingerprint)
             throws IOException;
 
     /** Publish a finished result to the reuse index, replacing any earlier entry for the key. */

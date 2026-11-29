@@ -3,9 +3,9 @@ package io.github.devpulse.server.api;
 import io.github.devpulse.server.ServerContext;
 import io.github.devpulse.server.http.ApiException;
 import io.github.devpulse.storage.JdbiRunStore;
-import io.github.devpulse.storage.ProjectRecord;
 import io.github.devpulse.storage.WorkflowConflictException;
 import io.github.devpulse.storage.WorkflowRecord;
+import io.github.devpulse.storage.WorkspaceRecord;
 import io.muserver.rest.Description;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -45,14 +45,15 @@ public final class WorkflowResource {
     }
 
     @GET
-    @Description("Lists the workflows in a project.")
-    public WorkflowDto.ListEnvelope list(@QueryParam("project") String project) {
-        var resolved = Projects.resolve(project);
+    @Description("Lists the workflows in a workspace.")
+    public WorkflowDto.ListEnvelope list(@QueryParam("workspace") String workspace) {
+        var resolved = Workspaces.resolve(workspace);
         List<WorkflowDto.Summary> workflows =
                 io(() -> store.listWorkflows(resolved.id())).stream()
                         .map(WorkflowDto::summary)
                         .toList();
-        return new WorkflowDto.ListEnvelope("workflows", WorkflowDto.project(resolved), workflows);
+        return new WorkflowDto.ListEnvelope(
+                "workflows", WorkflowDto.workspace(resolved), workflows);
     }
 
     @GET
@@ -60,9 +61,9 @@ public final class WorkflowResource {
     @Description("Reads the current head or a numbered revision, with its ETag.")
     public Response get(
             @PathParam("id") String id,
-            @QueryParam("project") String project,
+            @QueryParam("workspace") String workspace,
             @QueryParam("revision") String revision) {
-        var resolved = Projects.resolve(project);
+        var resolved = Workspaces.resolve(workspace);
         if (revision != null && !revision.isBlank()) {
             return revisionResponse(resolved, id, revisionNumber(revision), revision);
         }
@@ -80,8 +81,8 @@ public final class WorkflowResource {
     public Response getRevision(
             @PathParam("id") String id,
             @PathParam("revision") String revision,
-            @QueryParam("project") String project) {
-        var resolved = Projects.resolve(project);
+            @QueryParam("workspace") String workspace) {
+        var resolved = Workspaces.resolve(workspace);
         return revisionResponse(resolved, id, revisionNumber(revision), revision);
     }
 
@@ -92,11 +93,11 @@ public final class WorkflowResource {
     public Response push(
             @PathParam("id") String id,
             WorkflowDto.PushRequest body,
-            @QueryParam("project") String project,
+            @QueryParam("workspace") String workspace,
             @HeaderParam(IF_MATCH) String ifMatch,
             @HeaderParam(IF_NONE_MATCH) String ifNoneMatch) {
-        var path = body != null && body.project() != null ? body.project() : project;
-        var resolved = Projects.resolve(path);
+        var path = body != null && body.workspace() != null ? body.workspace() : workspace;
+        var resolved = Workspaces.resolve(path);
         var current = io(() -> store.findWorkflow(resolved.id(), id));
         var expectedRevision = expectedRevision(current, ifMatch, ifNoneMatch);
         try {
@@ -150,28 +151,28 @@ public final class WorkflowResource {
     @Description("Lists recent revisions, newest first.")
     public WorkflowDto.RevisionEnvelope revisions(
             @PathParam("id") String id,
-            @QueryParam("project") String project,
+            @QueryParam("workspace") String workspace,
             @QueryParam("limit") String limit) {
-        var resolved = Projects.resolve(project);
+        var resolved = Workspaces.resolve(workspace);
         var count = limit(limit);
         List<WorkflowDto.Revision> revisions =
                 io(() -> store.listRevisions(resolved.id(), id, count)).stream()
                         .map(WorkflowDto::revision)
                         .toList();
         return new WorkflowDto.RevisionEnvelope(
-                "workflowRevisions", WorkflowDto.project(resolved), id, revisions);
+                "workflowRevisions", WorkflowDto.workspace(resolved), id, revisions);
     }
 
     private Response revisionResponse(
-            ProjectRecord project, String id, int number, String rawRevision) {
+            WorkspaceRecord workspace, String id, int number, String rawRevision) {
         var found =
-                io(() -> store.findRevision(project.id(), id, number))
+                io(() -> store.findRevision(workspace.id(), id, number))
                         .orElseThrow(() ->
                                 new ApiException(
                                         404,
                                         "TARGET_INVALID",
                                         "No revision " + rawRevision + " of " + id));
-        return ok(envelope(project, WorkflowDto.detail(found)), found.contentHash());
+        return ok(envelope(workspace, WorkflowDto.detail(found)), found.contentHash());
     }
 
     private static Response ok(Object entity, String contentHash) {
@@ -216,8 +217,9 @@ public final class WorkflowResource {
                 etag(current.contentHash()));
     }
 
-    private static WorkflowDto.Envelope envelope(ProjectRecord project, WorkflowDto.Detail detail) {
-        return new WorkflowDto.Envelope("workflow", WorkflowDto.project(project), detail);
+    private static WorkflowDto.Envelope envelope(
+            WorkspaceRecord workspace, WorkflowDto.Detail detail) {
+        return new WorkflowDto.Envelope("workflow", WorkflowDto.workspace(workspace), detail);
     }
 
     private static int revisionNumber(String value) {

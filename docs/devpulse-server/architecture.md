@@ -1,6 +1,6 @@
 # devpulse-server 架构 / devpulse-server architecture
 
-[项目首页](../../readme.MD) | [中文](#中文) | [English](#english)
+[工作区首页](../../readme.MD) | [中文](#中文) | [English](#english)
 
 ## 中文
 
@@ -39,7 +39,7 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 | `.json` | `Json`：唯一的 Jackson mapper 与 JAX-RS provider |
 | `.logging` | `Logging`：程序化 logback 配置 |
 | `.http` | `Auth`、`AuthHandler`、`ApiException`、`ErrorEnvelope`：传输层 |
-| `.api` | `SystemResource`、`WorkflowResource`、`WorkflowDto`、`Projects`：JAX-RS 资源与 DTO |
+| `.api` | `SystemResource`、`WorkflowResource`、`WorkflowDto`、`Workspaces`：JAX-RS 资源与 DTO |
 
 `Auth` 与 `ServerState` 不依赖 socket，可以在没有网络的测试里覆盖。`ServerContext` 参考 host-helper 的 `AppContext`：集中持有配置、存储与启动信息并管理生命周期；devpulse 用显式字段而不是 string-keyed bean map，因为依赖图只有一个 store，类型化访问更直接。
 
@@ -47,7 +47,7 @@ HTTP 层直接用 MuServer 自带的 JAX-RS（`RestHandlerBuilder`）：资源�
 
 ### workflow 注册表
 
-启动时打开 `~/.devpulse/server.mv.db`（连接池）并迁移 schema。服务端是 workflow 内容的真相源，项目里的 `.workflow/<id>.yaml` 是数字孪生：
+启动时打开 `~/.devpulse/server.mv.db`（连接池）并迁移 schema。服务端是 workflow 内容的真相源，工作区里的 `.workflow/<id>.yaml` 是数字孪生：
 
 - `GET /api/workflows`、`GET /api/workflows/{id}`（可带 `revision=`）、`GET /api/workflows/{id}/revisions` 读；
 - `PUT /api/workflows/{id}` 写：每次推送追加一条不可变 revision 并前移 head，旧 revision 永不改写；
@@ -83,7 +83,7 @@ The server owns execution and persistence. Clients speak HTTP only: they never o
 
 ### Workflow registry
 
-The server opens `~/.devpulse/server.mv.db` pooled and migrates it at startup. It is the source of truth for workflow content; a project's `.workflow/<id>.yaml` is a twin: `GET /api/workflows`, `GET /api/workflows/{id}` (optionally `revision=`) and `GET /api/workflows/{id}/revisions` read; `PUT /api/workflows/{id}` appends an immutable revision and moves the head, never rewriting an old one. It uses HTTP-native optimistic locking: `If-Match` for updates and `If-None-Match: *` for creation; a missing precondition returns 428, a failed one 412 with the current head. A local CLI run records the workflow id, path and content SHA-256 on the run; `workflow_revision` stays `null` until the server submission path lands.
+The server opens `~/.devpulse/server.mv.db` pooled and migrates it at startup. It is the source of truth for workflow content; a workspace's `.workflow/<id>.yaml` is a twin: `GET /api/workflows`, `GET /api/workflows/{id}` (optionally `revision=`) and `GET /api/workflows/{id}/revisions` read; `PUT /api/workflows/{id}` appends an immutable revision and moves the head, never rewriting an old one. It uses HTTP-native optimistic locking: `If-Match` for updates and `If-None-Match: *` for creation; a missing precondition returns 428, a failed one 412 with the current head. A local CLI run records the workflow id, path and content SHA-256 on the run; `workflow_revision` stays `null` until the server submission path lands.
 
 ### Package layout
 
@@ -95,7 +95,7 @@ The server opens `~/.devpulse/server.mv.db` pooled and migrates it at startup. I
 | `.json` | `Json`: the single Jackson mapper and JAX-RS provider |
 | `.logging` | `Logging`: programmatic logback configuration |
 | `.http` | `Auth`, `AuthHandler`, `ApiException`, `ErrorEnvelope`: transport layer |
-| `.api` | `SystemResource`, `WorkflowResource`, `WorkflowDto`, `Projects`: JAX-RS resources and DTOs |
+| `.api` | `SystemResource`, `WorkflowResource`, `WorkflowDto`, `Workspaces`: JAX-RS resources and DTOs |
 
 ### Relation to the reference implementation
 

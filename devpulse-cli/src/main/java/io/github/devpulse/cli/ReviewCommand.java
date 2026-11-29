@@ -39,7 +39,8 @@ public final class ReviewCommand implements Callable<Integer> {
             names = "--directory",
             defaultValue = ".",
             description =
-                    "Project directory containing .devpulse.yaml " + "(default: ${DEFAULT-VALUE}).")
+                    "Workspace directory containing .devpulse.yaml "
+                            + "(default: ${DEFAULT-VALUE}).")
     private Path directory;
 
     @Option(
@@ -134,7 +135,7 @@ public final class ReviewCommand implements Callable<Integer> {
                             + " tasks, parallelism "
                             + concurrency
                             + ")");
-            out.println("Project directory: " + config.directory());
+            out.println("Workspace directory: " + config.directory());
             out.println();
             out.println("Dependencies (task <- prerequisites):");
             for (var task : plan.tasks()) {
