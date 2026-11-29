@@ -44,13 +44,23 @@ class WorkflowApiTest {
 
     private HttpResponse<String> put(ServerBootstrap.Running running, String path, String body)
             throws Exception {
-        var request =
+        return put(running, path, body, null);
+    }
+
+    private HttpResponse<String> put(
+            ServerBootstrap.Running running, String path, String body, String ifMatch)
+            throws Exception {
+        var builder =
                 HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + running.port() + path))
                         .header(Auth.CLIENT_HEADER, "test")
-                        .header("Content-Type", "application/json")
-                        .PUT(HttpRequest.BodyPublishers.ofString(body))
-                        .build();
-        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+                        .header("Content-Type", "application/json");
+        if (ifMatch != null) {
+            builder.header("If-Match", ifMatch);
+        }
+        return HttpClient.newHttpClient()
+                .send(
+                        builder.PUT(HttpRequest.BodyPublishers.ofString(body)).build(),
+                        HttpResponse.BodyHandlers.ofString());
     }
 
     private String push(Integer baseRevision, String content) {
@@ -120,9 +130,7 @@ class WorkflowApiTest {
             put(running, "/api/workflows/build", push(null, CONTENT));
 
             var revision =
-                    get(
-                            running,
-                            "/api/workflows/build?project=" + encode(directory) + "&revision=1");
+                    get(running, "/api/workflows/build/revisions/1?project=" + encode(directory));
 
             assertThat(revision.statusCode()).isEqualTo(200);
             var workflow = tree(revision).get("workflow");
@@ -130,6 +138,35 @@ class WorkflowApiTest {
             assertThat(workflow.get("content").asText()).isEqualTo(CONTENT);
             // A revision has no display name; the mapper omits the null rather than sending it.
             assertThat(workflow.has("name")).isFalse();
+
+            // The query form stays as an alias during the transition.
+            var alias =
+                    get(
+                            running,
+                            "/api/workflows/build?project=" + encode(directory) + "&revision=1");
+            assertThat(alias.statusCode()).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void usesEtagForOptimisticUpdates() throws Exception {
+        try (var running = start()) {
+            put(running, "/api/workflows/build", push(null, CONTENT));
+            var head = get(running, "/api/workflows/build?project=" + encode(directory));
+            var etag = head.headers().firstValue("ETag").orElseThrow();
+
+            assertThat(etag).matches("\"[0-9a-f]{64}\"");
+            var updated =
+                    put(running, "/api/workflows/build", push(null, CONTENT + "# edited\n"), etag);
+            assertThat(updated.statusCode()).isEqualTo(200);
+            assertThat(updated.headers().firstValue("ETag").orElseThrow()).isNotEqualTo(etag);
+
+            var stale =
+                    put(running, "/api/workflows/build", push(null, CONTENT + "# stale\n"), etag);
+            assertThat(stale.statusCode()).isEqualTo(412);
+            assertThat(tree(stale).get("error").get("code").asText())
+                    .isEqualTo("PRECONDITION_FAILED");
+            assertThat(stale.headers().firstValue("ETag")).isPresent();
         }
     }
 

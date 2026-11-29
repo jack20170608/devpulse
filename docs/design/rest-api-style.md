@@ -116,8 +116,8 @@
 | 主题 | 现状 | 目标 |
 |---|---|---|
 | 项目定位 | 每个请求传绝对路径 `?project=` | `POST/GET /api/projects` 解析 path → projectId，资源路径用 `/api/projects/{projectId}/workflows` |
-| revision 读取 | `GET /api/workflows/{id}?revision=1` | `GET /api/workflows/{id}/revisions/{revision}`，旧参数保留为别名 |
-| 并发控制 | body `baseRevision`，冲突 409 | `ETag` + `If-Match`，前置条件失败 412；`baseRevision` 过渡期保留 |
+| revision 读取 | `GET /api/workflows/{id}/revisions/{revision}`；`?revision=` 保留为别名 | 别名在客户端全部迁移后移除 |
+| 并发控制 | `ETag` + `If-Match`，前置条件失败 412；`baseRevision` 冲突仍为 409 | 统一到 `If-Match` 后移除 `baseRevision` |
 | 错误模型 | `{"error":{"code","message",...}}` | 保持；补 `requestId`，需要时再迁 RFC 9457 |
 | 分页 | `limit` | `limit` + `after` 游标 |
 | 版本化 | `/api` 无版本 | 只做加法；对外前再决定 `/v1` |
@@ -193,8 +193,8 @@ An internal tool may skip `/v1`; before exposing it, decide between a URI prefix
 | Topic | Today | Target |
 |---|---|---|
 | Project addressing | Absolute path as `?project=` on every call | `POST/GET /api/projects` resolving path to projectId, then `/api/projects/{projectId}/workflows` |
-| Revision read | `GET /api/workflows/{id}?revision=1` | `GET /api/workflows/{id}/revisions/{revision}`; keep the query as an alias |
-| Concurrency | Body `baseRevision`, conflict 409 | `ETag` + `If-Match`, precondition failure 412; keep `baseRevision` during the transition |
+| Revision read | `GET /api/workflows/{id}/revisions/{revision}`; `?revision=` stays as an alias | Remove the alias once clients migrate |
+| Concurrency | `ETag` + `If-Match` with 412 on mismatch; `baseRevision` still conflicts with 409 | Unify on `If-Match`, then remove `baseRevision` |
 | Error model | `{"error":{"code","message",...}}` | Keep; add `requestId`; move to RFC 9457 only if needed |
 | Paging | `limit` | `limit` + `after` cursor |
 | Versioning | `/api` unversioned | Additive only; decide `/v1` before external exposure |
