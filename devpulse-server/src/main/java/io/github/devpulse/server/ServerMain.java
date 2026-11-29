@@ -3,6 +3,7 @@ package io.github.devpulse.server;
 import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.config.ServerPaths;
 import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.logging.Logging;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -78,6 +79,7 @@ public final class ServerMain {
      * <p>Shared with {@code devpulse server run}, so both entry points have one lifecycle.
      */
     public static int serve(AppConfig config) {
+        Logging.configure(config.logLevel());
         ServerContext context;
         try {
             context = ServerContext.open(settings(config));

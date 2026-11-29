@@ -190,10 +190,10 @@ POST /api/runs
 
 ### 11. 日志
 
-删除 `logback.xml`，改为按 `devpulse.log.level` 在代码里配置 appender：
+`logback.xml` 已删除，改由 `Logging.configure(level)` 在启动时程序化安装 console appender：
 
-- 少一种格式
-- 消掉 native 下 Joran 的反射依赖（native 推迟时记录的两个阻碍之一）
+- `devpulse.log.level` 控制 `io.github.devpulse` 日志级别；第三方库固定 WARN，避免 debug 时被 Netty/Hikari 淹没
+- 少一种格式，也消掉 Joran/XML 的反射启动路径
 
 测试仍用 `logback-test.xml` 静音，只在测试 classpath 上。
 
@@ -375,7 +375,12 @@ The server parses, validates, plans, fingerprints and executes, so configuration
 
 ### 11. Logging
 
-Delete `logback.xml` and configure appenders in code from `devpulse.log.level`: one format fewer, and no Joran reflection in a future native image. Tests keep `logback-test.xml` on the test classpath only.
+`logback.xml` is gone. `Logging.configure(level)` installs the console appender at startup:
+
+- `devpulse.log.level` controls the `io.github.devpulse` loggers; third-party loggers stay at WARN so a debug session does not drown in Netty/Hikari output
+- one format fewer, and no Joran/XML reflection on the startup path
+
+Tests keep `logback-test.xml` on the test classpath only.
 
 ### 12. Migration
 

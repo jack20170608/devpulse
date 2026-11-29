@@ -26,6 +26,7 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 | 上下文 | `ServerContext` | 组合根：打开中央库、固定 boot 身份、向资源提供依赖，close 释放 |
 | 接口 | `SystemResource`、`WorkflowResource` | JAX-RS 资源：路径、动词与媒体类型声明在方法上 |
 | 序列化 | `Json` | 私有 mapper、`toJson`/`fromJson`/`parse`、`Instant` 固定输出 ISO-8601、`NON_NULL`、`JacksonJsonProvider` 与统一错误体 |
+| 日志 | `Logging` | 启动时按 `log.level` 程序化安装 console appender；第三方库固定 WARN |
 | 装配 | `ServerBootstrap` | 建 MuServer、装配资源与认证、启动后写状态文件 |
 
 ### 包结构
@@ -36,6 +37,7 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 | `.config` | `ServerSettings`、`ServerPaths`：启动参数与文件布局 |
 | `.state` | `ServerState`：运行状态文件 |
 | `.json` | `Json`：唯一的 Jackson mapper 与 JAX-RS provider |
+| `.logging` | `Logging`：程序化 logback 配置 |
 | `.http` | `Auth`、`AuthHandler`、`ApiException`、`ErrorEnvelope`：传输层 |
 | `.api` | `SystemResource`、`WorkflowResource`、`WorkflowDto`、`Projects`：JAX-RS 资源与 DTO |
 
@@ -91,6 +93,7 @@ The server opens `~/.devpulse/server.mv.db` pooled and migrates it at startup. I
 | `.config` | `ServerSettings`, `ServerPaths`: startup settings and file layout |
 | `.state` | `ServerState`: the run-state file |
 | `.json` | `Json`: the single Jackson mapper and JAX-RS provider |
+| `.logging` | `Logging`: programmatic logback configuration |
 | `.http` | `Auth`, `AuthHandler`, `ApiException`, `ErrorEnvelope`: transport layer |
 | `.api` | `SystemResource`, `WorkflowResource`, `WorkflowDto`, `Projects`: JAX-RS resources and DTOs |
 
