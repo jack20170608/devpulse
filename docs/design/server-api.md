@@ -58,15 +58,16 @@ devpulse server stop     请求优雅停止，超时后退出
 | GET | `/api/workflows?project=` | workflow 列表 |
 | GET | `/api/workflows/{id}?project=&revision=` | 当前版本或指定 revision 的内容 |
 | GET | `/api/workflows/{id}/revisions/{revision}?project=` | 指定 revision 的内容 |
-| PUT | `/api/workflows/{id}` | 推送新 revision；`baseRevision` 过期返回 409 |
+| PUT | `/api/workflows/{id}` | 推送新 revision；`If-Match` 更新、`If-None-Match: *` 创建，缺失 428 |
 | GET | `/api/workflows/{id}/revisions?project=&limit=` | revision 历史（新到旧） |
 
-实现上使用 MuServer 自带的 JAX-RS（`RestHandlerBuilder`）与 Jackson 3：资源用 `jakarta.ws.rs` 注解声明路径与动词，请求/响应体是 record DTO。单资源 `GET` 返回 `ETag`（内容 SHA-256），`PUT` 接受 `If-Match`，不一致返回 `412 PRECONDITION_FAILED` 并附带当前 `ETag/currentRevision/currentHash`；`baseRevision` 的 `409 WORKFLOW_CONFLICT` 在过渡期保留。
+实现上使用 MuServer 自带的 JAX-RS（`RestHandlerBuilder`）与 Jackson 3：资源用 `jakarta.ws.rs` 注解声明路径与动词，请求/响应体是 record DTO。单资源 `GET` 返回 `ETag`（内容 SHA-256）；`PUT` 使用 HTTP 原生乐观锁：`If-Match` 更新、`If-None-Match: *` 创建，前置条件失败返回 `412 PRECONDITION_FAILED` 并附带当前 `ETag/currentRevision/currentHash`，缺失前置条件返回 `428 PRECONDITION_REQUIRED`。
 
 workflow 注册表：服务端是 workflow 内容的真相源，项目里的 `.workflow/<id>.yaml` 是数字孪生。`PUT`
-请求体为 `{"project": "...", "content": "<YAML 原文>", "name": "...", "baseRevision": 2}`；每次推送写入
-一条不可变 revision 并前移 head。`baseRevision` 与服务端当前 revision 不一致时返回
-`409 WORKFLOW_CONFLICT`，附带 `currentRevision` 与 `currentHash`；省略 `baseRevision` 表示不带前提覆盖。
+请求体为 `{"project": "...", "content": "<YAML 原文>", "name": "..."}`；每次推送写入一条不可变 revision
+并前移 head。更新必须带 `If-Match: "<ETag>"`，创建必须带 `If-None-Match: *`；两者都不带返回
+`428 PRECONDITION_REQUIRED`，条件不满足返回 `412 PRECONDITION_FAILED`（附 `currentRevision` 与
+`currentHash`）。服务端在事务内用 revision 做最终校验，避免检查与写入之间的竞态。
 
 请求示例：
 
@@ -102,8 +103,8 @@ POST /api/runs
 | `RETRY_REFUSED` | 409 | 状态不允许该操作 |
 | `VERSION_MISMATCH` | 409 | 客户端与服务端版本不一致 |
 | `TASK_FAILED` / `DAEMON_*` | — | 不作为 HTTP 错误返回，它们是运行结果 |
-| `WORKFLOW_CONFLICT` | 409 | 推送基于过期 `baseRevision` |
-| `PRECONDITION_FAILED` | 412 | `If-Match` 与服务端当前 head 不一致 |
+| `PRECONDITION_FAILED` | 412 | `If-Match` 不匹配，或 `If-None-Match: *` 时资源已存在 |
+| `PRECONDITION_REQUIRED` | 428 | 推送缺少 `If-Match` / `If-None-Match` |
 | `INFRASTRUCTURE` | 500 | 存储或文件写入失败 |
 | `INTERRUPTED` | 503 | 服务端正在关闭 |
 
@@ -191,13 +192,13 @@ Loopback HTTP/1.1 with JSON and SSE, bound to `127.0.0.1` only, on port 12580 by
 
 Health, doctor, projects, submit a run, list runs, run detail, events, task logs, cancel, plan, stopping a daemon, and the workflow registry. Submission returns `202` with the run id; the plan endpoint shares the run payload but creates no record and executes nothing.
 
-The implementation uses MuServer's built-in JAX-RS (`RestHandlerBuilder`) with Jackson 3: resources declare paths and verbs with `jakarta.ws.rs` annotations, and request/response bodies are record DTOs. Single-resource `GET` returns an `ETag` (the content SHA-256); `PUT` accepts `If-Match` and answers `412 PRECONDITION_FAILED` with the current `ETag/currentRevision/currentHash` on a mismatch. `baseRevision` keeps its `409 WORKFLOW_CONFLICT` during the transition.
+The implementation uses MuServer's built-in JAX-RS (`RestHandlerBuilder`) with Jackson 3: resources declare paths and verbs with `jakarta.ws.rs` annotations, and request/response bodies are record DTOs. Single-resource `GET` returns an `ETag` (the content SHA-256). `PUT` uses HTTP-native optimistic locking: `If-Match` for an update and `If-None-Match: *` for creation. A failed precondition answers `412 PRECONDITION_FAILED` with the current `ETag/currentRevision/currentHash`; a missing one answers `428 PRECONDITION_REQUIRED`.
 
-The workflow registry is implemented: `GET /api/workflows`, `GET /api/workflows/{id}` (optionally `revision=`), `PUT /api/workflows/{id}`, and `GET /api/workflows/{id}/revisions`. The server is the source of truth; a project's `.workflow/<id>.yaml` is its twin. A push writes an immutable revision and moves the head. A `baseRevision` that no longer matches the head returns `409 WORKFLOW_CONFLICT` with `currentRevision` and `currentHash`; omitting it overwrites without a precondition.
+The workflow registry is implemented: `GET /api/workflows`, `GET /api/workflows/{id}` (optionally `revision=`), `GET /api/workflows/{id}/revisions/{revision}`, `PUT /api/workflows/{id}`, and `GET /api/workflows/{id}/revisions`. The server is the source of truth; a project's `.workflow/<id>.yaml` is its twin. A push writes an immutable revision and moves the head. Updates send `If-Match`; creation sends `If-None-Match: *`. A missing precondition returns `428 PRECONDITION_REQUIRED`, a failed one `412 PRECONDITION_FAILED` with `currentRevision` and `currentHash`. The store checks the revision inside the transaction, so the read and the write cannot race.
 
 ### 4. Errors
 
-Every failure carries `{"error": {"code, message"}}`. The code reuses the CLI's failure classes — `USAGE`, `CONFIG_INVALID`, `CONFIG_GRAPH`, `TARGET_INVALID`, `ENVIRONMENT`, `RETRY_REFUSED`, `INFRASTRUCTURE`, `INTERRUPTED` — plus `VERSION_MISMATCH` and `WORKFLOW_CONFLICT`. A failed task is not an HTTP error: the request succeeded, and the outcome appears in the run state and the closing event.
+Every failure carries `{"error": {"code, message"}}`. The code reuses the CLI's failure classes — `USAGE`, `CONFIG_INVALID`, `CONFIG_GRAPH`, `TARGET_INVALID`, `ENVIRONMENT`, `RETRY_REFUSED`, `INFRASTRUCTURE`, `INTERRUPTED` — plus `VERSION_MISMATCH`, `PRECONDITION_FAILED` and `PRECONDITION_REQUIRED`. A failed task is not an HTTP error: the request succeeded, and the outcome appears in the run state and the closing event.
 
 ### 5. Events
 

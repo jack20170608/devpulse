@@ -20,15 +20,17 @@ import java.util.List;
 /**
  * The workflow registry endpoints: list, read a head or a revision, push a revision, list history.
  *
- * <p>Single-resource reads answer with an {@code ETag} (the content hash). A push may send {@code
- * If-Match}; a mismatch answers 412 with the current revision, hash and ETag. The older {@code
- * baseRevision} body field keeps its 409 conflict semantics during the transition.
+ * <p>Single-resource reads answer with an {@code ETag} (the content hash). A push must send an HTTP
+ * precondition: {@code If-Match} to replace the current head, or {@code If-None-Match: *} to create
+ * a workflow that does not exist yet. A missing precondition answers 428; a failed one answers 412
+ * with the current revision, hash and ETag.
  */
 @Path("/api/workflows")
 @Produces(MediaType.APPLICATION_JSON)
 public final class WorkflowResource {
     private static final String ETAG = "ETag";
     private static final String IF_MATCH = "If-Match";
+    private static final String IF_NONE_MATCH = "If-None-Match";
     private static final int DEFAULT_REVISIONS = 20;
     private static final int MAX_REVISIONS = 100;
 
@@ -83,19 +85,12 @@ public final class WorkflowResource {
             @PathParam("id") String id,
             WorkflowDto.PushRequest body,
             @QueryParam("project") String project,
-            @HeaderParam(IF_MATCH) String ifMatch) {
+            @HeaderParam(IF_MATCH) String ifMatch,
+            @HeaderParam(IF_NONE_MATCH) String ifNoneMatch) {
         var path = body != null && body.project() != null ? body.project() : project;
         var resolved = Projects.resolve(path);
-        Integer baseRevision = body == null ? null : body.baseRevision();
-        if (ifMatch != null) {
-            var current = io(() -> store.findWorkflow(resolved.id(), id));
-            if (current.isEmpty() || !matches(ifMatch, current.get().contentHash())) {
-                throw precondition(current.orElse(null));
-            }
-            // If-Match is authoritative; the body field is ignored when both are present.
-            baseRevision = current.get().revision();
-        }
-        var requestedBase = baseRevision;
+        var current = io(() -> store.findWorkflow(resolved.id(), id));
+        var expectedRevision = expectedRevision(current, ifMatch, ifNoneMatch);
         try {
             var head =
                     io(() ->
@@ -104,22 +99,42 @@ public final class WorkflowResource {
                                     id,
                                     body == null ? null : body.name(),
                                     body == null ? null : body.content(),
-                                    requestedBase));
+                                    expectedRevision));
             return ok(envelope(resolved, WorkflowDto.detail(head)), head.contentHash());
         } catch (WorkflowConflictException exception) {
-            if (ifMatch != null) {
-                throw precondition(exception.current());
-            }
-            var current = exception.current();
-            throw new ApiException(
-                    409,
-                    "WORKFLOW_CONFLICT",
-                    exception.getMessage(),
-                    current.revision(),
-                    current.contentHash());
+            throw precondition(exception.current());
         } catch (IllegalArgumentException exception) {
             throw new ApiException(422, "CONFIG_INVALID", exception.getMessage());
         }
+    }
+
+    /**
+     * The revision a push may replace, derived from the HTTP preconditions.
+     *
+     * <p>{@code If-Match} names the current representation; {@code If-None-Match: *} allows
+     * creation only. A missing precondition is refused rather than defaulting to last-writer-wins.
+     */
+    private static int expectedRevision(
+            java.util.Optional<WorkflowRecord> current, String ifMatch, String ifNoneMatch) {
+        if (ifMatch != null) {
+            if (current.isEmpty() || !matches(ifMatch, current.get().contentHash())) {
+                throw precondition(current.orElse(null));
+            }
+            return current.get().revision();
+        }
+        if (ifNoneMatch != null) {
+            if (!ifNoneMatch.trim().equals("*")) {
+                throw new ApiException(400, "USAGE", "If-None-Match must be * for creation.");
+            }
+            if (current.isPresent()) {
+                throw precondition(current.get());
+            }
+            return 0;
+        }
+        throw new ApiException(
+                428,
+                "PRECONDITION_REQUIRED",
+                "PUT requires If-Match (update) or If-None-Match: * (create).");
     }
 
     @GET

@@ -35,7 +35,7 @@ public final class WorkflowDto {
             String view, Project project, String workflowId, List<Revision> revisions) {}
 
     /** The push body; a missing {@code project} falls back to the query parameter. */
-    public record PushRequest(String project, String content, String name, Integer baseRevision) {}
+    public record PushRequest(String project, String content, String name) {}
 
     static Project project(ProjectRecord project) {
         return new Project(project.id(), project.path(), project.name());

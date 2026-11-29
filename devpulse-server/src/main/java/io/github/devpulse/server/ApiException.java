@@ -22,11 +22,6 @@ final class ApiException extends RuntimeException {
     }
 
     ApiException(
-            int status, String code, String message, Integer currentRevision, String currentHash) {
-        this(status, code, message, currentRevision, currentHash, null);
-    }
-
-    ApiException(
             int status,
             String code,
             String message,

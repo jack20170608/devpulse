@@ -36,7 +36,7 @@ HTTP 层直接用 MuServer 自带的 JAX-RS（`RestHandlerBuilder`）：资源�
 
 - `GET /api/workflows`、`GET /api/workflows/{id}`（可带 `revision=`）、`GET /api/workflows/{id}/revisions` 读；
 - `PUT /api/workflows/{id}` 写：每次推送追加一条不可变 revision 并前移 head，旧 revision 永不改写；
-- `baseRevision` 过期返回 `409 WORKFLOW_CONFLICT` 与当前 head，调用方选择 `--force` 覆盖或先 `pull`。
+- `PUT` 用 HTTP 原生乐观锁：`If-Match` 更新、`If-None-Match: *` 创建；缺失 428，失败 412 并返回当前 head。
 
 CLI 本地运行把 workflow id、路径与内容 SHA-256 写入 run 记录；`workflow_revision` 在服务端提交路径接通前为 `null`。
 
@@ -68,7 +68,7 @@ The server owns execution and persistence. Clients speak HTTP only: they never o
 
 ### Workflow registry
 
-The server opens `~/.devpulse/server.mv.db` pooled and migrates it at startup. It is the source of truth for workflow content; a project's `.workflow/<id>.yaml` is a twin: `GET /api/workflows`, `GET /api/workflows/{id}` (optionally `revision=`) and `GET /api/workflows/{id}/revisions` read; `PUT /api/workflows/{id}` appends an immutable revision and moves the head, never rewriting an old one. A stale `baseRevision` returns `409 WORKFLOW_CONFLICT` with the current head, so the caller picks `--force` or pulls first. A local CLI run records the workflow id, path and content SHA-256 on the run; `workflow_revision` stays `null` until the server submission path lands.
+The server opens `~/.devpulse/server.mv.db` pooled and migrates it at startup. It is the source of truth for workflow content; a project's `.workflow/<id>.yaml` is a twin: `GET /api/workflows`, `GET /api/workflows/{id}` (optionally `revision=`) and `GET /api/workflows/{id}/revisions` read; `PUT /api/workflows/{id}` appends an immutable revision and moves the head, never rewriting an old one. It uses HTTP-native optimistic locking: `If-Match` for updates and `If-None-Match: *` for creation; a missing precondition returns 428, a failed one 412 with the current head. A local CLI run records the workflow id, path and content SHA-256 on the run; `workflow_revision` stays `null` until the server submission path lands.
 
 ### Relation to the reference implementation
 

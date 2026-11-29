@@ -14,8 +14,8 @@ import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Guards the workflow registry API: push creates a revision, a stale base revision is refused with
- * the current head, and the list/detail reads expose what was written.
+ * Guards the workflow registry API: push creates a revision, updates are guarded by HTTP
+ * preconditions, and the list/detail reads expose what was written.
  */
 class WorkflowApiTest {
     private static final String CONTENT = "tasks:\n  - id: check\n    spec:\n      run: 'true'\n";
@@ -50,6 +50,16 @@ class WorkflowApiTest {
     private HttpResponse<String> put(
             ServerBootstrap.Running running, String path, String body, String ifMatch)
             throws Exception {
+        return put(running, path, body, ifMatch, null);
+    }
+
+    private HttpResponse<String> put(
+            ServerBootstrap.Running running,
+            String path,
+            String body,
+            String ifMatch,
+            String ifNoneMatch)
+            throws Exception {
         var builder =
                 HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + running.port() + path))
                         .header(Auth.CLIENT_HEADER, "test")
@@ -57,15 +67,22 @@ class WorkflowApiTest {
         if (ifMatch != null) {
             builder.header("If-Match", ifMatch);
         }
+        if (ifNoneMatch != null) {
+            builder.header("If-None-Match", ifNoneMatch);
+        }
         return HttpClient.newHttpClient()
                 .send(
                         builder.PUT(HttpRequest.BodyPublishers.ofString(body)).build(),
                         HttpResponse.BodyHandlers.ofString());
     }
 
-    private String push(Integer baseRevision, String content) {
-        return Json.write(
-                new WorkflowDto.PushRequest(directory.toString(), content, "Build", baseRevision));
+    private HttpResponse<String> create(ServerBootstrap.Running running, String path, String body)
+            throws Exception {
+        return put(running, path, body, null, "*");
+    }
+
+    private String push(String content) {
+        return Json.write(new WorkflowDto.PushRequest(directory.toString(), content, "Build"));
     }
 
     private static JsonNode tree(HttpResponse<String> response) {
@@ -75,7 +92,7 @@ class WorkflowApiTest {
     @Test
     void pushesAWorkflowAndReadsItBack() throws Exception {
         try (var running = start()) {
-            var pushed = put(running, "/api/workflows/build", push(null, CONTENT));
+            var pushed = create(running, "/api/workflows/build", push(CONTENT));
 
             assertThat(pushed.statusCode()).isEqualTo(200);
             var head = tree(pushed).get("workflow");
@@ -94,24 +111,33 @@ class WorkflowApiTest {
     }
 
     @Test
-    void refusesAStaleBaseRevisionWithTheCurrentHead() throws Exception {
+    void requiresNativeHttpPreconditionsForAPush() throws Exception {
         try (var running = start()) {
-            put(running, "/api/workflows/build", push(null, CONTENT));
+            create(running, "/api/workflows/build", push(CONTENT));
 
-            var stale = put(running, "/api/workflows/build", push(0, CONTENT));
+            var noPrecondition = put(running, "/api/workflows/build", push(CONTENT + "# edited\n"));
+            assertThat(noPrecondition.statusCode()).isEqualTo(428);
+            assertThat(tree(noPrecondition).get("error").get("code").asText())
+                    .isEqualTo("PRECONDITION_REQUIRED");
 
-            assertThat(stale.statusCode()).isEqualTo(409);
-            var error = tree(stale).get("error");
-            assertThat(error.get("code").asText()).isEqualTo("WORKFLOW_CONFLICT");
-            assertThat(error.get("currentRevision").asInt()).isEqualTo(1);
+            var duplicateCreate =
+                    create(running, "/api/workflows/build", push(CONTENT + "# again\n"));
+            assertThat(duplicateCreate.statusCode()).isEqualTo(412);
+            assertThat(tree(duplicateCreate).get("error").get("code").asText())
+                    .isEqualTo("PRECONDITION_FAILED");
         }
     }
 
     @Test
     void advancesTheRevisionAndListsHistoryNewestFirst() throws Exception {
         try (var running = start()) {
-            put(running, "/api/workflows/build", push(null, CONTENT));
-            put(running, "/api/workflows/build", push(1, CONTENT + "# edited\n"));
+            create(running, "/api/workflows/build", push(CONTENT));
+            var etag =
+                    get(running, "/api/workflows/build?project=" + encode(directory))
+                            .headers()
+                            .firstValue("ETag")
+                            .orElseThrow();
+            put(running, "/api/workflows/build", push(CONTENT + "# edited\n"), etag);
 
             var revisions =
                     get(running, "/api/workflows/build/revisions?project=" + encode(directory));
@@ -127,7 +153,7 @@ class WorkflowApiTest {
     @Test
     void readsAnImmutableRevisionByNumber() throws Exception {
         try (var running = start()) {
-            put(running, "/api/workflows/build", push(null, CONTENT));
+            create(running, "/api/workflows/build", push(CONTENT));
 
             var revision =
                     get(running, "/api/workflows/build/revisions/1?project=" + encode(directory));
@@ -151,18 +177,16 @@ class WorkflowApiTest {
     @Test
     void usesEtagForOptimisticUpdates() throws Exception {
         try (var running = start()) {
-            put(running, "/api/workflows/build", push(null, CONTENT));
+            create(running, "/api/workflows/build", push(CONTENT));
             var head = get(running, "/api/workflows/build?project=" + encode(directory));
             var etag = head.headers().firstValue("ETag").orElseThrow();
 
             assertThat(etag).matches("\"[0-9a-f]{64}\"");
-            var updated =
-                    put(running, "/api/workflows/build", push(null, CONTENT + "# edited\n"), etag);
+            var updated = put(running, "/api/workflows/build", push(CONTENT + "# edited\n"), etag);
             assertThat(updated.statusCode()).isEqualTo(200);
             assertThat(updated.headers().firstValue("ETag").orElseThrow()).isNotEqualTo(etag);
 
-            var stale =
-                    put(running, "/api/workflows/build", push(null, CONTENT + "# stale\n"), etag);
+            var stale = put(running, "/api/workflows/build", push(CONTENT + "# stale\n"), etag);
             assertThat(stale.statusCode()).isEqualTo(412);
             assertThat(tree(stale).get("error").get("code").asText())
                     .isEqualTo("PRECONDITION_FAILED");

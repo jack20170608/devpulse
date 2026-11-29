@@ -49,6 +49,7 @@
 | 412 | `If-Match` / `If-None-Match` 前置条件不满足 |
 | 415 | `Content-Type` 不受支持 |
 | 422 | 格式正确但语义校验失败 |
+| 428 | 缺少必需的前置条件（如 `If-Match`） |
 | 429 | 限流 |
 | 500 / 503 | 服务端错误 / 暂时不可用 |
 
@@ -117,7 +118,7 @@
 |---|---|---|
 | 项目定位 | 每个请求传绝对路径 `?project=` | `POST/GET /api/projects` 解析 path → projectId，资源路径用 `/api/projects/{projectId}/workflows` |
 | revision 读取 | `GET /api/workflows/{id}/revisions/{revision}`；`?revision=` 保留为别名 | 别名在客户端全部迁移后移除 |
-| 并发控制 | `ETag` + `If-Match`，前置条件失败 412；`baseRevision` 冲突仍为 409 | 统一到 `If-Match` 后移除 `baseRevision` |
+| 并发控制 | HTTP 原生：`If-Match` 更新、`If-None-Match: *` 创建；缺失 428，失败 412 | 已完成，无自定义版本字段 |
 | 错误模型 | `{"error":{"code","message",...}}` | 保持；补 `requestId`，需要时再迁 RFC 9457 |
 | 分页 | `limit` | `limit` + `after` 游标 |
 | 版本化 | `/api` 无版本 | 只做加法；对外前再决定 `/v1` |
@@ -154,7 +155,7 @@ Applies to `devpulse-server`'s `/api` surface and the contract the CLI and a fut
 
 GET is safe and idempotent; POST creates or performs a non-idempotent action (201 + `Location`, 202, or 204); PUT replaces and is idempotent; PATCH is partial; DELETE is idempotent (204/404).
 
-Use 400 for malformed requests, 401/403 for auth, 404 for a missing resource, 409 for a business-state conflict, 412 for a failed `If-Match`/`If-None-Match`, 415 for an unsupported media type, 422 for semantic validation, 429 for rate limits, and 500/503 for server faults. **409 vs 412**: preconditions use 412; state conflicts use 409.
+Use 400 for malformed requests, 401/403 for auth, 404 for a missing resource, 409 for a business-state conflict, 412 for a failed `If-Match`/`If-None-Match`, 415 for an unsupported media type, 422 for semantic validation, 428 for a missing required precondition, 429 for rate limits, and 500/503 for server faults. **409 vs 412**: preconditions use 412; state conflicts use 409.
 
 ### 5. Concurrency
 
@@ -194,7 +195,7 @@ An internal tool may skip `/v1`; before exposing it, decide between a URI prefix
 |---|---|---|
 | Project addressing | Absolute path as `?project=` on every call | `POST/GET /api/projects` resolving path to projectId, then `/api/projects/{projectId}/workflows` |
 | Revision read | `GET /api/workflows/{id}/revisions/{revision}`; `?revision=` stays as an alias | Remove the alias once clients migrate |
-| Concurrency | `ETag` + `If-Match` with 412 on mismatch; `baseRevision` still conflicts with 409 | Unify on `If-Match`, then remove `baseRevision` |
+| Concurrency | HTTP-native: `If-Match` to update, `If-None-Match: *` to create; 428 when missing, 412 on mismatch | Done; no custom version field |
 | Error model | `{"error":{"code","message",...}}` | Keep; add `requestId`; move to RFC 9457 only if needed |
 | Paging | `limit` | `limit` + `after` cursor |
 | Versioning | `/api` unversioned | Additive only; decide `/v1` before external exposure |
