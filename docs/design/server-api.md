@@ -4,7 +4,7 @@
 
 [项目首页](../../readme.MD) | [中文](#中文) | [English](#english)
 
-产品形态见 [product-shape.md](product-shape.md)；存储模型见 [client-server-model.md](client-server-model.md)。
+产品形态见 [product-shape.md](product-shape.md)；存储模型见 [client-server-model.md](client-server-model.md)；写法规范与现状差距见 [rest-api-style.md](rest-api-style.md)。
 
 ## 中文
 
@@ -172,6 +172,8 @@ devpulse run dev
 远程访问与 TLS、多用户与权限、SSE 推送日志正文、运行期插件热加载、运行队列与优先级。
 
 ## English
+
+Style rules and current gaps are in [rest-api-style.md](rest-api-style.md).
 
 ### 1. Process model
 
