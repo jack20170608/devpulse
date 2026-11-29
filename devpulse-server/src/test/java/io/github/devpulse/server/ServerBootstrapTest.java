@@ -131,6 +131,7 @@ class ServerBootstrapTest {
                     .contains("/api/health")
                     .contains("/api/workflows")
                     .contains("/api/workflows/{id}")
+                    .contains(Auth.TOKEN_PATH)
                     .contains("devpulse_session")
                     .contains("X-Devpulse-Client")
                     .contains("\"security\"");
@@ -140,6 +141,27 @@ class ServerBootstrapTest {
 
             // The documentation is public; the API it describes is not.
             assertThat(get(running, "/api/health", null).statusCode()).isEqualTo(401);
+        }
+    }
+
+    @Test
+    void issuesTheBootTokenToALocalClientHeader() throws Exception {
+        var settings =
+                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
+
+        try (var running = start(settings)) {
+            var response = get(running, Auth.TOKEN_PATH, "test");
+
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(response.body()).contains(running.token());
+            assertThat(response.headers().firstValue("Cache-Control").orElseThrow())
+                    .isEqualTo("no-store");
+            assertThat(response.headers().allValues("Set-Cookie"))
+                    .anyMatch(cookie -> cookie.contains("devpulse_session="));
+
+            var missingHeader = get(running, Auth.TOKEN_PATH, null);
+            assertThat(missingHeader.statusCode()).isEqualTo(403);
+            assertThat(missingHeader.body()).contains("CLIENT_HEADER_REQUIRED");
         }
     }
 

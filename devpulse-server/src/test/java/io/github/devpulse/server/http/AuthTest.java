@@ -32,6 +32,18 @@ class AuthTest {
     }
 
     @Test
+    void acceptsOnlyLoopbackPeerAddresses() {
+        assertThat(Auth.loopback("127.0.0.1")).isTrue();
+        assertThat(Auth.loopback("::1")).isTrue();
+        assertThat(Auth.loopback("0:0:0:0:0:0:0:1")).isTrue();
+        assertThat(Auth.loopback("/127.0.0.1:54321")).isTrue();
+
+        assertThat(Auth.loopback("192.168.0.188")).isFalse();
+        assertThat(Auth.loopback("10.0.0.1")).isFalse();
+        assertThat(Auth.loopback(null)).isFalse();
+    }
+
+    @Test
     void requiresANonEmptyClientHeader() {
         assertThat(Auth.clientHeader("web")).isTrue();
         assertThat(Auth.clientHeader("cli")).isTrue();

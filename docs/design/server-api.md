@@ -40,6 +40,8 @@ devpulse server stop     请求优雅停止，超时后退出
 
 浏览器首次访问日志里的 `/?token=…`（每次启动重新生成）会得到 `devpulse_session` HttpOnly、SameSite=Strict 的 Cookie，并重定向到去掉 query 的同一路径；CLI 继续用 `X-Devpulse-Client` 头。Token 不落盘，服务端重启后旧 Cookie 失效。
 
+本机工具可以用 `GET /api/session/token` 自动取 token：它要求 `X-Devpulse-Client` 头且对端是回环地址，响应 `Cache-Control: no-store`。这不是新的认证方式——同机其他用户/进程仍可能拿到 token，只是把“从日志复制”变成可脚本化。
+
 不做：远程访问、TLS、多用户权限。首版只有"本机同一用户"。
 
 ### 3. 端点
@@ -48,6 +50,7 @@ devpulse server stop     请求优雅停止，超时后退出
 |---|---|---|
 | GET | `/api/health` | `{version, bootId, uptimeMs, database}` |
 | GET | `/api/doctor` | 环境报告（等价于 CLI `doctor --format json`） |
+| GET | `/api/session/token` | 本机客户端取当前 boot token；必须带 `X-Devpulse-Client`，仅回环对端 |
 | GET | `/api/projects` | 已登记项目列表 |
 | POST | `/api/runs` | 提交运行，返回 `202` 与 `{runId, state}` |
 | GET | `/api/runs?project=&state=&limit=&offset=` | 分页列表（复用 `RunQueries`） |

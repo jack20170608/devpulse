@@ -50,6 +50,28 @@ public final class AuthHandler implements MuHandler {
             // The generated contract and its viewer are read-only; the Host check still applies.
             return false;
         }
+        if (Auth.TOKEN_PATH.equals(requestPath)) {
+            if (!Auth.loopback(request.remoteAddress())) {
+                write(
+                        response,
+                        403,
+                        "LOCAL_ONLY",
+                        "The boot token is only issued to loopback peers.");
+                return true;
+            }
+            if (!Auth.clientHeader(clientHeader(request))) {
+                write(
+                        response,
+                        403,
+                        "CLIENT_HEADER_REQUIRED",
+                        "Send " + Auth.CLIENT_HEADER + " to fetch the boot token.");
+                return true;
+            }
+            // The endpoint is also the login stop: IntelliJ keeps this cookie and never has to
+            // persist the token in an environment file.
+            response.addCookie(sessionCookie());
+            return false;
+        }
         var presented = request.query().get(TOKEN_PARAM);
         if (presented != null) {
             if (!SessionTokens.matches(token, presented)) {

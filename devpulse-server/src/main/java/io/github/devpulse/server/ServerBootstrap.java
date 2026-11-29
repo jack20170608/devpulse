@@ -7,6 +7,7 @@ import static io.muserver.openapi.SecurityRequirementObjectBuilder.securityRequi
 import static io.muserver.openapi.SecuritySchemeObjectBuilder.securitySchemeObject;
 import static io.muserver.openapi.ServerObjectBuilder.serverObject;
 
+import io.github.devpulse.server.api.SessionResource;
 import io.github.devpulse.server.api.SystemResource;
 import io.github.devpulse.server.api.WorkflowResource;
 import io.github.devpulse.server.http.ApiException;
@@ -91,7 +92,9 @@ public final class ServerBootstrap {
         var token = SessionTokens.newToken();
         var rest =
                 RestHandlerBuilder.restHandler(
-                                new SystemResource(context), new WorkflowResource(context))
+                                new SystemResource(context),
+                                new SessionResource(token),
+                                new WorkflowResource(context))
                         .addCustomReader(Json.provider())
                         .addCustomWriter(Json.provider())
                         .addExceptionMapper(ApiException.class, ApiException::response)

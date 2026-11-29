@@ -26,13 +26,13 @@
 | `health.http` | `/api/health`、`/api/doctor`、无凭证 401 |
 | `workflows.http` | 列表、head、revision、创建（`If-None-Match: *`）、更新（`If-Match`）、缺前置条件 428 |
 | `openapi.http` | `/openapi.json`、`/openapi.html` |
-| `auth.http` | 无凭证、token 换 Cookie、Cookie 访问 |
+| `auth.http` | 无凭证、自动取 token 并种 Cookie、Cookie 访问 |
 
 ### 认证
 
 - API 请求用 `X-Devpulse-Client: {{client}}`，值任意非空；
 - `/openapi.*` 只做 Host 校验，不需要凭证；
-- token 流程：把启动日志里的 token 放进 `http-client.private.env.json`（该文件已被 `.gitignore` 忽略），再运行 `auth.http`。不要把 token 提交进仓库。
+- token 流程：直接运行 `auth.http`，先请求 `GET /api/session/token`（需要 `X-Devpulse-Client`）。该响应会同时种下 `devpulse_session`，后续请求由 IntelliJ 的 cookie jar 自动认证；不要把 token 存进 `http-client.env.json`，IDE 可能会把全局变量持久化到该文件。端点只接受回环对端，响应 `Cache-Control: no-store`；同机其他用户仍可能拿到 token，这是本机工具的已知边界。
 
 ### 注意
 
@@ -64,13 +64,13 @@ These `.http` files track how the devpulse server API is used. Open them with In
 | `health.http` | `/api/health`, `/api/doctor`, and the 401 without credentials |
 | `workflows.http` | list, head, revisions, create (`If-None-Match: *`), update (`If-Match`), 428 without a precondition |
 | `openapi.http` | `/openapi.json` and `/openapi.html` |
-| `auth.http` | no credentials, token-to-cookie exchange, cookie-only access |
+| `auth.http` | no credentials, automatic token fetch with cookie, cookie-only access |
 
 ### Authentication
 
 - API requests use `X-Devpulse-Client: {{client}}`; any non-blank value works;
 - `/openapi.*` only checks `Host` and needs no credentials;
-- token flow: put the token from the server log into `http-client.private.env.json` (already gitignored), then run `auth.http`. Do not commit the token.
+- token flow: run `auth.http`; it first calls `GET /api/session/token` (requires `X-Devpulse-Client`). That response also sets `devpulse_session`, so IntelliJ's cookie jar authenticates the rest of the file; do not copy the token into `http-client.env.json`, because the IDE may persist global variables there. The endpoint only accepts loopback peers and answers `Cache-Control: no-store`; another local user can still read the token, which is the accepted boundary for this local tool.
 
 ### Notes
 

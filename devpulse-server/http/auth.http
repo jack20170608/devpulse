@@ -8,15 +8,18 @@ GET {{host}}/api/health
   });
 %}
 
-### exchange the per-boot token for a session cookie
-# Put the token from the server log in http-client.private.env.json:
-#   {"dev": {"token": "<token>"}}
-# The redirect sets devpulse_session; IntelliJ keeps the cookie for later requests.
-GET {{host}}/?token={{token}}
+### fetch the current boot token automatically
+# Requires the client header; the response also sets devpulse_session, so the
+# cookie jar authenticates the rest of this file. Do not store the token in an
+# env file: IntelliJ may persist global variables into the tracked env.
+GET {{host}}/api/session/token
+X-Devpulse-Client: {{client}}
 
 > {%
-  client.test("token accepted", function () {
-    client.assert(response.status === 200, "expected the redirect target");
+  client.test("token issued", function () {
+    client.assert(response.status === 200, "expected 200 from a loopback peer");
+    client.assert(response.body.token, "expected a token");
+    client.assert(response.body.tokenUrl, "expected the login URL");
   });
 %}
 
