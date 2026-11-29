@@ -165,10 +165,10 @@ final class StatusJson {
         if (start == null || (finish == null && state != RunHistory.State.RUNNING)) {
             return;
         }
-        var elapsed = Duration.between(start, finish == null ? now : finish).toMillis();
-        if (elapsed >= 0) {
-            target.addProperty("durationMs", elapsed);
-        }
+        // Clamp instead of omitting: a clock step must not remove a field clients read.
+        var elapsed =
+                Math.max(0, Duration.between(start, finish == null ? now : finish).toMillis());
+        target.addProperty("durationMs", elapsed);
         if (finish == null) {
             target.addProperty("running", true);
         }
