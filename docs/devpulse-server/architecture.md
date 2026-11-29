@@ -22,6 +22,7 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 | 认证 | `Auth` | 客户头与 Host 两个纯函数校验 |
 | 状态 | `ServerState` | `{pid, port, bootId, version, startedAt}` 的读写 |
 | 存储 | `JdbiRunStore`、`WorkflowStore` | 中央库连接池、workflow head 与不可变 revision |
+| 接口 | `WorkflowApi`、`ApiJson`、`ApiError` | workflow 端点、JSON 响应与统一错误信封 |
 | 装配 | `ServerBootstrap` | 建 MuServer、注册路由、守卫每个请求、启动后写状态文件 |
 
 `Auth` 与 `ServerState` 不依赖 socket，可以在没有网络的测试里覆盖。
@@ -60,7 +61,7 @@ The server owns execution and persistence. Clients speak HTTP only: they never o
 
 ### Layers
 
-`ServerSettings` (bind address, port, state file, doctor directory, central database), `ServerPaths` (`server.json` and `server.mv.db` under `~/.devpulse`), `Auth` (two pure checks), `ServerState` (pid, port, boot id, version, started time), `JdbiRunStore` and `WorkflowStore` (the pooled central database, workflow heads and immutable revisions), and `ServerBootstrap` (build MuServer, register routes, guard every request, write the state file). `Auth` and `ServerState` touch no socket, so tests cover them without a network.
+`ServerSettings` (bind address, port, state file, doctor directory, central database), `ServerPaths` (`server.json` and `server.mv.db` under `~/.devpulse`), `Auth` (two pure checks), `ServerState` (pid, port, boot id, version, started time), `JdbiRunStore` and `WorkflowStore` (the pooled central database, workflow heads and immutable revisions), `WorkflowApi` with `ApiJson` and `ApiError` (the workflow endpoints, JSON bodies and the uniform error envelope), and `ServerBootstrap` (build MuServer, register routes, guard every request, write the state file). `Auth` and `ServerState` touch no socket, so tests cover them without a network.
 
 ### Workflow registry
 
