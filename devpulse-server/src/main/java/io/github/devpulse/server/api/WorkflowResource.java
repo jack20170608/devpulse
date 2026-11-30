@@ -2,10 +2,10 @@ package io.github.devpulse.server.api;
 
 import io.github.devpulse.server.ServerContext;
 import io.github.devpulse.server.http.ApiException;
-import io.github.devpulse.storage.JdbiRunStore;
 import io.github.devpulse.storage.WorkflowConflictException;
-import io.github.devpulse.storage.WorkflowRecord;
-import io.github.devpulse.storage.WorkspaceRecord;
+import io.github.devpulse.storage.jdbi.JdbiRunStore;
+import io.github.devpulse.storage.model.WorkflowRecord;
+import io.github.devpulse.storage.model.WorkspaceRecord;
 import io.muserver.rest.Description;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;

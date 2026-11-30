@@ -2,9 +2,15 @@ package io.github.devpulse.storage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.devpulse.storage.dao.RunDao;
-import io.github.devpulse.storage.dao.TaskDao;
-import io.github.devpulse.storage.dao.WorkspaceDao;
+import io.github.devpulse.storage.jdbi.dao.RunDao;
+import io.github.devpulse.storage.jdbi.dao.TaskDao;
+import io.github.devpulse.storage.jdbi.dao.WorkspaceDao;
+import io.github.devpulse.storage.model.RunKey;
+import io.github.devpulse.storage.model.RunRecord;
+import io.github.devpulse.storage.model.TaskKey;
+import io.github.devpulse.storage.model.TaskRecord;
+import io.github.devpulse.storage.model.WorkspaceRecord;
+import io.github.devpulse.storage.schema.Schema;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;

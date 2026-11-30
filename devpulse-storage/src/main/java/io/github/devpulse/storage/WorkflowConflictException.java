@@ -1,5 +1,7 @@
 package io.github.devpulse.storage;
 
+import io.github.devpulse.storage.model.WorkflowRecord;
+
 /**
  * Raised when a push was based on a revision that is no longer the head.
  *

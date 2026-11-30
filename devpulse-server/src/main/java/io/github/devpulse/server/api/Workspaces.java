@@ -1,7 +1,7 @@
 package io.github.devpulse.server.api;
 
 import io.github.devpulse.server.http.ApiException;
-import io.github.devpulse.storage.WorkspaceRecord;
+import io.github.devpulse.storage.model.WorkspaceRecord;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;

@@ -3,6 +3,12 @@ package io.github.devpulse.storage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.devpulse.storage.jdbi.JdbiRunStore;
+import io.github.devpulse.storage.model.RunRecord;
+import io.github.devpulse.storage.model.TaskRecord;
+import io.github.devpulse.storage.model.TaskResult;
+import io.github.devpulse.storage.model.WorkspaceRecord;
+import io.github.devpulse.storage.schema.Schema;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.OffsetDateTime;

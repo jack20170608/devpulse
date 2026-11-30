@@ -2,9 +2,9 @@ package io.github.devpulse.bash;
 
 import io.github.devpulse.core.dag.DaemonOptions;
 import io.github.devpulse.core.dag.DagDaemon;
-import io.github.devpulse.storage.DaemonRecord;
-import io.github.devpulse.storage.JdbiRunStore;
 import io.github.devpulse.storage.RunStore;
+import io.github.devpulse.storage.jdbi.JdbiRunStore;
+import io.github.devpulse.storage.model.DaemonRecord;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.OverlappingFileLockException;

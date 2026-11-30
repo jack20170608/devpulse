@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.devpulse.core.dag.DagGraph;
 import io.github.devpulse.core.dag.TaskKey;
-import io.github.devpulse.storage.JdbiRunStore;
-import io.github.devpulse.storage.RunRecord;
-import io.github.devpulse.storage.TaskRecord;
-import io.github.devpulse.storage.WorkspaceRecord;
+import io.github.devpulse.storage.jdbi.JdbiRunStore;
+import io.github.devpulse.storage.model.RunRecord;
+import io.github.devpulse.storage.model.TaskRecord;
+import io.github.devpulse.storage.model.WorkspaceRecord;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

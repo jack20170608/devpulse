@@ -8,7 +8,7 @@ import io.github.devpulse.core.dag.DagGraph;
 import io.github.devpulse.core.dag.TaskKey;
 import io.github.devpulse.execution.PlanManifest;
 import io.github.devpulse.execution.RunHistory;
-import io.github.devpulse.storage.DaemonRecord;
+import io.github.devpulse.storage.model.DaemonRecord;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;

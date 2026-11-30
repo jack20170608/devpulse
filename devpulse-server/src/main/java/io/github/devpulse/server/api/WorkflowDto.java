@@ -1,8 +1,8 @@
 package io.github.devpulse.server.api;
 
-import io.github.devpulse.storage.WorkflowRecord;
-import io.github.devpulse.storage.WorkflowRevisionRecord;
-import io.github.devpulse.storage.WorkspaceRecord;
+import io.github.devpulse.storage.model.WorkflowRecord;
+import io.github.devpulse.storage.model.WorkflowRevisionRecord;
+import io.github.devpulse.storage.model.WorkspaceRecord;
 import java.time.Instant;
 import java.util.List;
 

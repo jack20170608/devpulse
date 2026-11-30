@@ -1,5 +1,10 @@
 package io.github.devpulse.storage;
 
+import io.github.devpulse.storage.model.DaemonRecord;
+import io.github.devpulse.storage.model.RunRecord;
+import io.github.devpulse.storage.model.TaskRecord;
+import io.github.devpulse.storage.model.TaskResult;
+import io.github.devpulse.storage.model.WorkspaceRecord;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;

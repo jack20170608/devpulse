@@ -1,7 +1,7 @@
 package io.github.devpulse.server;
 
 import io.github.devpulse.server.config.ServerSettings;
-import io.github.devpulse.storage.JdbiRunStore;
+import io.github.devpulse.storage.jdbi.JdbiRunStore;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.UUID;

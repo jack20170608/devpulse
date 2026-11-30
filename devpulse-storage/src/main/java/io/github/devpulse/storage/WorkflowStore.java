@@ -1,5 +1,8 @@
 package io.github.devpulse.storage;
 
+import io.github.devpulse.storage.model.WorkflowRecord;
+import io.github.devpulse.storage.model.WorkflowRevisionRecord;
+import io.github.devpulse.storage.model.WorkspaceRecord;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;

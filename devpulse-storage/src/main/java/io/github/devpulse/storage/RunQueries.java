@@ -1,5 +1,6 @@
 package io.github.devpulse.storage;
 
+import io.github.devpulse.storage.model.RunSummary;
 import java.io.IOException;
 import java.util.List;
 

@@ -9,7 +9,7 @@ import io.github.devpulse.execution.RunHistory;
 import io.github.devpulse.execution.RunService;
 import io.github.devpulse.execution.WorkflowRun;
 import io.github.devpulse.review.TaskDetails;
-import io.github.devpulse.storage.ContentHash;
+import io.github.devpulse.storage.jdbi.ContentHash;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.Writer;
