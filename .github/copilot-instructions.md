@@ -73,6 +73,7 @@ java -jar devpulse-tools\jira\target\devpulse-jira.jar --help
 
 ### 完成定义
 
+- 机器总内存不足 4 GiB 时不要运行 `bash verify.sh`（先用 `free -m` 查看）：全量 reactor 构建、测试 JVM 与 SpotBugs 会耗尽小内存机器，可能导致整机崩溃。此时只对受影响模块做受限内存的验证，或交给 CI 运行门禁。
 - 任何代码改动在视为完成前，必须运行 `bash verify.sh` 并通过。该脚本执行格式化检查、全量编译、全部测试和静态分析，是唯一的机器门禁入口。
 - 修改编译器设置（如 `release`）或升级依赖版本后，必须运行 `bash verify.sh --clean`。Maven 增量编译不会因为配置变化而重编源文件内容未变的模块，会留下旧字节码并让门禁假绿。
 - 格式化由 Spotless（google-java-format，AOSP 风格 4 空格）在 `verify` 阶段强制。需要修正时运行 `mvn spotless:apply`，不要手工调整缩进或换行。
@@ -150,6 +151,7 @@ In Bash (Git Bash on Windows), prefer the root `build.sh` for builds: `bash buil
 
 ### Definition of done
 
+- Do not run `bash verify.sh` when the machine's total RAM is below 4 GiB (check `free -m` first): the full reactor build, forked test JVMs, and SpotBugs can exhaust a small host and crash the whole machine. Verify only the affected module with capped JVM memory, or let CI run the gate.
 - No code change is complete until `bash verify.sh` passes. That script runs the formatting check, the full compile, all tests, and static analysis, and is the single machine gate.
 - After changing compiler settings (such as `release`) or upgrading a dependency version, run `bash verify.sh --clean`. Maven incremental compilation does not recompile modules whose source content is unchanged, which leaves stale bytecode and makes the gate falsely green.
 - Formatting is enforced by Spotless (google-java-format, AOSP style, 4-space indent) during the `verify` phase. Fix it with `mvn spotless:apply`; do not hand-adjust indentation or wrapping.

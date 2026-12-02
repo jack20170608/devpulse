@@ -24,6 +24,8 @@ bash verify.sh --clean        # mandatory after changing compiler settings or de
 mvn spotless:apply            # apply google-java-format instead of hand-formatting
 ```
 
+**Memory guard**: do not run `bash verify.sh` when the machine's total RAM is below 4 GiB (`free -m`). The full reactor build, its forked test JVMs, and SpotBugs can exhaust a small host and take the whole machine down. On such machines, verify only the affected module with capped JVM memory, or let CI run the gate.
+
 Build outputs:
 - CLI binary: `devpulse-cli/target/devpulse.jar`
 - Standalone tool: `devpulse-tools/jira/target/devpulse-jira.jar` (Pulse's commands ship inside `devpulse.jar`)
