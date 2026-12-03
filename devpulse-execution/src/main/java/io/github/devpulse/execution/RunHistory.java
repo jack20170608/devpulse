@@ -123,9 +123,14 @@ public final class RunHistory {
     private final Path workspace;
     private final Path runs;
     private final String workspaceId;
+    private final boolean sharedStore;
     private RunStore store;
 
     public RunHistory(Path directory) throws IOException {
+        this(directory, null);
+    }
+
+    public RunHistory(Path directory, RunStore store) throws IOException {
         workspace = directory.toAbsolutePath().normalize();
         if (!Files.isDirectory(workspace)) {
             throw new IOException("Workspace directory does not exist: " + workspace);
@@ -134,6 +139,8 @@ public final class RunHistory {
         workspaceId =
                 UUID.nameUUIDFromBytes(workspace.toString().getBytes(StandardCharsets.UTF_8))
                         .toString();
+        this.store = store;
+        this.sharedStore = store != null;
     }
 
     /** The store identity of this workspace, derived from its canonical path. */
@@ -230,7 +237,7 @@ public final class RunHistory {
     }
 
     public List<Observation> list() throws IOException {
-        var runs = store().runs(null, Integer.MAX_VALUE);
+        var runs = store().runs(sharedStore ? workspaceId : null, Integer.MAX_VALUE);
         if (runs.isEmpty()) {
             return List.of();
         }
@@ -256,7 +263,7 @@ public final class RunHistory {
      * list observes every recorded run, so its cost grows with the history, while this reads one.
      */
     public Optional<Observation> latest() throws IOException {
-        var newest = store().runs(null, 1);
+        var newest = store().runs(sharedStore ? workspaceId : null, 1);
         if (newest.isEmpty()) {
             return Optional.empty();
         }
@@ -318,7 +325,8 @@ public final class RunHistory {
         if (!validId(id)) {
             throw new IOException("Invalid run ID: " + id);
         }
-        if (store().run(id).isEmpty()) {
+        var run = store().run(id);
+        if (run.isEmpty() || (sharedStore && !workspaceId.equals(run.get().workspaceId()))) {
             throw new IOException("Run not found: " + id);
         }
         return observe(id);

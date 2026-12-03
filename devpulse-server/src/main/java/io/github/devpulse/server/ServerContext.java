@@ -20,6 +20,7 @@ public final class ServerContext implements AutoCloseable {
     private final String bootId;
     private final Instant startedAt;
     private final JdbiRunStore store;
+    private final RunCoordinator runs;
 
     private ServerContext(
             ServerSettings settings, String bootId, Instant startedAt, JdbiRunStore store) {
@@ -27,6 +28,7 @@ public final class ServerContext implements AutoCloseable {
         this.bootId = bootId;
         this.startedAt = startedAt;
         this.store = store;
+        this.runs = new RunCoordinator(store);
     }
 
     /**
@@ -66,8 +68,13 @@ public final class ServerContext implements AutoCloseable {
         return store;
     }
 
+    public RunCoordinator runs() {
+        return runs;
+    }
+
     @Override
     public void close() throws IOException {
+        runs.close();
         store.close();
     }
 }

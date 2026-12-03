@@ -21,6 +21,24 @@
 | 状态文件 | `{pid, port, bootId, version, startedAt}`，`devpulse server status` 读取 |
 | OpenAPI | `GET /openapi.json`、`GET /openapi.html`；Host 校验通过即可访问 |
 
+### 运行看板（开发中）
+
+通过启动时打印的 token URL 打开本地看板，可查看服务端提交的最近 100 次运行、
+任务状态和日志尾部；页面每两秒刷新。看板是只读的，不提供启动或停止按钮。
+日志单次最多返回末尾 64 KiB。
+
+`POST /api/runs` 接受 JSON：`directory` 为工作区绝对路径，`workflow` 为工作流
+文件路径（绝对路径或相对于工作区），`jobs` 和 `bash` 可选。成功返回 `202`
+和 `runId`；同一工作区已有活动运行时返回 `409`。服务端提供 `GET /api/runs`、
+`GET /api/runs/{id}` 和 `GET /api/runs/{id}/logs/{task}` 供看板查询。
+
+使用 `devpulse server submit [WORKFLOW] --directory <工作区>` 提交到服务端，
+命令返回运行 ID 后立即退出；可通过看板查看状态和日志。默认工作流为 `dev`，
+可选 `--jobs`、`--bash` 和 `--port`。
+
+目前 `devpulse run` 仍在 CLI 进程中执行，其运行不会出现在看板中；`status`、
+`stop` 和 `retry` 也尚未接入中央运行记录。旧工作区数据库不会迁移或删除。
+
 ### 认证为何不用 SSO
 
 参考实现 host-helper 面向多用户部署，需要 zora-sso；devpulse 首版只有"本机同一用户"，因此不引入账号、角色与 SSO。浏览器使用每次启动生成的 token 换取 HttpOnly 会话 Cookie；CLI 使用 `X-Devpulse-Client` 头。Token 只打印在服务端日志里，重启即失效。
@@ -60,6 +78,25 @@ It registers no CLI command; `devpulse server run|status|stop` come from the uni
 ### Implemented (first slice of phase 3)
 
 `GET /api/health` and `GET /api/doctor`. There are no accounts: a browser exchanges the per-boot token from the server log for an HttpOnly `devpulse_session` cookie, while the CLI sends `X-Devpulse-Client`. The server binds port 12580 by default, validates the `Host` header against the loopback names and port, and records pid, port, boot id, version and start time in `~/.devpulse/server.json`, which `devpulse server status` reads.
+
+### Run dashboard (in progress)
+
+Open the token URL printed at startup to view the latest 100 server-submitted runs, task
+states, and log tails. The page refreshes every two seconds and is read-only: it does not
+offer start or stop buttons. Each log response contains at most the last 64 KiB.
+
+`POST /api/runs` accepts JSON with an absolute workspace `directory`, a `workflow` file
+path (absolute or relative to the workspace), and optional `jobs` and `bash`. It returns
+`202` and a `runId`, or `409` when the workspace already has an active run. The dashboard
+reads `GET /api/runs`, `GET /api/runs/{id}`, and `GET /api/runs/{id}/logs/{task}`.
+
+Use `devpulse server submit [WORKFLOW] --directory <workspace>` to submit to the server.
+The command returns the run ID immediately; view its status and logs in the dashboard.
+The workflow defaults to `dev`; `--jobs`, `--bash`, and `--port` are optional.
+
+Currently `devpulse run` still executes in the CLI process and its runs do not appear in
+the dashboard; `status`, `stop`, and `retry` are not connected to central run records
+either. Old workspace databases are neither migrated nor deleted.
 
 The reference project authenticates with zora-sso because it serves multiple users; this version serves one local user, so a loopback bind plus those two checks is the boundary.
 

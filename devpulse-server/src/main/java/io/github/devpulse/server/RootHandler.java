@@ -4,26 +4,23 @@ import io.muserver.MuHandler;
 import io.muserver.MuRequest;
 import io.muserver.MuResponse;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
-/**
- * A placeholder landing page for an authenticated browser session.
- *
- * <p>It exists so the token flow ends on a real page instead of a bare 404; the read-only UI from
- * the server API design will replace it later.
- */
+/** Serves the local run dashboard after browser authentication. */
 public final class RootHandler implements MuHandler {
-    private static final String PAGE =
-            """
-            <!doctype html>
-            <html lang="en">
-            <head><meta charset="utf-8"><title>devpulse</title></head>
-            <body>
-            <h1>devpulse server</h1>
-            <p>The server is running. This browser session is authenticated.</p>
-            <p><a href="/api/health">/api/health</a> · <a href="/api/workflows">/api/workflows</a></p>
-            </body>
-            </html>
-            """;
+    private static final String PAGE = loadPage();
+
+    private static String loadPage() {
+        try (var stream =
+                Objects.requireNonNull(
+                        RootHandler.class.getResourceAsStream("/dashboard.html"),
+                        "Missing dashboard.html")) {
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            throw new IllegalStateException("Cannot load dashboard.", exception);
+        }
+    }
 
     @Override
     public boolean handle(MuRequest request, MuResponse response) throws IOException {

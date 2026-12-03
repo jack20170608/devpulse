@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Runs · devpulse</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #10141c; color: #e7edf5; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; border-bottom: 1px solid #293242; background: #151b26; }
+    header strong { font-size: 19px; letter-spacing: -.03em; }
+    header small, .muted { color: #97a5b8; }
+    main { max-width: 1440px; margin: auto; padding: 28px; }
+    h1 { font-size: 25px; margin: 0 0 5px; }
+    h2 { font-size: 15px; margin: 0; }
+    .heading { margin-bottom: 24px; }
+    .grid { display: grid; grid-template-columns: minmax(270px, 360px) minmax(0, 1fr); gap: 18px; }
+    .panel { background: #181f2b; border: 1px solid #2b3545; border-radius: 12px; overflow: hidden; }
+    .panel-head { padding: 17px 18px; border-bottom: 1px solid #2b3545; display: flex; justify-content: space-between; align-items: center; }
+    .list { max-height: 75vh; overflow: auto; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    .run { display: block; text-align: left; width: 100%; padding: 16px 18px; background: transparent; border: 0; border-bottom: 1px solid #293242; }
+    .run:hover, .run.selected { background: #253247; }
+    .run.selected { box-shadow: inset 3px 0 #6ca9ff; }
+    .run-top { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+    .run small { display: block; margin-top: 7px; color: #9cabbc; overflow-wrap: anywhere; }
+    .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 20px; background: #303b4d; color: #c4cfdd; }
+    .badge.RUNNING, .badge.PENDING { background: #263d60; color: #a9ccff; }
+    .badge.SUCCESS, .badge.READY { background: #1c493d; color: #8eebc2; }
+    .badge.FAILED, .badge.INTERRUPTED, .badge.CANCELLED { background: #542c37; color: #ffb5c3; }
+    .content { padding: 20px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 14px; margin: 12px 0 22px; color: #9cabbc; font-size: 13px; overflow-wrap: anywhere; }
+    .task { display: flex; gap: 12px; align-items: center; width: 100%; border: 1px solid #303d4e; border-radius: 8px; background: #1c2634; margin: 8px 0; padding: 12px; text-align: left; }
+    .task:hover, .task.selected { border-color: #6ca9ff; }
+    .task .name { flex: 1; overflow-wrap: anywhere; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 350px; margin: 0; padding: 16px; background: #0e131b; border: 1px solid #303d4e; border-radius: 8px; color: #c9d7e8; font: 12px/1.6 ui-monospace, monospace; }
+    .empty { color: #97a5b8; padding: 24px 18px; line-height: 1.6; }
+    .error { color: #ffb5c3; margin-bottom: 18px; }
+    @media (max-width: 760px) { main { padding: 18px; } .grid { grid-template-columns: 1fr; } .list { max-height: 300px; } }
+  </style>
+</head>
+<body>
+<header><strong>◈ devpulse</strong><small>devpulse server · local dashboard</small></header>
+<main>
+  <div class="heading"><h1>Task runs</h1><span class="muted">Live execution status and logs</span></div>
+  <div id="error" class="error" role="alert" hidden></div>
+  <div class="grid">
+    <section class="panel"><div class="panel-head"><h2>Recent runs</h2><small id="updated" class="muted">Connecting…</small></div><div id="runs" class="list"><p class="empty">Loading runs…</p></div></section>
+    <section class="panel"><div class="panel-head"><h2>Run details</h2><span id="run-state"></span></div><div id="detail" class="content"><p class="empty">Select a run to see its tasks.</p></div></section>
+  </div>
+</main>
+<script>
+  let selectedRun = null, selectedTask = null, busy = false, listKey = "", detailKey = "";
+  const $ = id => document.getElementById(id);
+  const el = (tag, text, cls) => { const node = document.createElement(tag); if (text != null) node.textContent = text; if (cls) node.className = cls; return node; };
+  const badge = state => el("span", state, "badge " + state);
+  const time = value => value ? new Date(value).toLocaleString() : "—";
+  async function get(path) {
+    const response = await fetch(path, {cache: "no-store"});
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new Error(body?.error?.message || `Request failed (${response.status})`);
+    }
+    return response.json();
+  }
+  async function refresh() {
+    if (busy) return;
+    busy = true;
+    try {
+      const data = await get("/api/runs");
+      if (!data.runs.some(item => item.run.id === selectedRun)) { selectedRun = data.runs[0]?.run.id || null; selectedTask = null; }
+      const list = $("runs");
+      const nextListKey = JSON.stringify([data.runs, selectedRun]);
+      const listScroll = list.scrollTop;
+      const focus = document.activeElement?.dataset.focus;
+      if (nextListKey !== listKey) {
+        list.replaceChildren();
+        if (!data.runs.length) list.append(el("p", "No server runs yet.", "empty"));
+        for (const item of data.runs) {
+          const button = el("button", null, "run" + (item.run.id === selectedRun ? " selected" : ""));
+          button.dataset.focus = "run:" + item.run.id;
+          const top = el("div", null, "run-top");
+          top.append(el("strong", item.run.target), badge(item.run.state));
+          button.append(top, el("small", item.workspace), el("small", time(item.run.startedAt)));
+          button.onclick = () => { selectedRun = item.run.id; selectedTask = null; refresh(); };
+          list.append(button);
+        }
+        listKey = nextListKey;
+      }
+      list.scrollTop = listScroll;
+      if (selectedRun) await renderRun();
+      else { detailKey = ""; $("run-state").replaceChildren(); $("detail").replaceChildren(el("p", "No run selected.", "empty")); }
+      if (focus) Array.from(document.querySelectorAll("[data-focus]")).find(node => node.dataset.focus === focus)?.focus({preventScroll: true});
+      $("error").hidden = true;
+      $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
+    } catch (error) {
+      $("error").textContent = error.message; $("error").hidden = false;
+      $("updated").textContent = "Refresh failed";
+    } finally { busy = false; }
+  }
+  async function renderRun() {
+    const runId = selectedRun, taskName = selectedTask;
+    const observed = await get("/api/runs/" + encodeURIComponent(runId));
+    const run = observed.snapshot;
+    const log = taskName ? await get("/api/runs/" + encodeURIComponent(runId) + "/logs/" + encodeURIComponent(taskName)) : null;
+    if (runId !== selectedRun || taskName !== selectedTask) return;
+    const nextDetailKey = JSON.stringify([observed, taskName, log]);
+    if (nextDetailKey === detailKey) return;
+    detailKey = nextDetailKey;
+    $("run-state").replaceChildren(badge(run.state));
+    const detail = $("detail");
+    const previousLog = detail.querySelector("pre");
+    const logScroll = previousLog?.scrollTop || 0;
+    detail.replaceChildren();
+    detail.append(el("h2", run.target));
+    const meta = el("div", null, "meta");
+    meta.append(el("span", run.workspace), el("span", "Started: " + time(run.startedAt)), el("span", "Run: " + run.id));
+    detail.append(meta);
+    if (observed.warning) detail.append(el("p", observed.warning, "error"));
+    detail.append(el("h2", "Tasks"));
+    for (const task of run.tasks) {
+      const button = el("button", null, "task" + (task.name === selectedTask ? " selected" : ""));
+      button.dataset.focus = "task:" + task.name;
+      button.append(el("span", task.name, "name"), badge(task.state));
+      button.onclick = () => { selectedTask = task.name; refresh(); };
+      detail.append(button);
+    }
+    if (selectedTask) {
+      detail.append(el("h2", "Log · " + selectedTask));
+      if (log.truncated) detail.append(el("p", "Showing the last 64 KiB.", "muted"));
+      const output = el("pre", log.text || "No output yet.");
+      detail.append(output);
+      output.scrollTop = logScroll;
+    }
+  }
+  refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>
