@@ -8,6 +8,8 @@
 
 ### 1. 一句话定位
 
+本文描述现有本地任务执行器的定位；正在探索的更广泛产品方向见[个人工作台：痛点与产品方向](personal-workbench.md)，尚待验证。
+
 devpulse 是**不需要容器、用原生 Bash 执行、带长驻进程管理的本地任务图**。
 
 它不替代 shell，它替代你手写的编排逻辑：依赖顺序、并发上限、共享依赖去重、服务就绪门控、失败后的后继处理。
@@ -97,6 +99,8 @@ devpulse 是**不需要容器、用原生 Bash 执行、带长驻进程管理的
 ## English
 
 ### 1. Positioning in one sentence
+
+This document describes the existing local task runner. The broader direction under exploration is described in [personal workbench: problems and product direction](personal-workbench.md) and remains to be validated.
 
 devpulse is a **local task graph that needs no container runtime, executes through native Bash, and manages long-running processes**.
 

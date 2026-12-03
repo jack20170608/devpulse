@@ -35,6 +35,8 @@ devpulse 面向"**本地、无容器、Bash 原生、有状态**"的任务编排
 | [Jira 使用说明](devpulse-tools/jira/README.md) | 连接配置、Issue 操作与 Markdown 边界 |
 | [模块架构导航](docs/architecture.md) | 按 Maven 模块组织的架构设计 |
 | [产品定位与竞品分析](docs/design/positioning.md) | 与 shell 的边界、竞品对比与产品设计准则 |
+| [个人工作台：痛点与产品方向](docs/design/personal-workbench.md) | 企业内部工作的痛点、方向假设与验证方式 |
+| [个人 DevOps 工作台：产品提案与实施计划](docs/design/workbench-proposal.md) | 定位边界、决定台账、关键设计与分阶段计划 |
 | [产品形态：一个二进制](docs/design/product-shape.md) | 服务端与客户端的分工、命名、YAML 数据化与实施顺序 |
 | [服务端接口设计](docs/design/server-api.md) | 进程模型、认证、端点、错误码与事件流 |
 | [Copilot 仓库指令](.github/copilot-instructions.md) | 技术栈、编码、文档及构建规范 |
@@ -90,6 +92,8 @@ devpulse targets task orchestration that is **local, container-free, native to B
 | [Jira guide](devpulse-tools/jira/README.md) | Connection configuration, issue operations, and Markdown boundaries |
 | [Module architecture index](docs/architecture.md) | Architecture organized by Maven module |
 | [Product positioning](docs/design/positioning.md) | Shell boundaries, competitors, and product design rules |
+| [Personal workbench: problems and direction](docs/design/personal-workbench.md) | Enterprise-work problems, direction hypotheses, and validation |
+| [Personal DevOps workbench: proposal and plan](docs/design/workbench-proposal.md) | Boundaries, decision log, key designs, and phased plan |
 | [Product shape](docs/design/product-shape.md) | Server/client split, naming, YAML as data, and the order of work |
 | [Server API design](docs/design/server-api.md) | Process model, auth, endpoints, error codes, and events |
 | [Copilot repository instructions](.github/copilot-instructions.md) | Technology stack, coding, documentation, and build conventions |
