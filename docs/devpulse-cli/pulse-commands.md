@@ -49,7 +49,9 @@ java -jar devpulse-cli\target\devpulse.jar init --directory "D:\your-project" --
 
 ### `pulse`：执行任务或流水线
 
-`devpulse run [TARGET]` 从项目目录读取 `.devpulse.yaml`，默认执行名为 `dev` 的流水线或任务。自动补齐传递依赖，共享依赖和重复目标只执行一次；普通依赖必须成功退出，长驻进程依赖必须通过就绪检查，下游才会启动。独立任务可在并发上限内同时执行。
+`devpulse run [TARGET]` 从工作区 `.workflow` 目录读取对应工作流，默认使用 `dev.yaml`。自动补齐传递依赖，共享依赖和重复目标只执行一次；普通依赖必须成功退出，长驻进程依赖必须通过就绪检查，下游才会启动。独立任务可在并发上限内同时执行。
+
+实际运行由本地服务端执行，须先运行 `devpulse server start`；未启动时 CLI 报错，不自动启动。`--dry-run` 不需要服务端。CLI 在等待期间按 Ctrl+C 会请求取消；若服务端无法响应取消，CLI 会报告该提交标识，不能保证运行已停止。
 
 执行前校验完整配置，包括字段类型、未知字段、重复任务名、未知依赖和循环依赖。目标同时是任务名和流水线名时拒绝执行。配置错误不会启动任务。
 
@@ -187,7 +189,7 @@ java -jar devpulse-cli\target\devpulse.jar review build --plain
 
 ### `status`：查询运行状态和日志
 
-每次实际执行 `pulse` 都生成独立运行 ID，运行与任务状态写入项目的 `.devpulse\state.mv.db`，运行锁、清单和任务日志保存在 `.devpulse\runs\<run-id>` 下。`status` 默认查看开始时间最新的运行，显示整体及各任务的状态、退出码、错误、UTC 起止时间和耗时；长驻进程按实例展示 ID、尝试编号、PID 和实时状态，包含旧启动尝试，不覆盖历史工作流结果。
+每次实际执行都生成独立运行 ID，运行与任务状态写入服务端共享数据库，运行锁、清单和任务日志保存在工作区 `.devpulse\runs\<run-id>` 下。`status` 需要运行中的服务端，默认查看当前工作区开始时间最新的运行，显示整体及各任务的状态、退出码、错误、UTC 起止时间和耗时；长驻进程按实例展示 ID、尝试编号、PID 和实时状态，包含旧启动尝试，不覆盖历史工作流结果。旧工作区数据库不会迁移或删除。
 
 | 参数 | 作用 |
 |------|------|
@@ -325,7 +327,9 @@ On success, the command prints the configuration path and returns exit code `0`.
 
 ### `pulse`: run tasks or pipelines
 
-`devpulse run [TARGET]` reads `.devpulse.yaml` from the project directory and defaults to the pipeline or task named `dev`. It includes transitive dependencies automatically and runs shared dependencies and duplicate targets only once. Batch dependencies must exit successfully and daemon dependencies must pass readiness before downstream tasks start. Independent tasks can run concurrently within the limit.
+`devpulse run [TARGET]` reads the named workflow from the workspace's `.workflow` directory, defaulting to `dev.yaml`. It includes transitive dependencies automatically and runs shared dependencies and duplicate targets only once. Batch dependencies must exit successfully and daemon dependencies must pass readiness before downstream tasks start. Independent tasks can run concurrently within the limit.
+
+Actual runs execute on the local server: start it first with `devpulse server start`. The CLI reports an error rather than starting it automatically. `--dry-run` works without the server. Pressing Ctrl+C while waiting requests cancellation; if the server cannot respond, the CLI reports the submission ID and cannot guarantee the run stopped.
 
 The entire configuration is validated before execution, including field types, unknown fields, duplicate task names, unknown dependencies, and dependency cycles. A target that names both a task and a pipeline is rejected. Configuration errors do not start tasks.
 
@@ -463,7 +467,7 @@ Success returns `0`. Wholly invalid configuration returns `10`, dependency-graph
 
 ### `status`: query run status and logs
 
-Every actual `pulse` execution creates an independent run ID, storing run and task state in the project's `.devpulse\state.mv.db` and a run lock, manifest, and task logs under `.devpulse\runs\<run-id>`. By default, `status` shows the run with the latest start time, including overall and task states, exit codes, errors, UTC start/finish times, and durations. Daemons are shown per instance with ID, attempt, PID, and live state, including earlier startups without overwriting historical workflow outcomes.
+Every actual run creates an independent run ID, storing run and task state in the server's shared database and a run lock, manifest, and task logs under the workspace's `.devpulse\runs\<run-id>`. `status` requires the server and by default shows the current workspace's run with the latest start time, including overall and task states, exit codes, errors, UTC start/finish times, and durations. Daemons are shown per instance with ID, attempt, PID, and live state, including earlier startups without overwriting historical workflow outcomes. Old workspace databases are neither migrated nor deleted.
 
 | Option | Effect |
 |--------|--------|

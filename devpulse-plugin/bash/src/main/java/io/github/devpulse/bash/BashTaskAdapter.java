@@ -138,9 +138,12 @@ public final class BashTaskAdapter {
             }
             return code;
         } finally {
-            terminate(process.toHandle());
-            io.shutdownNow();
-            io.close();
+            try {
+                terminate(process.toHandle());
+            } finally {
+                io.shutdownNow();
+                io.close();
+            }
         }
     }
 
@@ -233,18 +236,14 @@ public final class BashTaskAdapter {
         var line = bytes.toString(StandardCharsets.UTF_8);
         bytes.reset();
         transcript.write(line);
-        transcript.newLine();
+        transcript.write('\n');
         transcript.flush();
         console(task, line);
     }
 
-    private void terminate(ProcessHandle process) {
+    private void terminate(ProcessHandle process) throws IOException {
         synchronized (cleanupGate) {
-            var descendants = process.descendants().toList().reversed();
-            descendants.forEach(ProcessHandle::destroyForcibly);
-            if (process.isAlive()) {
-                process.destroyForcibly();
-            }
+            ProcessTree.terminate(process, bash, directory);
         }
     }
 

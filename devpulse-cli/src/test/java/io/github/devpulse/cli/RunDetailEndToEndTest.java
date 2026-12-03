@@ -3,19 +3,16 @@ package io.github.devpulse.cli;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonParser;
-import io.github.devpulse.core.dag.DagDaemon;
-import io.github.devpulse.core.dag.DagGraph;
-import io.github.devpulse.core.dag.TaskKey;
-import io.github.devpulse.execution.PlanManifest;
 import io.github.devpulse.execution.RunHistory;
-import io.github.devpulse.storage.model.DaemonRecord;
+import io.github.devpulse.server.ServerBootstrap;
+import io.github.devpulse.server.ServerContext;
+import io.github.devpulse.server.config.ServerSettings;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
-import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
@@ -30,10 +27,27 @@ import picocli.CommandLine;
 class RunDetailEndToEndTest {
     @TempDir Path directory;
 
+    private ServerContext context;
+    private ServerBootstrap.Running server;
+
+    @BeforeEach
+    void startServer() throws Exception {
+        context =
+                ServerContext.open(
+                        new ServerSettings(
+                                "127.0.0.1", 0, directory.resolve("server.json"), directory));
+        server = ServerBootstrap.start(context);
+    }
+
+    @AfterEach
+    void stopServer() {
+        server.close();
+    }
+
     private record Outcome(int exitCode, String out, String err) {}
 
     private Outcome status(String... args) {
-        var command = new CommandLine(new StatusCommand());
+        var command = new CommandLine(new StatusCommand(server.port()));
         var out = new StringWriter();
         var err = new StringWriter();
         command.setOut(new PrintWriter(out, true));
@@ -45,63 +59,9 @@ class RunDetailEndToEndTest {
         return new Outcome(command.execute(all), out.toString(), err.toString());
     }
 
-    /** Record one completed run with a batch task and a ready daemon, through the real writer. */
-    private String recordRun() throws IOException {
-        var graph = DagGraph.builder();
-        var build = TaskKey.of("build", Integer.class);
-        var server = TaskKey.of("server", ProcessHandle.class);
-        graph.node(build, List.<TaskKey<?>>of());
-        graph.node(server, List.<TaskKey<?>>of());
-        var nodes = new LinkedHashMap<String, PlanManifest.Node>();
-        nodes.put("build", new PlanManifest.Node("build", "fp-build", List.of()));
-        nodes.put("server", new PlanManifest.Node("server", "fp-server", List.of()));
-        var manifest =
-                new PlanManifest("dev", directory.toString(), 2, "bash", "test", null, nodes);
-        try (var writer = new RunHistory(directory).begin("dev", graph.build(), 2, manifest)) {
-            writer.started("build");
-            try (var log = writer.openLog("build")) {
-                log.transcript().write("build finished\n");
-            }
-            writer.completed("build", RunHistory.State.SUCCESS, 0, null, Instant.now());
-            writer.started("server");
-            var serverTask =
-                    writer.snapshot().tasks().stream()
-                            .filter(task -> task.name().equals("server"))
-                            .findFirst()
-                            .orElseThrow();
-            writer.store()
-                    .recordDaemon(
-                            new DaemonRecord(
-                                    writer.id(),
-                                    serverTask.id(),
-                                    "instance-1",
-                                    1,
-                                    "server",
-                                    "bash",
-                                    4242L,
-                                    Instant.now(),
-                                    "true",
-                                    null,
-                                    1_000_000_000L,
-                                    100_000_000L,
-                                    1_000_000_000L,
-                                    100_000_000L,
-                                    null,
-                                    null,
-                                    null,
-                                    Instant.now(),
-                                    null,
-                                    null));
-            writer.completed("server", RunHistory.State.READY, null, null, Instant.now());
-            writer.daemonChecked("server", DagDaemon.Health.READY, null, Instant.now());
-            writer.ended(RunHistory.State.SUCCESS);
-            return writer.id();
-        }
-    }
-
     @Test
     void rendersARunRecordedByTheRealWriter() throws IOException {
-        var id = recordRun();
+        var id = RunDetailFixture.recordRun(directory, context.store());
 
         var result = status("--run", id, "--format", "json");
 
@@ -130,7 +90,7 @@ class RunDetailEndToEndTest {
 
     @Test
     void listsTheRunWithItsRecordedState() throws IOException {
-        var id = recordRun();
+        var id = RunDetailFixture.recordRun(directory, context.store());
 
         var result = status("--list", "--format", "json");
 
@@ -145,7 +105,7 @@ class RunDetailEndToEndTest {
 
     @Test
     void readsTheTaskLogRecordedInsideTheRun() throws IOException {
-        recordRun();
+        RunDetailFixture.recordRun(directory, context.store());
 
         var result = status("--log", "build", "--format", "json");
 
@@ -159,7 +119,7 @@ class RunDetailEndToEndTest {
 
     @Test
     void rendersTheSameRunAsText() throws IOException {
-        var id = recordRun();
+        var id = RunDetailFixture.recordRun(directory, context.store());
 
         var result = status("--run", id);
 

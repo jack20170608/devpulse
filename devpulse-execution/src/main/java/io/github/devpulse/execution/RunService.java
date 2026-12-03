@@ -44,20 +44,6 @@ public final class RunService {
             PulsePlan plan,
             int concurrency,
             PrintWriter console,
-            Consumer<String> onStarted)
-            throws IOException, InterruptedException {
-        return execute(
-                shell, directory, target, workflow, plan, concurrency, console, onStarted, null);
-    }
-
-    public static Outcome execute(
-            BashShell shell,
-            Path directory,
-            String target,
-            PlanManifest.WorkflowRef workflow,
-            PulsePlan plan,
-            int concurrency,
-            PrintWriter console,
             Consumer<String> onStarted,
             RunStore store)
             throws IOException, InterruptedException {
@@ -66,6 +52,7 @@ public final class RunService {
         Objects.requireNonNull(plan, "plan");
         Objects.requireNonNull(console, "console");
         Objects.requireNonNull(onStarted, "onStarted");
+        Objects.requireNonNull(store, "store");
 
         var fingerprints = TaskFingerprints.of(plan.tasks(), plan.daemonOptions());
         try (var history =
@@ -82,7 +69,16 @@ public final class RunService {
                                         concurrency,
                                         shell,
                                         fingerprints))) {
-            onStarted.accept(history.id());
+            try {
+                onStarted.accept(history.id());
+            } catch (RuntimeException | Error failure) {
+                try {
+                    history.ended(RunHistory.State.FAILED);
+                } catch (IOException exception) {
+                    failure.addSuppressed(exception);
+                }
+                throw failure;
+            }
             var adapter = new BashTaskAdapter(shell, directory, console, history);
             var run = new WorkflowRun(plan.workflow(adapter), history, concurrency);
             var hook = Thread.ofPlatform().unstarted(run::cancel);

@@ -3,7 +3,6 @@ package io.github.devpulse.bash;
 import io.github.devpulse.core.dag.DaemonOptions;
 import io.github.devpulse.core.dag.DagDaemon;
 import io.github.devpulse.storage.RunStore;
-import io.github.devpulse.storage.jdbi.JdbiRunStore;
 import io.github.devpulse.storage.model.DaemonRecord;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
@@ -21,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 public final class DaemonManager {
@@ -113,7 +111,6 @@ public final class DaemonManager {
     private final Path workspace;
     private final String runId;
     private final Path directory;
-    private final ConcurrentHashMap<String, String> taskIds = new ConcurrentHashMap<>();
 
     public DaemonManager(TaskHistory history, BashShell bash, Path workspace) {
         this.history = history;
@@ -142,12 +139,11 @@ public final class DaemonManager {
 
     DagDaemon.Handle<ProcessHandle> start(
             BashTaskDefinition task, DaemonOptions options, int attempt) throws IOException {
+        if (history == null) {
+            throw new IOException("Daemon execution requires a recorded run.");
+        }
         Objects.requireNonNull(options, "options");
-        var id =
-                history == null
-                        ? taskIds.computeIfAbsent(
-                                task.name(), ignored -> UUID.randomUUID().toString())
-                        : history.taskId(task.name());
+        var id = history.taskId(task.name());
         var instanceId = UUID.randomUUID().toString();
         var files = directory.resolve("daemons").resolve(id);
         Files.createDirectories(files);
@@ -193,7 +189,7 @@ public final class DaemonManager {
                             options,
                             null,
                             null);
-            save(directory, record);
+            saveManaged(record);
             var daemon = new Managed(process, record);
             return new DagDaemon.Handle<>() {
                 @Override
@@ -213,7 +209,7 @@ public final class DaemonManager {
                     var health = healthAfterCheck(process.isAlive(), code, alreadyReady);
                     if (health == DagDaemon.Health.READY && !alreadyReady) {
                         daemon.record = daemon.record.ready();
-                        save(directory, daemon.record);
+                        saveManaged(daemon.record);
                     }
                     return health;
                 }
@@ -224,17 +220,9 @@ public final class DaemonManager {
         }
     }
 
-    public static boolean recorded(Path directory, String taskId) throws IOException {
-        return !records(directory, taskId).isEmpty();
-    }
-
-    public static List<Instance> instances(Path directory, String taskId)
-            throws IOException, InterruptedException {
-        var result = new ArrayList<Instance>();
-        for (var record : records(directory, taskId)) {
-            result.add(new Instance(record.instanceId(), record.attempt(), observe(record)));
-        }
-        return List.copyOf(result);
+    public static boolean recorded(RunStore store, Path directory, String taskId)
+            throws IOException {
+        return !records(store, directory, taskId).isEmpty();
     }
 
     /**
@@ -244,24 +232,21 @@ public final class DaemonManager {
      * meant paying that cost repeatedly. This reads the store once, which keeps the cost of {@code
      * status} from growing with the number of daemon tasks.
      */
-    public static Map<String, List<Instance>> instances(Path directory, Collection<String> taskIds)
+    public static Map<String, List<Instance>> instances(
+            RunStore store, Path directory, Collection<String> taskIds)
             throws IOException, InterruptedException {
         var runId = directory.getFileName().toString();
         var grouped = new LinkedHashMap<String, List<Instance>>();
-        try (var store = storeForRunDirectory(directory)) {
-            for (var taskId : taskIds) {
-                var found = new ArrayList<Instance>();
-                for (var record : store.daemons(runId, taskId)) {
-                    var converted = toRecord(directory, record);
-                    found.add(
-                            new Instance(
-                                    converted.instanceId(),
-                                    converted.attempt(),
-                                    observe(converted)));
-                }
-                if (!found.isEmpty()) {
-                    grouped.put(taskId, List.copyOf(found));
-                }
+        for (var taskId : taskIds) {
+            var found = new ArrayList<Instance>();
+            for (var record : store.daemons(runId, taskId)) {
+                var converted = toRecord(directory, record);
+                found.add(
+                        new Instance(
+                                converted.instanceId(), converted.attempt(), observe(converted)));
+            }
+            if (!found.isEmpty()) {
+                grouped.put(taskId, List.copyOf(found));
             }
         }
         return grouped;
@@ -311,16 +296,16 @@ public final class DaemonManager {
         };
     }
 
-    public static void stop(Path directory, String taskId)
+    public static void stop(RunStore store, Path directory, String taskId)
             throws IOException, InterruptedException {
-        var instances = records(directory, taskId);
+        var instances = records(store, directory, taskId);
         if (instances.isEmpty()) {
             throw new IOException("No daemon process was recorded.");
         }
         IOException failure = null;
         for (var record : instances.reversed()) {
             try {
-                stop(record);
+                stop(store, record);
             } catch (IOException exception) {
                 var error =
                         new IOException(
@@ -338,18 +323,19 @@ public final class DaemonManager {
         }
     }
 
-    public static void stop(Path directory, String taskId, String instanceId)
+    public static void stop(RunStore store, Path directory, String taskId, String instanceId)
             throws IOException, InterruptedException {
         var record =
-                records(directory, taskId).stream()
+                records(store, directory, taskId).stream()
                         .filter(value -> value.instanceId().equals(instanceId))
                         .findFirst()
                         .orElseThrow(() ->
                                 new IOException("Instance not found for this task: " + instanceId));
-        stop(record);
+        stop(store, record);
     }
 
-    private static void stop(Record selected) throws IOException, InterruptedException {
+    private static void stop(RunStore store, Record selected)
+            throws IOException, InterruptedException {
         var directory = selected.directory();
         var taskId = selected.taskId();
         var lockFile =
@@ -361,32 +347,29 @@ public final class DaemonManager {
             if (lock == null) {
                 throw new IOException("Daemon cleanup is already in progress.");
             }
-            var record = find(directory, taskId, selected.instanceId());
+            var record = find(store, directory, taskId, selected.instanceId());
             var identity = record.owner().identity();
             if (identity == Identity.UNKNOWN) {
                 throw new IOException("Refusing to stop an unconfirmed process identity.");
             }
             if (identity == Identity.GONE) {
-                save(directory, record.stopped());
+                save(store, record.stopped());
                 return;
             }
             var owners = new ArrayList<Owner>();
             var handle = ProcessHandle.of(record.owner().pid()).orElse(null);
             if (handle == null) {
-                save(directory, record.stopped());
+                save(store, record.stopped());
                 return;
             }
-            handle.descendants()
-                    .toList()
-                    .reversed()
-                    .forEach(child ->
-                            child.info()
-                                    .startInstant()
-                                    .ifPresent(time -> owners.add(new Owner(child.pid(), time))));
-            owners.add(record.owner());
+            for (var target :
+                    ProcessTree.snapshot(handle, new BashShell(record.bash()), record.workspace())
+                            .reversed()) {
+                owners.add(new Owner(target.process().pid(), target.startedAt()));
+            }
             identity = record.owner().identity();
             if (identity == Identity.GONE) {
-                save(directory, record.stopped());
+                save(store, record.stopped());
                 return;
             }
             if (identity == Identity.UNKNOWN) {
@@ -423,7 +406,7 @@ public final class DaemonManager {
             if (owners.stream().anyMatch(owner -> owner.identity() != Identity.GONE)) {
                 throw new IOException("Daemon process cleanup could not be confirmed.");
             }
-            save(directory, record.stopped());
+            save(store, record.stopped());
             if (stopFailure != null) {
                 throw stopFailure;
             }
@@ -547,24 +530,14 @@ public final class DaemonManager {
         }
     }
 
-    private static List<Record> records(Path directory, String taskId) throws IOException {
+    private static List<Record> records(RunStore store, Path directory, String taskId)
+            throws IOException {
         var runId = directory.getFileName().toString();
         var result = new ArrayList<Record>();
-        for (var record : storeForRunDirectory(directory).daemons(runId, taskId)) {
+        for (var record : store.daemons(runId, taskId)) {
             result.add(toRecord(directory, record));
         }
         return result;
-    }
-
-    /** Resolve the store from a run directory: {@code <workspace>/.devpulse/runs/<runId>}. */
-    private static RunStore storeForRunDirectory(Path directory) throws IOException {
-        return storeForWorkspace(directory.getParent().getParent().getParent());
-    }
-
-    private static RunStore storeForWorkspace(Path workspace) throws IOException {
-        var store = JdbiRunStore.open(workspace.resolve(".devpulse").resolve("state"));
-        store.migrate();
-        return store;
     }
 
     private static DaemonRecord toDaemonRecord(Record record) {
@@ -614,9 +587,9 @@ public final class DaemonManager {
                 record.stoppedAt());
     }
 
-    private static Record find(Path directory, String taskId, String instanceId)
+    private static Record find(RunStore store, Path directory, String taskId, String instanceId)
             throws IOException {
-        return records(directory, taskId).stream()
+        return records(store, directory, taskId).stream()
                 .filter(value -> value.instanceId().equals(instanceId))
                 .findFirst()
                 .orElseThrow(
@@ -632,7 +605,11 @@ public final class DaemonManager {
                 StandardOpenOption.WRITE);
     }
 
-    private static void save(Path directory, Record record) throws IOException {
-        storeForWorkspace(workspaceOf(record.directory())).recordDaemon(toDaemonRecord(record));
+    private void saveManaged(Record record) throws IOException {
+        save(history.store(), record);
+    }
+
+    private static void save(RunStore store, Record record) throws IOException {
+        store.recordDaemon(toDaemonRecord(record));
     }
 }

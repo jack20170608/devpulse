@@ -6,14 +6,10 @@ import io.github.devpulse.core.dag.DagRun;
 import io.github.devpulse.core.dag.DagWorkflow;
 import io.github.devpulse.core.dag.TaskKey;
 import io.github.devpulse.core.dag.TaskOptions;
-import java.io.BufferedWriter;
-import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -86,69 +82,5 @@ public class BashTaskAdapterTest {
                         "[execute] stderr message",
                         "[execute] last line without newline",
                         "[execute] Finished with exit code 0.");
-    }
-
-    /** A history that writes the two task streams into the test directory. */
-    private static final class RecordingHistory implements TaskHistory {
-        private final Path directory;
-
-        private RecordingHistory(Path directory) {
-            this.directory = directory;
-        }
-
-        @Override
-        public String id() {
-            return "run";
-        }
-
-        @Override
-        public Path directory() {
-            return directory;
-        }
-
-        @Override
-        public String taskId(String name) {
-            return name;
-        }
-
-        @Override
-        public void started(String name) {}
-
-        @Override
-        public TaskLog openLog(String name, boolean append) throws IOException {
-            var raw =
-                    Files.newBufferedWriter(
-                            directory.resolve(name + ".log"),
-                            StandardCharsets.UTF_8,
-                            StandardOpenOption.CREATE,
-                            StandardOpenOption.TRUNCATE_EXISTING);
-            var events =
-                    Files.newBufferedWriter(
-                            directory.resolve(name + ".events.log"),
-                            StandardCharsets.UTF_8,
-                            StandardOpenOption.CREATE,
-                            StandardOpenOption.TRUNCATE_EXISTING);
-            return new TaskLog() {
-                @Override
-                public BufferedWriter transcript() {
-                    return raw;
-                }
-
-                @Override
-                public void event(String level, String message) throws IOException {
-                    events.write(level + " " + message + "\n");
-                    events.flush();
-                }
-
-                @Override
-                public void close() throws IOException {
-                    raw.close();
-                    events.close();
-                }
-            };
-        }
-
-        @Override
-        public void processExited(String name, int exitCode) {}
     }
 }

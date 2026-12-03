@@ -1,5 +1,6 @@
 package io.github.devpulse.bash;
 
+import io.github.devpulse.storage.RunStore;
 import java.io.IOException;
 import java.nio.file.Path;
 
@@ -21,6 +22,9 @@ public interface TaskHistory {
 
     /** Resolves a task name to the identifier used in the run record. */
     String taskId(String name);
+
+    /** The store owning this run and its daemon instances. */
+    RunStore store();
 
     /** Records that a task started. */
     void started(String name) throws IOException;

@@ -1,6 +1,5 @@
 package io.github.devpulse.cli;
 
-import io.github.devpulse.bash.DaemonManager;
 import io.github.devpulse.execution.RunHistory;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -26,6 +25,16 @@ import picocli.CommandLine.Spec;
         versionProvider = VersionProvider.class,
         description = "Show recorded execution status.")
 public final class StatusCommand implements Callable<Integer> {
+    private final Integer serverPort;
+
+    public StatusCommand() {
+        this(null);
+    }
+
+    StatusCommand(Integer serverPort) {
+        this.serverPort = serverPort;
+    }
+
     @Spec private CommandSpec spec;
 
     @Option(
@@ -100,12 +109,12 @@ public final class StatusCommand implements Callable<Integer> {
             }
         }
         try {
-            var history = new RunHistory(directory);
+            var remote = new ServerHistory(directory, serverPort);
             if (run != null) {
-                return display(history, history.get(run), json, filter);
+                return display(remote, remote.get(run), json, filter);
             }
             if (list) {
-                var records = history.list();
+                var records = remote.list();
                 if (records.isEmpty()) {
                     return noRuns(json, out, err, log);
                 }
@@ -141,11 +150,11 @@ public final class StatusCommand implements Callable<Integer> {
                 }
                 return ExitCodes.OK;
             }
-            var latest = history.latest();
+            var latest = remote.latest();
             if (latest.isEmpty()) {
                 return noRuns(json, out, err, log);
             }
-            return display(history, latest.get(), json, filter);
+            return display(remote, latest.get(), json, filter);
         } catch (IOException exception) {
             // RunHistory reports an unusable --run with these two messages; everything else is a
             // failure to read local infrastructure.
@@ -193,7 +202,7 @@ public final class StatusCommand implements Callable<Integer> {
     }
 
     private int display(
-            RunHistory history, RunHistory.Observation item, boolean json, Pattern filter)
+            ServerHistory remote, RunHistory.Observation item, boolean json, Pattern filter)
             throws IOException, InterruptedException {
         var snapshot = item.snapshot();
         var out = spec.commandLine().getOut();
@@ -217,7 +226,14 @@ public final class StatusCommand implements Callable<Integer> {
                         "Task not found in this run: " + log,
                         null);
             }
-            var file = history.logFile(snapshot, task);
+            var file =
+                    directory
+                            .toRealPath()
+                            .resolve(".devpulse")
+                            .resolve("runs")
+                            .resolve(snapshot.id())
+                            .resolve("logs")
+                            .resolve(task.id() + ".log");
             if (!Files.exists(file)) {
                 var note = "No log was created for " + log + " (state: " + task.state() + ").";
                 if (json) {
@@ -269,10 +285,7 @@ public final class StatusCommand implements Callable<Integer> {
             }
             return ExitCodes.OK;
         }
-        var runDirectory = history.runDirectory(snapshot);
-        var daemons =
-                DaemonManager.instances(
-                        runDirectory, snapshot.tasks().stream().map(task -> task.id()).toList());
+        var daemons = remote.daemons(snapshot.id());
         var now = Instant.now();
         if (json) {
             out.println(StatusJson.run(snapshot, daemons, item.warning(), now));
