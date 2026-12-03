@@ -36,7 +36,8 @@ public record PulseConfiguration(
 
     private static final Pattern TASK_ID = Pattern.compile("[a-z][a-z0-9_-]*");
     private static final List<String> TOP_LEVEL = List.of("name", "tasks");
-    private static final List<String> TASK_FIELDS = List.of("id", "kind", "needs", "spec");
+    private static final List<String> TASK_FIELDS =
+            List.of("id", "kind", "needs", "spec", "outputs", "env", "retry", "timeout");
     private static final List<String> BASH_FIELDS = List.of("run", "ready", "stop", "stopTimeout");
     private static final List<String> READY_FIELDS =
             List.of("cmd", "timeout", "interval", "checkTimeout");
@@ -100,6 +101,7 @@ public record PulseConfiguration(
             rejectUnknown(spec, "spec", BASH_FIELDS);
             var daemon = daemon(spec);
             if (daemon != null) {
+                TaskFields.rejectOnDaemon(task);
                 var ready = spec.getConfig("ready");
                 daemonOptions.put(
                         taskId,
@@ -116,7 +118,10 @@ public record PulseConfiguration(
                             taskId,
                             nonBlankString(spec, "run"),
                             task.hasPathOrNull("needs") ? stringList(task, "needs") : List.of(),
-                            daemon));
+                            daemon,
+                            TaskFields.outputs(task),
+                            TaskFields.inputs(task),
+                            TaskFields.options(task)));
         }
         var name = config.hasPathOrNull("name") ? config.getString("name") : id;
         return new PulseConfiguration(root, workflow, id, name, tasks, daemonOptions, config);
@@ -174,7 +179,7 @@ public record PulseConfiguration(
                 duration(spec, "stopTimeout", Duration.ofSeconds(5)));
     }
 
-    private static Duration duration(Config config, String path, Duration fallback) {
+    static Duration duration(Config config, String path, Duration fallback) {
         if (!config.hasPathOrNull(path)) {
             return fallback;
         }
@@ -211,7 +216,7 @@ public record PulseConfiguration(
         return List.copyOf(new LinkedHashSet<>(config.getStringList(path)));
     }
 
-    private static void requireType(Config config, String path, ConfigValueType expected) {
+    static void requireType(Config config, String path, ConfigValueType expected) {
         if (!config.hasPathOrNull(path)) {
             throw invalid(config, path, "Required field is missing.");
         }
@@ -221,7 +226,7 @@ public record PulseConfiguration(
         }
     }
 
-    private static void rejectUnknown(Config config, String scope, List<String> allowed) {
+    static void rejectUnknown(Config config, String scope, List<String> allowed) {
         for (var key : config.root().keySet()) {
             if (!allowed.contains(key)) {
                 throw invalid(config, ConfigUtil.quoteString(key), "Unknown field: " + key);
@@ -229,7 +234,7 @@ public record PulseConfiguration(
         }
     }
 
-    private static ConfigException.BadValue invalid(Config config, String path, String message) {
+    static ConfigException.BadValue invalid(Config config, String path, String message) {
         var origin =
                 config.hasPathOrNull(path)
                         ? config.getValue(path).origin()

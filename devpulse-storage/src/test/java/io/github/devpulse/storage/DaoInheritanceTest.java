@@ -74,6 +74,8 @@ class DaoInheritanceTest {
                 null,
                 "logs/" + name + ".log",
                 null,
+                null,
+                null,
                 List.of());
     }
 
@@ -156,6 +158,8 @@ class DaoInheritanceTest {
                         BASE,
                         BASE.plusSeconds(2),
                         "logs/build.log",
+                        null,
+                        null,
                         null,
                         List.of());
 

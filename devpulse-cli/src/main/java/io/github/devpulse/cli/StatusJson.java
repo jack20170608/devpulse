@@ -126,6 +126,14 @@ final class StatusJson {
             item.addProperty("error", task.error());
         }
         item.addProperty("logPath", task.logPath());
+        if (task.attempts() > 0) {
+            item.addProperty("attempts", task.attempts());
+        }
+        if (!task.outputs().isEmpty()) {
+            var outputs = new JsonObject();
+            task.outputs().forEach(outputs::addProperty);
+            item.add("outputs", outputs);
+        }
         if (task.daemonHealth() != null) {
             item.addProperty("daemonHealth", task.daemonHealth().name());
             item.addProperty("daemonCheckedAt", iso(task.daemonCheckedAt()));

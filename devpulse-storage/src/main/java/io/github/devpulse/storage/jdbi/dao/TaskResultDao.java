@@ -20,15 +20,17 @@ public final class TaskResultDao extends BaseDaoJdbiImpl<TaskResult, TaskResultK
 
     private static final String MERGE =
             """
-            MERGE INTO task_result (workspace_id, name, fingerprint, run_id, finished_at)
-            KEY (workspace_id, name, fingerprint)
-            VALUES (:workspaceId, :name, :fingerprint, :runId, :finishedAt)
+            MERGE INTO task_result
+                (workspace_id, name, fingerprint, input_digest, run_id, finished_at)
+            KEY (workspace_id, name, fingerprint, input_digest)
+            VALUES (:workspaceId, :name, :fingerprint, :inputDigest, :runId, :finishedAt)
             """;
 
     private static final String SELECT_KEY =
             """
             SELECT * FROM task_result
             WHERE workspace_id = :workspaceId AND name = :name AND fingerprint = :fingerprint
+              AND input_digest = :inputDigest
             """;
 
     public TaskResultDao(Jdbi jdbi) {
@@ -37,14 +39,17 @@ public final class TaskResultDao extends BaseDaoJdbiImpl<TaskResult, TaskResultK
                 jdbi,
                 result ->
                         new TaskResultKey(
-                                result.workspaceId(), result.name(), result.fingerprint()));
+                                result.workspaceId(),
+                                result.name(),
+                                result.fingerprint(),
+                                result.inputDigest()));
     }
 
     private static TableDescription description() {
         return TableDescription.builder()
                 .withName("task_result")
                 .withEntityClass(TaskResult.class)
-                .withIdFields(List.of("workspaceId", "name", "fingerprint"))
+                .withIdFields(List.of("workspaceId", "name", "fingerprint", "inputDigest"))
                 .build();
     }
 
@@ -55,6 +60,7 @@ public final class TaskResultDao extends BaseDaoJdbiImpl<TaskResult, TaskResultK
             Bindings.text(update, "workspaceId", result.workspaceId());
             Bindings.text(update, "name", result.name());
             Bindings.text(update, "fingerprint", result.fingerprint());
+            Bindings.text(update, "inputDigest", result.inputDigest());
             Bindings.text(update, "runId", result.runId());
             Bindings.instant(update, "finishedAt", result.finishedAt());
             update.execute();
@@ -62,12 +68,14 @@ public final class TaskResultDao extends BaseDaoJdbiImpl<TaskResult, TaskResultK
     }
 
     /** The recorded success for this key, if any. */
-    public Optional<TaskResult> successful(String workspaceId, String name, String fingerprint) {
+    public Optional<TaskResult> successful(
+            String workspaceId, String name, String fingerprint, String inputDigest) {
         return jdbi.withHandle(handle ->
                 handle.createQuery(SELECT_KEY)
                         .bind("workspaceId", workspaceId)
                         .bind("name", name)
                         .bind("fingerprint", fingerprint)
+                        .bind("inputDigest", inputDigest)
                         .mapTo(TaskResult.class)
                         .findOne());
     }
@@ -82,6 +90,7 @@ public final class TaskResultDao extends BaseDaoJdbiImpl<TaskResult, TaskResultK
                 result.getString("workspace_id"),
                 result.getString("name"),
                 result.getString("fingerprint"),
+                result.getString("input_digest"),
                 result.getString("run_id"),
                 Bindings.instant(result, "finished_at"));
     }

@@ -83,7 +83,11 @@ run(id PK, workspace_id FK, target, workflow_id, workflow_path,
 
 task(run_id FK, name, task_id, seq, fingerprint, state, exit_code,
      error, error_kind, started_at, finished_at, log_path, reused_from,
+     attempts, input_digest,
      PRIMARY KEY (run_id, name), UNIQUE (run_id, task_id))
+
+task_output(run_id, name FK, output_key, output_value,
+            PRIMARY KEY (run_id, name, output_key))
 
 task_edge(run_id, dependent_name FK, prerequisite_name FK, seq,
           PRIMARY KEY (run_id, dependent_name, prerequisite_name))
@@ -96,8 +100,8 @@ daemon_instance(run_id, task_id FK, instance_id, attempt, name, bash, pid,
                 PRIMARY KEY (run_id, task_id, instance_id),
                 UNIQUE (run_id, instance_id))
 
-task_result(workspace_id FK, name, fingerprint, run_id, finished_at,
-            PRIMARY KEY (workspace_id, name, fingerprint))
+task_result(workspace_id FK, name, fingerprint, input_digest, run_id, finished_at,
+            PRIMARY KEY (workspace_id, name, fingerprint, input_digest))
 
 run_event(run_id, seq, type, payload, at,
           PRIMARY KEY (run_id, seq))
@@ -110,7 +114,8 @@ schema_version(version, applied_at)
 - **workflow 的 head 与 revision 分表**：`workflow` 只放当前版本，`workflow_revision` 存每次推送的不可变内容；run 记录引用 revision，因此重跑能精确回到当时执行的那一版，而 head 继续前移。
 - **`workspace` 是一等实体**，路径（`toRealPath()`）唯一。字符串路径不是身份：软链与 Windows 大小写会把同一目录拆成两个工作区。
 - **`task_edge` 独立成表**，而不是把依赖序列化进 `task.needs`：web 端要按依赖关系查询与渲染，序列化字段查不了。列名写出方向（dependent 依赖 prerequisite），两侧都有外键——v2 只约束了依赖方。
-- **`task_result` 是跨运行复用索引**，键为 `(workspace_id, name, fingerprint)`。工作区必须进主键：同名同指纹的任务在不同工作区里语义不同，跨工作区复用必须禁止。
+- **`task_result` 是跨运行复用索引**，键为 `(workspace_id, name, fingerprint, input_digest)`。工作区必须进主键：同名同指纹的任务在不同工作区里语义不同，跨工作区复用必须禁止。`input_digest` 是任务实际输入值的摘要（无输入时为空串），用来区分由不同上游输出产生的结果。
+- **`task_output` 保存任务声明并产出的键值对**，随任务级联删除；列名避开保留字 `KEY` 与 `VALUE`。设计见[节点输出、引用与任务级重试](node-outputs.md)。
 - **daemon 健康从 `task` 移到 `daemon_instance`**：一张表不再承载两个实体。检查按任务发生、健康按实例存储，写入时由 store 解析"该任务的最新实例"。
 - **`run_event` 为断线重连预留**：`seq` 即 SSE 的 `Last-Event-ID`。本版本只建表，事件写入属于 server 阶段。
 - **日志正文不入库**，`log_path` 只存相对路径。日志是流式、可能很大、且需要 `tail` 语义，放文件更合适。
@@ -262,7 +267,11 @@ run(id PK, workspace_id FK, target, workflow_id, workflow_path,
 
 task(run_id FK, name, task_id, seq, fingerprint, state, exit_code,
      error, error_kind, started_at, finished_at, log_path, reused_from,
+     attempts, input_digest,
      PRIMARY KEY (run_id, name), UNIQUE (run_id, task_id))
+
+task_output(run_id, name FK, output_key, output_value,
+            PRIMARY KEY (run_id, name, output_key))
 
 task_edge(run_id, dependent_name FK, prerequisite_name FK, seq,
           PRIMARY KEY (run_id, dependent_name, prerequisite_name))
@@ -275,8 +284,8 @@ daemon_instance(run_id, task_id FK, instance_id, attempt, name, bash, pid,
                 PRIMARY KEY (run_id, task_id, instance_id),
                 UNIQUE (run_id, instance_id))
 
-task_result(workspace_id FK, name, fingerprint, run_id, finished_at,
-            PRIMARY KEY (workspace_id, name, fingerprint))
+task_result(workspace_id FK, name, fingerprint, input_digest, run_id, finished_at,
+            PRIMARY KEY (workspace_id, name, fingerprint, input_digest))
 
 run_event(run_id, seq, type, payload, at,
           PRIMARY KEY (run_id, seq))
@@ -289,7 +298,8 @@ Design notes:
 - **Workflow heads and workflow revisions are separate tables**: `workflow` holds only the current version, while `workflow_revision` keeps every pushed payload immutable. A run references the revision it executed, so a rerun returns to that exact version while the head keeps moving.
 - **`workspace` is a first-class entity**, unique by path from `toRealPath()`. A path string is not an identity: symlinks and Windows case folding split one directory into two workspaces.
 - **`task_edge` is its own table** rather than a serialized column: a web client must query and render dependencies, and a serialized field cannot be queried. The column names carry the direction, and both sides have foreign keys — v2 constrained only the dependent.
-- **`task_result` is the cross-run reuse index**, keyed by `(workspace_id, name, fingerprint)`. The workspace belongs in the key: the same task name and fingerprint mean different things in different workspaces, so reuse must never cross that boundary.
+- **`task_result` is the cross-run reuse index**, keyed by `(workspace_id, name, fingerprint, input_digest)`. The workspace belongs in the key: the same task name and fingerprint mean different things in different workspaces, so reuse must never cross that boundary. `input_digest` is a digest of the task's actual input values (the empty string without inputs) and separates results produced from different upstream outputs.
+- **`task_output` holds the key-value pairs a task declared and produced**, cascading with the task; the column names avoid the reserved words `KEY` and `VALUE`. See [node outputs, references, and task-level retry](node-outputs.md).
 - **Daemon health moved from `task` to `daemon_instance`**: one table no longer carries two entities. Checks happen per task while health is stored per instance, so the store resolves "the task's latest instance" on write.
 - **`run_event` is reserved for reconnects**: `seq` is SSE's `Last-Event-ID`. This version only creates the table; writing events belongs to the server stage.
 - **Log bodies stay out of the database**; `log_path` stores a relative path. Logs are streaming, potentially large, and need tail semantics.

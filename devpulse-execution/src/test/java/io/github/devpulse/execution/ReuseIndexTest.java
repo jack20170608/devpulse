@@ -52,7 +52,7 @@ class ReuseIndexTest {
 
             var found =
                     history.store()
-                            .successfulResult(history.workspaceId(), "build", "fp-build")
+                            .successfulResult(history.workspaceId(), "build", "fp-build", "")
                             .orElseThrow();
             assertThat(found.runId()).isEqualTo(history.id());
         }
@@ -67,7 +67,10 @@ class ReuseIndexTest {
 
             RunService.recordReuse(history, Map.of("build", "fp-build"));
 
-            assertThat(history.store().successfulResult(history.workspaceId(), "build", "fp-build"))
+            assertThat(
+                            history.store()
+                                    .successfulResult(
+                                            history.workspaceId(), "build", "fp-build", ""))
                     .isEmpty();
         }
     }
@@ -81,7 +84,10 @@ class ReuseIndexTest {
 
             RunService.recordReuse(history, Map.of());
 
-            assertThat(history.store().successfulResult(history.workspaceId(), "build", "fp-build"))
+            assertThat(
+                            history.store()
+                                    .successfulResult(
+                                            history.workspaceId(), "build", "fp-build", ""))
                     .isEmpty();
         }
     }

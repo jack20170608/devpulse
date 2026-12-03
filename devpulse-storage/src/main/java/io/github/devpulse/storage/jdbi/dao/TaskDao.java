@@ -39,7 +39,8 @@ public final class TaskDao extends BaseDaoJdbiImpl<TaskRecord, TaskKey> {
                             "UPDATE task SET state = :state, exit_code = :exitCode, "
                                     + "error = :error, error_kind = :errorKind, "
                                     + "started_at = :startedAt, finished_at = :finishedAt, "
-                                    + "log_path = :logPath, reused_from = :reusedFrom "
+                                    + "log_path = :logPath, reused_from = :reusedFrom, "
+                                    + "attempts = :attempts, input_digest = :inputDigest "
                                     + "WHERE run_id = :runId AND name = :name");
             Bindings.text(update, "runId", task.runId());
             Bindings.text(update, "name", task.name());
@@ -51,6 +52,8 @@ public final class TaskDao extends BaseDaoJdbiImpl<TaskRecord, TaskKey> {
             Bindings.instant(update, "finishedAt", task.finishedAt());
             Bindings.text(update, "logPath", task.logPath());
             Bindings.text(update, "reusedFrom", task.reusedFrom());
+            Bindings.number(update, "attempts", task.attempts());
+            Bindings.text(update, "inputDigest", task.inputDigest());
             update.execute();
         });
     }
@@ -91,6 +94,8 @@ public final class TaskDao extends BaseDaoJdbiImpl<TaskRecord, TaskKey> {
                 Bindings.instant(result, "finished_at"),
                 result.getString("log_path"),
                 result.getString("reused_from"),
+                Bindings.integer(result, "attempts"),
+                result.getString("input_digest"),
                 List.of());
     }
 }

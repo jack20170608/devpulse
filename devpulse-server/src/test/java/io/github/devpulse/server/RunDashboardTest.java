@@ -23,8 +23,12 @@ class RunDashboardTest {
                 name: Build
                 tasks:
                   - id: build
+                    outputs: [build_id]
                     spec:
-                      run: "echo dashboard-test; sleep 3"
+                      run: |
+                        echo dashboard-test
+                        echo "build_id=7" >> "$DEVPULSE_OUTPUT"
+                        sleep 3
                 """);
         var settings =
                 new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
@@ -55,7 +59,10 @@ class RunDashboardTest {
                 Thread.sleep(100);
                 current = read(client, base + "/api/runs/" + id);
             }
-            assertThat(current).contains("\"state\":\"SUCCESS\"");
+            assertThat(current)
+                    .contains("\"state\":\"SUCCESS\"")
+                    .contains("\"outputs\":{\"build_id\":\"7\"}")
+                    .contains("\"attempts\":1");
             assertThat(read(client, base + "/api/runs/" + id + "/logs/build"))
                     .contains("dashboard-test");
             var dashboard = read(client, base + "/");
@@ -69,6 +76,8 @@ class RunDashboardTest {
                             "Run history",
                             "Execution timeline",
                             "Task inspector",
+                            "Produced: ",
+                            "Attempts: ",
                             "data-page=\"workflows\"",
                             "data-page=\"environment\"",
                             "Workflow source",

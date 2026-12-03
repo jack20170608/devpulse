@@ -120,6 +120,8 @@ class RunQueriesTest {
                 BASE.plusSeconds(1),
                 "logs/" + name + ".log",
                 null,
+                null,
+                null,
                 List.of());
     }
 }

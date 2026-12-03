@@ -233,6 +233,50 @@ java -jar devpulse-cli\target\devpulse.jar doctor
 
 成功返回 `0`；Bash 不可用或目录不存在返回 `20`，盘点中断返回 `130`。
 
+### 任务间传值、重试与超时
+
+以下字段写在任务层（与 `spec` 并列），示例采用当前的 `.workflow/<id>.yaml` 格式：
+
+```yaml
+tasks:
+  - id: scan
+    outputs: [scan_id]
+    retry:
+      attempts: 3
+      delay: 10s
+    timeout: 2m
+    spec:
+      run: |
+        id=$(curl -fsS -H "Authorization: Bearer $SCAN_TOKEN" "$SCAN_URL/scans" | jq -r .id)
+        echo "scan_id=$id" >> "$DEVPULSE_OUTPUT"
+
+  - id: scan-result
+    needs: [scan]
+    env:
+      SCAN_ID: ${needs.scan.outputs.scan_id}
+      MIN_SEVERITY: high
+    spec:
+      run: ./scripts/wait-scan.sh "$SCAN_ID" "$MIN_SEVERITY"
+```
+
+| 字段 | 说明 |
+|------|------|
+| `outputs` | 任务承诺产出的键，匹配 `[a-z][a-z0-9_]*`，最长 64 个字符，最多 32 个 |
+| `env` | 传给任务的环境变量；值是字面量，或整体为 `${needs.<任务>.outputs.<键>}` 的引用 |
+| `retry.attempts` | 总尝试次数，`1` 到 `10`，默认 `1`（不重试） |
+| `retry.delay` | 两次尝试之间的间隔，默认无 |
+| `timeout` | 单次尝试的时长上限，默认无 |
+
+**产出**：任务向 `$DEVPULSE_OUTPUT` 指向的文件追加 `key=value`，每行一项，值为单行且不超过 4096 字节，同一键以最后一次为准。只在退出码为 `0` 时读取。写出未声明的键、缺少已声明的键、行格式不合法或超出限制时，任务失败，后继被跳过。更大的数据写入文件，输出只传路径。
+
+**使用**：引用只能指向 `needs` 中直接依赖的已声明输出，否则 `review` 和执行前校验报错。值以环境变量传入，不会拼入脚本文本，因此其中的 `$(...)`、反引号等不会被执行；脚本中仍应使用 `"$VAR"` 加引号引用。只支持整值引用，需要拼接时在脚本内完成。变量名不得以 `DEVPULSE_` 或 `BASH_FUNC_` 开头，也不得是 `BASH_ENV`、`ENV`。
+
+**重试**：失败或超时后重新执行整个脚本，所以只适用于可重复执行的命令，例如查询和幂等的触发。每次尝试使用新的输出文件，日志追加到同一文件。取消不触发重试；无法启动 Bash 这类基础设施故障会直接终止整次运行，不会重试。
+
+**限制**：长驻进程任务不支持这四个字段。输出和字面量输入会被记录，**不要用它们传递凭证**；凭证请通过启动 devpulse 的进程环境变量提供。输出和重试次数随运行记录保存：`status <运行 ID>` 的文本与 JSON 输出，以及工作台的任务检查器都会显示；运行列表不含输出。
+
+**升级提示**：本功能修改了存储表结构，而当前版本不做自动升级。升级后首次使用前，请先停止服务，删除 `~/.devpulse/server.mv.db` 再启动；旧的运行记录会丢失，各工作区 `.devpulse/runs/` 下的日志文件不受影响。
+
 ### 配置与执行工作流
 
 1. 运行 `init`，生成 `.devpulse.yaml` 模板。
@@ -267,7 +311,7 @@ pipelines:
 
 多行命令使用 `cmd: |`。字符串含 `: `、`#` 等 YAML 特殊内容时应加引号；Windows 路径优先使用 YAML 单引号并另行遵守 Bash 引号规则。时长使用 `500ms`、`30s` 等字符串，布尔值使用 `true` 或 `false`。
 
-只接受单个 UTF-8 YAML 映射文档，最大 1 MiB、集合嵌套最多 64 层。重复键、非字符串键、未知字段、未知依赖和循环依赖均报错；不支持 include、自定义标签、锚点、别名或合并键。不进行配置变量替换，`${...}` 保持原样交给命令中的 Bash 处理，不读取系统属性或环境变量来填充配置。
+只接受单个 UTF-8 YAML 映射文档，最大 1 MiB、集合嵌套最多 64 层。重复键、非字符串键、未知字段、未知依赖和循环依赖均报错；不支持 include、自定义标签、锚点、别名或合并键。除任务的 `env` 字段外不进行配置变量替换，`${...}` 保持原样交给命令中的 Bash 处理，不读取系统属性或环境变量来填充配置。
 
 ### 从 HOCON 迁移
 
@@ -511,6 +555,50 @@ java -jar devpulse-cli\target\devpulse.jar doctor
 
 It returns `0` on success, `20` when Bash is unavailable or the directory is missing, and `130` when the check is interrupted.
 
+### Passing values between tasks, retry, and timeout
+
+These fields sit at task level, beside `spec`. The example uses the current `.workflow/<id>.yaml` format:
+
+```yaml
+tasks:
+  - id: scan
+    outputs: [scan_id]
+    retry:
+      attempts: 3
+      delay: 10s
+    timeout: 2m
+    spec:
+      run: |
+        id=$(curl -fsS -H "Authorization: Bearer $SCAN_TOKEN" "$SCAN_URL/scans" | jq -r .id)
+        echo "scan_id=$id" >> "$DEVPULSE_OUTPUT"
+
+  - id: scan-result
+    needs: [scan]
+    env:
+      SCAN_ID: ${needs.scan.outputs.scan_id}
+      MIN_SEVERITY: high
+    spec:
+      run: ./scripts/wait-scan.sh "$SCAN_ID" "$MIN_SEVERITY"
+```
+
+| Field | Description |
+|-------|-------------|
+| `outputs` | Keys the task promises to produce, matching `[a-z][a-z0-9_]*`, up to 64 characters, at most 32 |
+| `env` | Environment variables for the task; a value is a literal, or entirely a `${needs.<task>.outputs.<key>}` reference |
+| `retry.attempts` | Total attempts, `1` to `10`, default `1` (no retry) |
+| `retry.delay` | Delay between attempts, default none |
+| `timeout` | Time limit for one attempt, default none |
+
+**Producing**: a task appends `key=value` lines to the file named by `$DEVPULSE_OUTPUT`, one per line, with single-line values of at most 4096 bytes; the last occurrence of a key wins. The file is read only when the exit code is `0`. Writing an undeclared key, missing a declared key, a malformed line, or exceeding a limit fails the task and skips its dependents. Put larger data in a file and pass only the path.
+
+**Consuming**: a reference may only point to a declared output of a direct dependency in `needs`; otherwise `review` and pre-execution validation report an error. Values arrive as environment variables and are never spliced into script text, so `$(...)`, backticks, and the like inside them are not executed; still quote them as `"$VAR"` in scripts. Only whole-value references are supported; concatenate inside the script. Variable names must not start with `DEVPULSE_` or `BASH_FUNC_`, and must not be `BASH_ENV` or `ENV`.
+
+**Retry**: a failed or timed-out attempt reruns the whole script, so it only suits commands that are safe to repeat, such as queries and idempotent triggers. Each attempt gets a new output file, and logs append to the same file. Cancellation never triggers a retry; infrastructure failures such as being unable to start Bash end the whole run without retrying.
+
+**Limits**: daemon tasks do not support these four fields. Outputs and literal inputs are recorded, so **do not pass credentials through them**; provide credentials through the environment of the process that starts devpulse. Outputs and the attempt count are saved with the run record: the text and JSON output of `status <run id>` and the workbench task inspector show them; the run list omits outputs.
+
+**Upgrade note**: this feature changes the store schema, and the current version does not upgrade stores automatically. Before first use after upgrading, stop the server, delete `~/.devpulse/server.mv.db`, and start again. Earlier run records are lost; log files under each workspace's `.devpulse/runs/` are unaffected.
+
 ### Configuration and execution workflow
 
 1. Run `init` to generate a `.devpulse.yaml` template.
@@ -545,7 +633,7 @@ pipelines:
 
 Use `cmd: |` for multiline commands. Quote strings containing YAML-special content such as `: ` or `#`; prefer YAML single quotes for Windows paths and separately follow Bash quoting rules. Durations are strings such as `500ms` and `30s`; booleans use `true` or `false`.
 
-Only a single UTF-8 YAML mapping document is accepted, limited to 1 MiB and 64 collection nesting levels. Duplicate keys, non-string keys, unknown fields/dependencies, and cycles fail validation. Includes, custom tags, anchors, aliases, and merge keys are unsupported. There is no configuration substitution: `${...}` remains literal for Bash inside commands, with no system properties or environment variables filling configuration values.
+Only a single UTF-8 YAML mapping document is accepted, limited to 1 MiB and 64 collection nesting levels. Duplicate keys, non-string keys, unknown fields/dependencies, and cycles fail validation. Includes, custom tags, anchors, aliases, and merge keys are unsupported. Apart from a task's `env` field there is no configuration substitution: `${...}` remains literal for Bash inside commands, with no system properties or environment variables filling configuration values.
 
 ### Migrating from HOCON
 

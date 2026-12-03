@@ -18,6 +18,9 @@ import java.util.List;
  *     distinguishable without parsing {@code error}
  * @param needs this node's prerequisites, in declaration order; not a column
  * @param reusedFrom the run this result was inherited from, or {@code null} when it ran here
+ * @param attempts how many attempts the node took, or {@code null} before it finishes
+ * @param inputDigest digest of the resolved inputs the node ran with, or {@code null} without
+ *     inputs
  */
 public record TaskRecord(
         String runId,
@@ -33,6 +36,8 @@ public record TaskRecord(
         Instant finishedAt,
         String logPath,
         String reusedFrom,
+        Integer attempts,
+        String inputDigest,
         List<String> needs) {
     public TaskRecord {
         needs = List.copyOf(needs);

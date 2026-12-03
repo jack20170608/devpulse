@@ -38,6 +38,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -72,9 +73,16 @@ public final class RunHistory {
             String error,
             DagDaemon.Health daemonHealth,
             String daemonError,
-            Instant daemonCheckedAt) {
+            Instant daemonCheckedAt,
+            int attempts,
+            String inputDigest,
+            Map<String, String> outputs) {
         public TaskState {
             needs = List.copyOf(needs);
+            outputs =
+                    outputs == null
+                            ? Map.of()
+                            : Collections.unmodifiableMap(new LinkedHashMap<>(outputs));
         }
 
         public String logPath() {
@@ -98,7 +106,46 @@ public final class RunHistory {
                     reason,
                     daemonHealth,
                     daemonError,
-                    daemonCheckedAt);
+                    daemonCheckedAt,
+                    attempts,
+                    inputDigest,
+                    outputs);
+        }
+
+        private TaskState produced(int count, Map<String, String> values) {
+            return new TaskState(
+                    id,
+                    name,
+                    needs,
+                    state,
+                    startedAt,
+                    finishedAt,
+                    exitCode,
+                    error,
+                    daemonHealth,
+                    daemonError,
+                    daemonCheckedAt,
+                    count,
+                    inputDigest,
+                    values);
+        }
+
+        private TaskState withInputDigest(String digest) {
+            return new TaskState(
+                    id,
+                    name,
+                    needs,
+                    state,
+                    startedAt,
+                    finishedAt,
+                    exitCode,
+                    error,
+                    daemonHealth,
+                    daemonError,
+                    daemonCheckedAt,
+                    attempts,
+                    digest,
+                    outputs);
         }
     }
 
@@ -187,7 +234,10 @@ public final class RunHistory {
                                             null,
                                             null,
                                             null,
-                                            null))
+                                            null,
+                                            0,
+                                            null,
+                                            Map.of()))
                             .toList();
             var snapshot =
                     new Snapshot(
@@ -435,6 +485,8 @@ public final class RunHistory {
                             task.finishedAt(),
                             task.logPath(),
                             null,
+                            task.attempts() == 0 ? null : task.attempts(),
+                            task.inputDigest(),
                             task.needs()));
         }
         return result;
@@ -456,6 +508,8 @@ public final class RunHistory {
                 task.finishedAt(),
                 task.logPath(),
                 null,
+                task.attempts() == 0 ? null : task.attempts(),
+                task.inputDigest(),
                 task.needs());
     }
 
@@ -470,18 +524,26 @@ public final class RunHistory {
 
     private Snapshot read(String id) throws IOException {
         var run = store().run(id).orElseThrow(() -> new IOException("Run not found: " + id));
-        return snapshotOf(run, store().tasks(id), store().daemons(id));
+        return snapshotOf(run, store().tasks(id), store().daemons(id), store().outputs(id));
     }
 
+    /** A snapshot for a list view: daemon health and task outputs are left out to keep it cheap. */
     private Snapshot snapshotOf(RunRecord run, List<TaskRecord> tasks) {
-        return snapshotOf(run, tasks, Map.of());
+        return snapshotOf(run, tasks, Map.of(), Map.of());
     }
 
     private Snapshot snapshotOf(
-            RunRecord run, List<TaskRecord> tasks, Map<String, List<DaemonRecord>> daemons) {
+            RunRecord run,
+            List<TaskRecord> tasks,
+            Map<String, List<DaemonRecord>> daemons,
+            Map<String, Map<String, String>> outputs) {
         var states = new ArrayList<TaskState>(tasks.size());
         for (var task : tasks) {
-            states.add(taskState(task, daemons.getOrDefault(task.taskId(), List.of())));
+            states.add(
+                    taskState(
+                            task,
+                            daemons.getOrDefault(task.taskId(), List.of()),
+                            outputs.getOrDefault(task.name(), Map.of())));
         }
         return new Snapshot(
                 run.id(),
@@ -496,7 +558,8 @@ public final class RunHistory {
                 states);
     }
 
-    private static TaskState taskState(TaskRecord task, List<DaemonRecord> instances) {
+    private static TaskState taskState(
+            TaskRecord task, List<DaemonRecord> instances, Map<String, String> outputs) {
         var latest = instances.isEmpty() ? null : instances.getLast();
         return new TaskState(
                 task.taskId(),
@@ -511,7 +574,10 @@ public final class RunHistory {
                         ? null
                         : DagDaemon.Health.valueOf(latest.health()),
                 latest == null ? null : latest.healthError(),
-                latest == null ? null : latest.checkedAt());
+                latest == null ? null : latest.checkedAt(),
+                task.attempts() == null ? 0 : task.attempts(),
+                task.inputDigest(),
+                outputs);
     }
 
     private static Snapshot finish(Snapshot snapshot, State result) {
@@ -732,7 +798,10 @@ public final class RunHistory {
                             null,
                             task.daemonHealth(),
                             task.daemonError(),
-                            task.daemonCheckedAt()));
+                            task.daemonCheckedAt(),
+                            task.attempts(),
+                            task.inputDigest(),
+                            task.outputs()));
             saveTask(name);
         }
 
@@ -779,7 +848,10 @@ public final class RunHistory {
                                 task.error(),
                                 task.daemonHealth(),
                                 task.daemonError(),
-                                task.daemonCheckedAt()));
+                                task.daemonCheckedAt(),
+                                task.attempts(),
+                                task.inputDigest(),
+                                task.outputs()));
                 saveTask(name);
             }
         }
@@ -787,8 +859,36 @@ public final class RunHistory {
         public synchronized void completed(
                 String name, State state, Integer exitCode, String error, Instant time)
                 throws IOException {
+            completed(name, state, exitCode, error, time, 0, Map.of());
+        }
+
+        /**
+         * Record a task's final state together with how many attempts it took and the outputs it
+         * produced. Outputs are written before the state, so a task never reads as successful
+         * without them.
+         */
+        public synchronized void completed(
+                String name,
+                State state,
+                Integer exitCode,
+                String error,
+                Instant time,
+                int attempts,
+                Map<String, String> outputs)
+                throws IOException {
             if (snapshot.state() == State.RUNNING) {
-                update(task(name).finish(state, time, exitCode, error));
+                update(task(name).finish(state, time, exitCode, error).produced(attempts, outputs));
+                if (!outputs.isEmpty()) {
+                    store.recordOutputs(snapshot.id(), name, outputs);
+                }
+                saveTask(name);
+            }
+        }
+
+        @Override
+        public synchronized void inputDigest(String name, String digest) throws IOException {
+            if (snapshot.state() == State.RUNNING) {
+                update(task(name).withInputDigest(digest));
                 saveTask(name);
             }
         }
@@ -817,7 +917,10 @@ public final class RunHistory {
                                 task.error(),
                                 health,
                                 error,
-                                time));
+                                time,
+                                task.attempts(),
+                                task.inputDigest(),
+                                task.outputs()));
                 saveTask(name);
                 store.recordDaemonHealth(snapshot.id(), task.id(), health.name(), error, time);
             }

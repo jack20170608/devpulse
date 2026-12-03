@@ -1,6 +1,7 @@
 package io.github.devpulse.execution;
 
 import io.github.devpulse.bash.BashTaskDefinition;
+import io.github.devpulse.bash.TaskInput;
 import io.github.devpulse.core.dag.DaemonOptions;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -9,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
@@ -48,6 +50,22 @@ public final class TaskFingerprints {
             parts.add("ready.interval=" + effective.checkInterval().toNanos());
             parts.add("ready.timeout=" + effective.readyTimeout().toNanos());
             parts.add("ready.checkTimeout=" + effective.checkTimeout().toNanos());
+        }
+        // Added only when present, so a task without outputs or inputs keeps its earlier
+        // fingerprint.
+        if (!task.outputs().isEmpty()) {
+            parts.add("outputs=" + String.join(",", sortedDistinct(task.outputs())));
+        }
+        for (var input : new TreeMap<>(task.inputs()).entrySet()) {
+            parts.add(
+                    "env."
+                            + input.getKey()
+                            + "="
+                            + switch (input.getValue()) {
+                                case TaskInput.Literal literal -> "literal:" + literal.value();
+                                case TaskInput.OutputRef reference ->
+                                        "output:" + reference.task() + "." + reference.key();
+                            });
         }
         return sha256(String.join(String.valueOf(NUL), parts));
     }

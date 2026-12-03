@@ -320,6 +320,10 @@ public final class StatusCommand implements Callable<Integer> {
             if (task.error() != null) {
                 out.println("  " + task.error());
             }
+            if (task.attempts() > 1) {
+                out.println("  Attempts: " + task.attempts());
+            }
+            task.outputs().forEach((key, value) -> out.println("  Output " + key + "=" + value));
             if (task.daemonHealth() != null) {
                 out.println(
                         "  Recorded daemon health: "

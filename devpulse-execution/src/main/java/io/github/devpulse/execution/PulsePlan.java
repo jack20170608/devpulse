@@ -1,7 +1,9 @@
 package io.github.devpulse.execution;
 
+import io.github.devpulse.bash.BashResult;
 import io.github.devpulse.bash.BashTaskAdapter;
 import io.github.devpulse.bash.BashTaskDefinition;
+import io.github.devpulse.bash.TaskInput;
 import io.github.devpulse.core.dag.DaemonOptions;
 import io.github.devpulse.core.dag.DagGraph;
 import io.github.devpulse.core.dag.DagWorkflow;
@@ -57,6 +59,9 @@ public record PulsePlan(
         } catch (DagGraph.InvalidGraph exception) {
             throw invalidTask(tasks.get(exception.task().id()), "needs", exception.getMessage());
         }
+        for (var task : definitions) {
+            validateInputs(task, tasks);
+        }
         return new PulsePlan(
                 graph,
                 graph.topologicalOrder().stream().map(key -> tasks.get(key.id())).toList(),
@@ -67,7 +72,10 @@ public record PulsePlan(
         var workflow = DagWorkflow.builder(graph);
         for (var task : tasks) {
             if (task.daemon() == null) {
-                workflow.task(TaskKey.of(task.name(), Integer.class), adapter.task(task.command()));
+                workflow.task(
+                        TaskKey.of(task.name(), BashResult.class),
+                        adapter.task(task),
+                        task.options());
             } else {
                 workflow.daemon(
                         TaskKey.of(task.name(), ProcessHandle.class),
@@ -81,7 +89,7 @@ public record PulsePlan(
     private static TaskKey<?> key(BashTaskDefinition task) {
         try {
             return task.daemon() == null
-                    ? TaskKey.of(task.name(), Integer.class)
+                    ? TaskKey.of(task.name(), BashResult.class)
                     : TaskKey.of(task.name(), ProcessHandle.class);
         } catch (IllegalArgumentException exception) {
             throw invalidTask(task, "name", exception.getMessage());
@@ -100,6 +108,32 @@ public record PulsePlan(
             validateDuration(task, "stopTimeout", daemon.stopTimeout());
             if (daemon.stopCommand() != null && daemon.stopCommand().isBlank()) {
                 throw invalidTask(task, "stop", "Must not be blank.");
+            }
+        }
+    }
+
+    /** A reference must name a declared output of a direct, non-daemon dependency. */
+    private static void validateInputs(
+            BashTaskDefinition task, Map<String, BashTaskDefinition> tasks) {
+        for (var entry : task.inputs().entrySet()) {
+            if (!(entry.getValue() instanceof TaskInput.OutputRef reference)) {
+                continue;
+            }
+            var where = entry.getKey() + ": ";
+            if (!task.needs().contains(reference.task())) {
+                throw invalidTask(
+                        task, "env", where + reference.task() + " is not listed in needs.");
+            }
+            var source = tasks.get(reference.task());
+            if (source.daemon() != null) {
+                throw invalidTask(
+                        task, "env", where + "daemon " + reference.task() + " has no outputs.");
+            }
+            if (!source.outputs().contains(reference.key())) {
+                throw invalidTask(
+                        task,
+                        "env",
+                        where + reference.task() + " does not declare output " + reference.key());
             }
         }
     }

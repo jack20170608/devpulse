@@ -11,6 +11,7 @@ import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -21,14 +22,19 @@ public class BashTaskAdapterTest {
         var bash = BashShell.discover();
         var history = new RecordingHistory(directory);
         var output = new StringWriter();
-        var key = TaskKey.of("build", Integer.class);
+        var key = TaskKey.of("build", BashResult.class);
         var options = new TaskOptions(1, Duration.ZERO, Duration.ofSeconds(10));
 
         try (var out = new PrintWriter(output)) {
             var adapter = new BashTaskAdapter(bash, directory, out, history);
             var workflow =
                     DagWorkflow.builder()
-                            .task(key, adapter.task("printf 'hello\\n'"), options)
+                            .task(
+                                    key,
+                                    adapter.task(
+                                            new BashTaskDefinition(
+                                                    "build", "printf 'hello\\n'", List.of())),
+                                    options)
                             .build();
 
             assertThat(workflow.newRun(1).execute().state()).isEqualTo(DagRun.RunState.SUCCESS);
@@ -45,7 +51,7 @@ public class BashTaskAdapterTest {
         var bash = BashShell.discover();
         Files.writeString(directory.resolve("input.txt"), "hello bash\n");
         var output = new StringWriter();
-        var key = TaskKey.of("execute", Integer.class);
+        var key = TaskKey.of("execute", BashResult.class);
         var options = new TaskOptions(1, Duration.ZERO, Duration.ofSeconds(10));
 
         try (var out = new PrintWriter(output)) {
@@ -55,14 +61,17 @@ public class BashTaskAdapterTest {
                             .task(
                                     key,
                                     adapter.task(
-                                            """
-                                            set -euo pipefail
-                                            IFS= read -r message < input.txt
-                                            printf '%s\\n' "$message"
-                                            printf 'stderr message\\n' >&2
-                                            printf '%s' "$message" > result.txt
-                                            printf 'last line without newline'
-                                            """),
+                                            new BashTaskDefinition(
+                                                    "execute",
+                                                    """
+                                                    set -euo pipefail
+                                                    IFS= read -r message < input.txt
+                                                    printf '%s\\n' "$message"
+                                                    printf 'stderr message\\n' >&2
+                                                    printf '%s' "$message" > result.txt
+                                                    printf 'last line without newline'
+                                                    """,
+                                                    List.of())),
                                     options)
                             .build();
 
@@ -71,7 +80,7 @@ public class BashTaskAdapterTest {
             assertThat(result.state()).isEqualTo(DagRun.RunState.SUCCESS);
             assertThat(result.task(key).state()).isEqualTo(DagRun.NodeState.SUCCESS);
             assertThat(result.task(key).error()).isNull();
-            assertThat(result.result(key)).isZero();
+            assertThat(result.result(key).exitCode()).isZero();
         }
 
         assertThat(Files.readString(directory.resolve("result.txt"))).isEqualTo("hello bash");

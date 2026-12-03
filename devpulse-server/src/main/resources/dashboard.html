@@ -755,6 +755,10 @@
     if (task.startedAt) inspector.append(el("div", "Started: " + time(task.startedAt), "detail-target"));
     if (task.finishedAt) inspector.append(el("div", "Finished: " + time(task.finishedAt), "detail-target"));
     if (task.exitCode != null) inspector.append(el("div", "Exit code: " + task.exitCode, "detail-target"));
+    if (task.attempts > 1) inspector.append(el("div", "Attempts: " + task.attempts, "detail-target"));
+    for (const [key, value] of Object.entries(task.outputs || {})) {
+      inspector.append(el("div", "Produced: " + key + " = " + value, "detail-target"));
+    }
     if (task.daemonHealth) inspector.append(el("div", "Daemon health: " + task.daemonHealth, "detail-target"));
     if (task.error) inspector.append(el("p", task.error, "warning"));
     if (task.daemonError) inspector.append(el("p", task.daemonError, "warning"));

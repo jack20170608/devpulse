@@ -10,6 +10,7 @@ import io.github.devpulse.storage.jdbi.dao.DaemonInstanceDao;
 import io.github.devpulse.storage.jdbi.dao.RunDao;
 import io.github.devpulse.storage.jdbi.dao.TaskDao;
 import io.github.devpulse.storage.jdbi.dao.TaskEdgeDao;
+import io.github.devpulse.storage.jdbi.dao.TaskOutputDao;
 import io.github.devpulse.storage.jdbi.dao.TaskResultDao;
 import io.github.devpulse.storage.jdbi.dao.WorkflowDao;
 import io.github.devpulse.storage.jdbi.dao.WorkflowRevisionDao;
@@ -57,6 +58,7 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
     private final TaskDao taskDao;
     private final TaskEdgeDao edgeDao;
     private final TaskResultDao resultDao;
+    private final TaskOutputDao outputDao;
     private final DaemonInstanceDao daemonDao;
     private final WorkflowDao workflowDao;
     private final WorkflowRevisionDao workflowRevisionDao;
@@ -76,6 +78,7 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
         this.taskDao = new TaskDao(jdbi);
         this.edgeDao = new TaskEdgeDao(jdbi);
         this.resultDao = new TaskResultDao(jdbi);
+        this.outputDao = new TaskOutputDao(jdbi);
         this.daemonDao = new DaemonInstanceDao(jdbi);
         this.workflowDao = new WorkflowDao(jdbi);
         this.workflowRevisionDao = new WorkflowRevisionDao(jdbi);
@@ -271,9 +274,29 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
 
     @Override
     public Optional<TaskResult> successfulResult(
-            String workspaceId, String name, String fingerprint) throws IOException {
+            String workspaceId, String name, String fingerprint, String inputDigest)
+            throws IOException {
         try {
-            return resultDao.successful(workspaceId, name, fingerprint);
+            return resultDao.successful(workspaceId, name, fingerprint, inputDigest);
+        } catch (JdbiException exception) {
+            throw wrap(exception);
+        }
+    }
+
+    @Override
+    public void recordOutputs(String runId, String name, Map<String, String> outputs)
+            throws IOException {
+        try {
+            outputDao.replace(runId, name, outputs);
+        } catch (JdbiException exception) {
+            throw wrap(exception);
+        }
+    }
+
+    @Override
+    public Map<String, Map<String, String>> outputs(String runId) throws IOException {
+        try {
+            return outputDao.byRun(runId);
         } catch (JdbiException exception) {
             throw wrap(exception);
         }
@@ -485,6 +508,8 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
                 task.finishedAt(),
                 task.logPath(),
                 task.reusedFrom(),
+                task.attempts(),
+                task.inputDigest(),
                 needs);
     }
 

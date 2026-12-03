@@ -88,6 +88,8 @@ class RunHistoryTest {
                 BASE.plusSeconds(1),
                 "logs/" + name + ".log",
                 null,
+                null,
+                null,
                 needs);
     }
 

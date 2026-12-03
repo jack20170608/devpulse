@@ -32,6 +32,12 @@ public interface TaskHistory {
     /** Opens a task's transcript and event streams; {@code append} keeps an earlier attempt. */
     TaskLog openLog(String name, boolean append) throws IOException;
 
+    /**
+     * Records the digest of the resolved inputs a task is about to run with, so a later reuse
+     * decision can tell results produced from different upstream outputs apart.
+     */
+    default void inputDigest(String name, String digest) throws IOException {}
+
     /** Records that a task's process exited with {@code exitCode}. */
     void processExited(String name, int exitCode) throws IOException;
 }

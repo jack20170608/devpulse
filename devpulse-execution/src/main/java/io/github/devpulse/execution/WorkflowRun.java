@@ -1,5 +1,6 @@
 package io.github.devpulse.execution;
 
+import io.github.devpulse.bash.BashResult;
 import io.github.devpulse.bash.BashTaskAdapter;
 import io.github.devpulse.core.dag.DagDaemon;
 import io.github.devpulse.core.dag.DagRun;
@@ -169,7 +170,9 @@ public final class WorkflowRun {
                 state,
                 code,
                 message(result.error()),
-                state == RunHistory.State.READY ? null : result.finishedAt());
+                state == RunHistory.State.READY ? null : result.finishedAt(),
+                result.attempts(),
+                result.value() instanceof BashResult bash ? bash.outputs() : Map.of());
     }
 
     private void finishFailure(RunHistory.State state, Throwable failure) {

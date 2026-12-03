@@ -57,8 +57,15 @@ public interface RunStore extends AutoCloseable {
     Map<String, List<TaskRecord>> tasks(List<String> runIds) throws IOException;
 
     /** The reuse index lookup: a finished result for this exact node in this workspace. */
-    Optional<TaskResult> successfulResult(String workspaceId, String name, String fingerprint)
+    Optional<TaskResult> successfulResult(
+            String workspaceId, String name, String fingerprint, String inputDigest)
             throws IOException;
+
+    /** Replace the declared outputs a task produced in a run. */
+    void recordOutputs(String runId, String name, Map<String, String> outputs) throws IOException;
+
+    /** Outputs of every task in a run, by task name and then by key. */
+    Map<String, Map<String, String>> outputs(String runId) throws IOException;
 
     /** Publish a finished result to the reuse index, replacing any earlier entry for the key. */
     void recordResult(TaskResult result) throws IOException;

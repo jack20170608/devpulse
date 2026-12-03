@@ -10,6 +10,7 @@ DROP TABLE IF EXISTS task_edge;
 DROP TABLE IF EXISTS task_need;
 DROP TABLE IF EXISTS daemon_instance;
 DROP TABLE IF EXISTS task_result;
+DROP TABLE IF EXISTS task_output;
 DROP TABLE IF EXISTS task;
 DROP TABLE IF EXISTS workflow_revision;
 DROP TABLE IF EXISTS workflow;
@@ -94,6 +95,8 @@ CREATE TABLE task (
     finished_at TIMESTAMP WITH TIME ZONE,
     log_path VARCHAR(1024),
     reused_from VARCHAR(64),
+    attempts INT,
+    input_digest VARCHAR(64),
     PRIMARY KEY (run_id, name),
     CONSTRAINT task_run FOREIGN KEY (run_id) REFERENCES run (id)
         ON DELETE CASCADE,
@@ -115,13 +118,26 @@ CREATE TABLE task_edge (
         REFERENCES task (run_id, name) ON DELETE CASCADE
 );
 
+-- Declared outputs of a task, written once when it succeeds. The column names avoid the
+-- reserved words KEY and VALUE.
+CREATE TABLE task_output (
+    run_id VARCHAR(64) NOT NULL,
+    name VARCHAR(256) NOT NULL,
+    output_key VARCHAR(64) NOT NULL,
+    output_value VARCHAR(4096) NOT NULL,
+    PRIMARY KEY (run_id, name, output_key),
+    CONSTRAINT output_task FOREIGN KEY (run_id, name)
+        REFERENCES task (run_id, name) ON DELETE CASCADE
+);
+
 CREATE TABLE task_result (
     workspace_id VARCHAR(64) NOT NULL,
     name VARCHAR(256) NOT NULL,
     fingerprint VARCHAR(128) NOT NULL,
+    input_digest VARCHAR(64) NOT NULL,
     run_id VARCHAR(64),
     finished_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    PRIMARY KEY (workspace_id, name, fingerprint),
+    PRIMARY KEY (workspace_id, name, fingerprint, input_digest),
     CONSTRAINT result_workspace FOREIGN KEY (workspace_id) REFERENCES workspace (id)
         ON DELETE CASCADE,
     CONSTRAINT result_run FOREIGN KEY (run_id) REFERENCES run (id)

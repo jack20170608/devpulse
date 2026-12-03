@@ -73,6 +73,8 @@ class DaemonRecordTest {
                 null,
                 "logs/" + taskId + ".log",
                 null,
+                null,
+                null,
                 List.of());
     }
 

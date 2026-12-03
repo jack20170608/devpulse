@@ -151,6 +151,7 @@ public final class RunService {
                                         history.workspaceId(),
                                         task.name(),
                                         fingerprint,
+                                        task.inputDigest() == null ? "" : task.inputDigest(),
                                         snapshot.id(),
                                         task.finishedAt()));
             } catch (IOException ignored) {

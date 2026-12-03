@@ -76,6 +76,8 @@ class RunStoreTest {
                 null,
                 "logs/" + name + ".log",
                 null,
+                null,
+                null,
                 needs);
     }
 
@@ -94,6 +96,8 @@ class RunStoreTest {
                 BASE,
                 null,
                 "logs/" + name + ".log",
+                null,
+                null,
                 null,
                 List.of());
     }
@@ -221,6 +225,8 @@ class RunStoreTest {
                         BASE.plusSeconds(2),
                         "logs/build.log",
                         null,
+                        null,
+                        null,
                         List.of()));
         var finished = store.tasks("r1").get(0);
         assertThat(finished.state()).isEqualTo("SUCCESS");
@@ -245,25 +251,26 @@ class RunStoreTest {
 
     @Test
     void exposesAFinishedResultForReuse() throws IOException {
-        assertThat(store.successfulResult("proj", "build", "fp-build")).isEmpty();
+        assertThat(store.successfulResult("proj", "build", "fp-build", "")).isEmpty();
         begin(run("r1", "proj", BASE, "SUCCESS"), List.of());
 
-        store.recordResult(new TaskResult("proj", "build", "fp-build", "r1", BASE.plusSeconds(2)));
+        store.recordResult(
+                new TaskResult("proj", "build", "fp-build", "", "r1", BASE.plusSeconds(2)));
 
-        var result = store.successfulResult("proj", "build", "fp-build").orElseThrow();
+        var result = store.successfulResult("proj", "build", "fp-build", "").orElseThrow();
         assertThat(result.runId()).isEqualTo("r1");
         assertThat(result.finishedAt()).isEqualTo(BASE.plusSeconds(2));
-        assertThat(store.successfulResult("proj", "build", "other-fingerprint")).isEmpty();
+        assertThat(store.successfulResult("proj", "build", "other-fingerprint", "")).isEmpty();
     }
 
     @Test
     void replacesAReuseEntryForTheSameKey() throws IOException {
         begin(run("r1", "proj", BASE, "SUCCESS"), List.of());
         begin(run("r2", "proj", BASE.plusSeconds(1), "SUCCESS"), List.of());
-        store.recordResult(new TaskResult("proj", "build", "fp", "r1", BASE));
-        store.recordResult(new TaskResult("proj", "build", "fp", "r2", BASE.plusSeconds(10)));
+        store.recordResult(new TaskResult("proj", "build", "fp", "", "r1", BASE));
+        store.recordResult(new TaskResult("proj", "build", "fp", "", "r2", BASE.plusSeconds(10)));
 
-        var result = store.successfulResult("proj", "build", "fp").orElseThrow();
+        var result = store.successfulResult("proj", "build", "fp", "").orElseThrow();
         assertThat(result.runId()).isEqualTo("r2");
         assertThat(result.finishedAt()).isEqualTo(BASE.plusSeconds(10));
     }

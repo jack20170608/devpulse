@@ -31,7 +31,10 @@ class StatusJsonTest {
                 null,
                 health,
                 null,
-                null);
+                null,
+                0,
+                null,
+                Map.of());
     }
 
     @Test
