@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.devpulse.core.dag.DagGraph;
 import io.github.devpulse.core.dag.TaskKey;
+import io.github.devpulse.storage.jdbi.JdbiRunStore;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,12 +21,24 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class ReuseIndexTest {
     @TempDir Path directory;
+    private JdbiRunStore store;
+
+    @BeforeEach
+    void openStore() throws IOException {
+        store = JdbiRunStore.open(directory.resolve("central"));
+        store.migrate();
+    }
+
+    @AfterEach
+    void closeStore() throws IOException {
+        store.close();
+    }
 
     private RunHistory.Writer begin() throws IOException {
         var graph = DagGraph.builder();
         graph.node(TaskKey.of("build", Integer.class), List.<TaskKey<?>>of());
         graph.node(TaskKey.of("test", ProcessHandle.class), List.<TaskKey<?>>of());
-        return new RunHistory(directory).begin("dev", graph.build(), 1);
+        return new RunHistory(directory, store).begin("dev", graph.build(), 1);
     }
 
     @Test

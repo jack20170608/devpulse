@@ -1,10 +1,17 @@
 package io.github.devpulse.bash;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import io.github.devpulse.core.dag.DagDaemon.Health;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -14,6 +21,20 @@ import org.junit.jupiter.params.provider.MethodSource;
  * process, so reordering these outcomes is caught by a test instead of by a broken workflow.
  */
 class DaemonManagerTest {
+    @Test
+    void daemonRequiresARecordedRun(@TempDir Path directory) {
+        var manager = new DaemonManager(new BashShell(directory.resolve("bash")), directory);
+        var task =
+                new BashTaskDefinition(
+                        "service",
+                        "true",
+                        List.of(),
+                        new BashTaskDefinition.Daemon("true", null, Duration.ofSeconds(1)));
+        assertThatThrownBy(() -> manager.start(task))
+                .hasMessageContaining("requires a recorded run");
+        assertThat(Files.exists(directory.resolve(".devpulse"))).isFalse();
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("decisions")
     void decidesHealthAfterReadinessCheck(

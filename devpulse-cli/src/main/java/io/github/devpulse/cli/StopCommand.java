@@ -1,10 +1,7 @@
 package io.github.devpulse.cli;
 
-import io.github.devpulse.bash.DaemonManager;
-import io.github.devpulse.execution.RunHistory;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -55,56 +52,37 @@ public final class StopCommand implements Callable<Integer> {
             if (instance != null && task == null) {
                 throw new IOException("--instance requires a task name.");
             }
-            var history = new RunHistory(directory);
-            RunHistory.Snapshot snapshot;
+            var history = new ServerHistory(directory, null);
+            String runId;
             if (run == null) {
-                var records = history.list();
-                if (records.isEmpty()) {
+                var latest = history.latest();
+                if (latest.isEmpty()) {
                     out.println("No pulse executions recorded.");
                     return 0;
                 }
-                snapshot = records.getFirst().snapshot();
+                runId = latest.get().snapshot().id();
             } else {
-                snapshot = history.get(run).snapshot();
+                runId = history.get(run).snapshot().id();
             }
-            var path = history.runDirectory(snapshot);
-            var selected = new ArrayList<RunHistory.TaskState>();
-            for (var value : snapshot.tasks().reversed()) {
-                if ((task == null || task.equals(value.name()))
-                        && DaemonManager.recorded(path, value.id())) {
-                    selected.add(value);
-                }
-            }
-            if (selected.isEmpty()) {
-                if (task != null) {
-                    throw new IOException("No daemon process recorded for task: " + task);
-                }
+            var result = history.stop(runId, task, instance);
+            if (result.stopped().isEmpty() && result.failures().isEmpty()) {
                 out.println("No daemon processes recorded in this run.");
                 return 0;
             }
-            var failed = false;
-            for (var daemon : selected) {
-                try {
-                    if (instance == null) {
-                        DaemonManager.stop(path, daemon.id());
-                    } else {
-                        DaemonManager.stop(path, daemon.id(), instance);
-                    }
-                    out.println(
-                            "["
-                                    + daemon.name()
-                                    + "] "
-                                    + (instance == null ? "All instances" : "Instance " + instance)
-                                    + " stopped (or already exited).");
-                } catch (IOException exception) {
-                    failed = true;
-                    err.println("[" + daemon.name() + "] " + exception.getMessage());
-                    for (var suppressed : exception.getSuppressed()) {
-                        err.println("[" + daemon.name() + "] " + suppressed.getMessage());
-                    }
+            for (var name : result.stopped()) {
+                out.println(
+                        "["
+                                + name
+                                + "] "
+                                + (instance == null ? "All instances" : "Instance " + instance)
+                                + " stopped (or already exited).");
+            }
+            for (var failure : result.failures()) {
+                for (var message : failure.message().split("\\n")) {
+                    err.println("[" + failure.task() + "] " + message);
                 }
             }
-            return failed ? 1 : 0;
+            return result.failures().isEmpty() ? 0 : 1;
         } catch (IOException exception) {
             err.println("stop: " + exception.getMessage());
             return 1;

@@ -31,13 +31,20 @@
 文件路径（绝对路径或相对于工作区），`jobs` 和 `bash` 可选。成功返回 `202`
 和 `runId`；同一工作区已有活动运行时返回 `409`。服务端提供 `GET /api/runs`、
 `GET /api/runs/{id}` 和 `GET /api/runs/{id}/logs/{task}` 供看板查询。
+`POST /api/runs/{id}/cancel` 请求取消运行；重复请求不会重复中断执行线程。
 
 使用 `devpulse server submit [WORKFLOW] --directory <工作区>` 提交到服务端，
 命令返回运行 ID 后立即退出；可通过看板查看状态和日志。默认工作流为 `dev`，
 可选 `--jobs`、`--bash` 和 `--port`。
 
-目前 `devpulse run` 仍在 CLI 进程中执行，其运行不会出现在看板中；`status`、
-`stop` 和 `retry` 也尚未接入中央运行记录。旧工作区数据库不会迁移或删除。
+`devpulse run` 在服务端执行并跟随输出；`status`、`stop` 和 `retry` 查询中央
+运行记录。服务端未启动时报错，不自动启动。旧工作区数据库不会迁移或删除。
+CLI 先通过 `POST /api/runs/submissions` 保留提交标识，再通过
+`POST /api/runs/submissions/{id}/start` 启动，并使用
+`GET /api/runs/submissions/{id}` 查询启动结果。取消提交使用
+`POST /api/runs/submissions/{id}/cancel`；`GET /api/runs/{id}/console?offset=`
+按字节偏移读取增量输出，`GET /api/runs/{id}/completion` 返回完成结果。
+提交保留信息仅在当前服务端进程中有效；服务重启后不能恢复。
 
 ### 认证为何不用 SSO
 
@@ -89,14 +96,22 @@ offer start or stop buttons. Each log response contains at most the last 64 KiB.
 path (absolute or relative to the workspace), and optional `jobs` and `bash`. It returns
 `202` and a `runId`, or `409` when the workspace already has an active run. The dashboard
 reads `GET /api/runs`, `GET /api/runs/{id}`, and `GET /api/runs/{id}/logs/{task}`.
+`POST /api/runs/{id}/cancel` requests cancellation; repeated requests do not interrupt the
+execution thread again.
 
 Use `devpulse server submit [WORKFLOW] --directory <workspace>` to submit to the server.
 The command returns the run ID immediately; view its status and logs in the dashboard.
 The workflow defaults to `dev`; `--jobs`, `--bash`, and `--port` are optional.
 
-Currently `devpulse run` still executes in the CLI process and its runs do not appear in
-the dashboard; `status`, `stop`, and `retry` are not connected to central run records
-either. Old workspace databases are neither migrated nor deleted.
+`devpulse run` executes on the server and follows its output; `status`, `stop`, and
+`retry` query central run records. If the server is not running, the CLI reports an
+error rather than starting it. Old workspace databases are neither migrated nor deleted.
+The CLI reserves a submission with `POST /api/runs/submissions`, then starts it with
+`POST /api/runs/submissions/{id}/start` and checks startup with
+`GET /api/runs/submissions/{id}`. Cancellation uses
+`POST /api/runs/submissions/{id}/cancel`; `GET /api/runs/{id}/console?offset=`
+reads incremental output by byte offset, and `GET /api/runs/{id}/completion` returns
+the result. Reservations belong to the current server process and do not survive restart.
 
 The reference project authenticates with zora-sso because it serves multiple users; this version serves one local user, so a loopback bind plus those two checks is the boundary.
 

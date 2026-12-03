@@ -1,21 +1,17 @@
 package io.github.devpulse.cli;
 
 import com.typesafe.config.ConfigException;
-import io.github.devpulse.bash.BashShell;
-import io.github.devpulse.execution.PlanManifest;
 import io.github.devpulse.execution.PulseConfiguration;
 import io.github.devpulse.execution.PulsePlan;
 import io.github.devpulse.execution.RunHistory;
-import io.github.devpulse.execution.RunService;
 import io.github.devpulse.execution.WorkflowRun;
 import io.github.devpulse.review.TaskDetails;
-import io.github.devpulse.storage.jdbi.ContentHash;
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.io.Writer;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -39,6 +35,16 @@ public final class RunCommand implements Callable<Integer> {
     /** Default concurrency until the application configuration exposes it. */
     private static final int DEFAULT_PARALLELISM = 4;
 
+    private final Integer serverPort;
+
+    public RunCommand() {
+        this(null);
+    }
+
+    RunCommand(Integer serverPort) {
+        this.serverPort = serverPort;
+    }
+
     @Spec private CommandSpec spec;
 
     @Parameters(
@@ -52,9 +58,7 @@ public final class RunCommand implements Callable<Integer> {
     @Option(
             names = "--directory",
             defaultValue = ".",
-            description =
-                    "Workspace directory containing .devpulse.yaml "
-                            + "(default: ${DEFAULT-VALUE}).")
+            description = "Workspace directory containing .workflow/ (default: ${DEFAULT-VALUE}).")
     private Path directory;
 
     @Option(
@@ -100,12 +104,10 @@ public final class RunCommand implements Callable<Integer> {
         }
 
         Path workflowFile;
-        String workflowHash;
         PulseConfiguration config;
         try {
             workflowFile = WorkflowFiles.resolve(directory, Path.of(".workflow"), workflow);
             config = PulseConfiguration.load(directory, workflowFile);
-            workflowHash = ContentHash.sha256(Files.readString(workflowFile));
         } catch (ConfigException | IOException exception) {
             return fail(
                     json,
@@ -165,50 +167,101 @@ public final class RunCommand implements Callable<Integer> {
             return ExitCodes.OK;
         }
 
-        BashShell shell;
-        try {
-            shell = BashShell.discover(bash);
-        } catch (IOException exception) {
-            return fail(
-                    json,
-                    out,
-                    err,
-                    ExitCodes.ENVIRONMENT,
-                    "ENVIRONMENT",
-                    exception.getMessage(),
-                    exception);
-        } catch (InterruptedException exception) {
-            return interrupted(json, out, err);
-        }
+        return runRemote(config, workflowFile, concurrency, json, out, err);
+    }
 
+    private int runRemote(
+            PulseConfiguration config,
+            Path workflowFile,
+            int concurrency,
+            boolean json,
+            PrintWriter out,
+            PrintWriter err) {
+        String submission = null;
+        ServerHistory server = null;
+        Thread hook = null;
+        var finished = new AtomicBoolean();
         try {
-            var outcome =
-                    RunService.execute(
-                            shell,
-                            config.directory(),
-                            config.workflowId(),
-                            new PlanManifest.WorkflowRef(
-                                    config.workflowId(),
-                                    workflowPath(config.directory(), workflowFile),
-                                    null,
-                                    workflowHash),
-                            plan,
-                            concurrency,
-                            json ? new PrintWriter(Writer.nullWriter()) : out,
-                            id -> {
-                                if (!json) {
-                                    out.println("Run ID: " + id);
-                                    out.flush();
+            server = new ServerHistory(config.directory(), serverPort);
+            submission = server.reserve(workflowFile, concurrency, bash);
+            var client = server;
+            var submissionId = submission;
+            hook =
+                    Thread.ofPlatform()
+                            .unstarted(() -> {
+                                if (!finished.get()) {
+                                    cancel(client, submissionId, err);
                                 }
                             });
-            var result = outcome.result();
+            Runtime.getRuntime().addShutdownHook(hook);
+            server.start(submission);
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+            String id;
+            while (true) {
+                var status = server.submission(submission);
+                if ("STARTED".equals(status.state()) && status.runId() != null) {
+                    id = status.runId();
+                    break;
+                }
+                if ("FAILED".equals(status.state())) {
+                    finished.set(true);
+                    return remoteFailure(json, out, err, status.errorCode(), status.errorMessage());
+                }
+                if ("CANCELLED".equals(status.state())) {
+                    finished.set(true);
+                    return interrupted(json, out, err);
+                }
+                if (System.nanoTime() >= deadline) {
+                    throw new IOException("Timed out waiting for run startup.");
+                }
+                Thread.sleep(100);
+            }
+            if (!json) {
+                out.println("Run ID: " + id);
+                out.flush();
+            }
+            long offset = 0;
+            io.github.devpulse.server.api.RunResource.Completion completion;
+            while (true) {
+                if (!json) {
+                    var chunk = server.console(id, offset);
+                    out.print(chunk.text());
+                    out.flush();
+                    offset = chunk.nextOffset();
+                }
+                var result = server.completion(id);
+                if (result.isPresent()) {
+                    completion = result.get();
+                    if (!json) {
+                        while (true) {
+                            var chunk = server.console(id, offset);
+                            out.print(chunk.text());
+                            if (chunk.nextOffset() == offset) {
+                                break;
+                            }
+                            offset = chunk.nextOffset();
+                        }
+                    }
+                    break;
+                }
+                Thread.sleep(100);
+            }
+            finished.set(true);
+            if (completion.errorCode() != null) {
+                return remoteFailure(
+                        json, out, err, completion.errorCode(), completion.errorMessage());
+            }
+            var result = completion.result();
+            if (result == null) {
+                throw new IOException("Server returned no run result.");
+            }
             var ok = result.state() == RunHistory.State.SUCCESS;
             if (json) {
                 out.println(
                         PulseJson.run(
                                 config.workflowId(),
                                 config.directory(),
-                                outcome.runId(),
+                                id,
                                 result.state().name(),
                                 result.succeeded(),
                                 result.failed(),
@@ -228,8 +281,18 @@ public final class RunCommand implements Callable<Integer> {
             out.flush();
             return exitCodeFor(result);
         } catch (InterruptedException exception) {
+            Thread.interrupted();
+            if (server != null && submission != null && !finished.get()) {
+                cancel(server, submission, err);
+                finished.set(true);
+            }
+            Thread.currentThread().interrupt();
             return interrupted(json, out, err);
         } catch (IOException exception) {
+            if (server != null && submission != null && !finished.get()) {
+                cancel(server, submission, err);
+                finished.set(true);
+            }
             return fail(
                     json,
                     out,
@@ -238,14 +301,48 @@ public final class RunCommand implements Callable<Integer> {
                     "INFRASTRUCTURE",
                     exception.getMessage(),
                     exception);
+        } finally {
+            if (hook != null) {
+                finished.set(true);
+                try {
+                    Runtime.getRuntime().removeShutdownHook(hook);
+                } catch (IllegalStateException exception) {
+                    // Shutdown is already in progress.
+                }
+            }
         }
     }
 
-    /** The workflow path as the user gave it, relative to the workspace when possible. */
-    private static String workflowPath(Path directory, Path file) {
-        var root = directory.toAbsolutePath().normalize();
-        var target = file.toAbsolutePath().normalize();
-        return target.startsWith(root) ? root.relativize(target).toString() : target.toString();
+    private static void cancel(ServerHistory server, String id, PrintWriter err) {
+        try {
+            server.cancelSubmission(id);
+        } catch (IOException exception) {
+            err.println(
+                    "devpulse: could not cancel submission " + id + ": " + exception.getMessage());
+            err.flush();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            err.println("devpulse: cancellation of submission " + id + " was interrupted.");
+            err.flush();
+        }
+    }
+
+    private static int remoteFailure(
+            boolean json, PrintWriter out, PrintWriter err, String code, String message) {
+        if ("INTERRUPTED".equals(code)) {
+            return interrupted(json, out, err);
+        }
+        var actualCode = code == null ? "INFRASTRUCTURE" : code;
+        var exitCode =
+                switch (actualCode) {
+                    case "USAGE" -> ExitCodes.USAGE;
+                    case "CONFIG_INVALID" -> ExitCodes.CONFIG_INVALID;
+                    case "CONFIG_GRAPH" -> ExitCodes.CONFIG_GRAPH;
+                    case "TARGET_INVALID" -> ExitCodes.TARGET_INVALID;
+                    case "ENVIRONMENT" -> ExitCodes.ENVIRONMENT;
+                    default -> ExitCodes.INFRASTRUCTURE;
+                };
+        return fail(json, out, err, exitCode, actualCode, message, null);
     }
 
     /**

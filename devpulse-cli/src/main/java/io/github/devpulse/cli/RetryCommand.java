@@ -88,7 +88,7 @@ public final class RetryCommand implements Callable<Integer> {
                     null);
         }
         try {
-            var history = new RunHistory(directory.toAbsolutePath().normalize());
+            var history = new ServerHistory(directory, null);
             var parent = history.get(runId);
             if (!force
                     && (parent.snapshot().state() == RunHistory.State.RUNNING
@@ -173,6 +173,8 @@ public final class RetryCommand implements Callable<Integer> {
                     "CONFIG_GRAPH",
                     exception.getMessage(),
                     exception);
+        } catch (InterruptedException exception) {
+            return CommandOutput.interrupted(json, out, err, "retry", "interrupted.");
         } catch (IOException exception) {
             var message = exception.getMessage() == null ? "" : exception.getMessage();
             var targetProblem =

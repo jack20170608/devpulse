@@ -19,7 +19,6 @@ import io.github.devpulse.bash.TaskLog;
 import io.github.devpulse.core.dag.DagDaemon;
 import io.github.devpulse.core.dag.DagGraph;
 import io.github.devpulse.storage.RunStore;
-import io.github.devpulse.storage.jdbi.JdbiRunStore;
 import io.github.devpulse.storage.model.DaemonRecord;
 import io.github.devpulse.storage.model.RunRecord;
 import io.github.devpulse.storage.model.TaskRecord;
@@ -43,6 +42,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -123,12 +123,7 @@ public final class RunHistory {
     private final Path workspace;
     private final Path runs;
     private final String workspaceId;
-    private final boolean sharedStore;
-    private RunStore store;
-
-    public RunHistory(Path directory) throws IOException {
-        this(directory, null);
-    }
+    private final RunStore store;
 
     public RunHistory(Path directory, RunStore store) throws IOException {
         workspace = directory.toAbsolutePath().normalize();
@@ -139,8 +134,7 @@ public final class RunHistory {
         workspaceId =
                 UUID.nameUUIDFromBytes(workspace.toString().getBytes(StandardCharsets.UTF_8))
                         .toString();
-        this.store = store;
-        this.sharedStore = store != null;
+        this.store = Objects.requireNonNull(store, "store");
     }
 
     /** The store identity of this workspace, derived from its canonical path. */
@@ -148,13 +142,7 @@ public final class RunHistory {
         return workspaceId;
     }
 
-    /** Open the run store on first use, so read-only commands never create one. */
-    private synchronized RunStore store() throws IOException {
-        if (store == null) {
-            var opened = JdbiRunStore.open(workspace.resolve(".devpulse").resolve("state"));
-            opened.migrate();
-            store = opened;
-        }
+    private RunStore store() {
         return store;
     }
 
@@ -237,7 +225,7 @@ public final class RunHistory {
     }
 
     public List<Observation> list() throws IOException {
-        var runs = store().runs(sharedStore ? workspaceId : null, Integer.MAX_VALUE);
+        var runs = store().runs(workspaceId, Integer.MAX_VALUE);
         if (runs.isEmpty()) {
             return List.of();
         }
@@ -263,7 +251,7 @@ public final class RunHistory {
      * list observes every recorded run, so its cost grows with the history, while this reads one.
      */
     public Optional<Observation> latest() throws IOException {
-        var newest = store().runs(sharedStore ? workspaceId : null, 1);
+        var newest = store().runs(workspaceId, 1);
         if (newest.isEmpty()) {
             return Optional.empty();
         }
@@ -326,7 +314,7 @@ public final class RunHistory {
             throw new IOException("Invalid run ID: " + id);
         }
         var run = store().run(id);
-        if (run.isEmpty() || (sharedStore && !workspaceId.equals(run.get().workspaceId()))) {
+        if (run.isEmpty() || !workspaceId.equals(run.get().workspaceId())) {
             throw new IOException("Run not found: " + id);
         }
         return observe(id);

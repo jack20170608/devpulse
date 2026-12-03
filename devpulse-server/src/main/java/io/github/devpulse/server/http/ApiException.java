@@ -47,4 +47,8 @@ public final class ApiException extends RuntimeException {
         }
         return builder.build();
     }
+
+    public String code() {
+        return code;
+    }
 }
