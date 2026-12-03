@@ -54,6 +54,13 @@ public final class ServerCommand implements Runnable {
         Integer port;
 
         @Option(
+                names = "--no-browser-auth",
+                description =
+                        "Disable browser token authentication. WARNING: local processes can access"
+                                + " the server API.")
+        boolean noBrowserAuth;
+
+        @Option(
                 names = "--directory",
                 description =
                         "Workspace directory for the doctor report (default: from"
@@ -91,6 +98,9 @@ public final class ServerCommand implements Runnable {
                     (configFile == null ? AppConfig.defaultFile() : configFile)
                             .toAbsolutePath()
                             .toString());
+            if (noBrowserAuth) {
+                command.add("--no-browser-auth");
+            }
             return command;
         }
     }
@@ -180,6 +190,11 @@ public final class ServerCommand implements Runnable {
                                 + " (pid "
                                 + existing.get().pid()
                                 + ")");
+                if (noBrowserAuth) {
+                    out.println(
+                            "Start options are not applied to an already running server; stop it"
+                                    + " first to change its mode.");
+                }
                 return ExitCodes.OK;
             }
             var self = selfCommand();
@@ -207,13 +222,24 @@ public final class ServerCommand implements Runnable {
                                         + " (pid "
                                         + process.pid()
                                         + ")");
-                        var login = waitForLoginUrl(log, state.get().bootId());
-                        out.println(
-                                login.map(url -> "Open " + url + " to authenticate this browser.")
-                                        .orElse(
-                                                "Open the URL in "
-                                                        + log
-                                                        + " to authenticate this browser."));
+                        if (noBrowserAuth) {
+                            out.println(
+                                    "WARNING: Browser authentication is disabled; any local"
+                                            + " process can access the server API.");
+                            out.println("Dashboard: http://127.0.0.1:" + state.get().port() + "/");
+                        } else {
+                            var login = waitForLoginUrl(log, state.get().bootId());
+                            out.println(
+                                    login.map(url ->
+                                                    "Open "
+                                                            + url
+                                                            + " to authenticate this"
+                                                            + " browser.")
+                                            .orElse(
+                                                    "Open the URL in "
+                                                            + log
+                                                            + " to authenticate this browser."));
+                        }
                         return ExitCodes.OK;
                     }
                     if (!process.isAlive()) {
@@ -253,7 +279,9 @@ public final class ServerCommand implements Runnable {
             } catch (IllegalArgumentException exception) {
                 return fail(exception.getMessage(), ExitCodes.USAGE);
             }
-            return ServerMain.serve(config) == 0 ? ExitCodes.OK : ExitCodes.INFRASTRUCTURE;
+            return ServerMain.serve(config, noBrowserAuth) == 0
+                    ? ExitCodes.OK
+                    : ExitCodes.INFRASTRUCTURE;
         }
     }
 

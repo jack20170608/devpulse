@@ -7,6 +7,7 @@ import io.muserver.MuHandler;
 import io.muserver.MuRequest;
 import io.muserver.MuResponse;
 import java.io.IOException;
+import java.net.URI;
 
 /**
  * Authentication and CSRF guard for the loopback server.
@@ -22,7 +23,9 @@ import java.io.IOException;
  *       authentication and is accepted for a single-user local tool.
  * </ul>
  *
- * <p>The Host check stays first: it rejects DNS-rebinding before any credential is inspected.
+ * <p>The Host check stays first: it rejects DNS-rebinding before any credential is inspected. The
+ * explicit no-browser-auth mode skips credentials but still rejects cross-origin browser requests;
+ * any local process can otherwise use the API.
  */
 public final class AuthHandler implements MuHandler {
     /** The browser session cookie. */
@@ -31,12 +34,18 @@ public final class AuthHandler implements MuHandler {
     private static final String TOKEN_PARAM = "token";
 
     private final String token;
+    private final boolean noBrowserAuth;
 
     public AuthHandler(String token) {
-        if (token == null || token.isBlank()) {
+        this(token, false);
+    }
+
+    public AuthHandler(String token, boolean noBrowserAuth) {
+        if (!noBrowserAuth && (token == null || token.isBlank())) {
             throw new IllegalArgumentException("A boot token is required.");
         }
         this.token = token;
+        this.noBrowserAuth = noBrowserAuth;
     }
 
     @Override
@@ -48,6 +57,18 @@ public final class AuthHandler implements MuHandler {
         var requestPath = request.uri().getPath();
         if (requestPath != null && requestPath.startsWith("/openapi.")) {
             // The generated contract and its viewer are read-only; the Host check still applies.
+            return false;
+        }
+        if (noBrowserAuth) {
+            if (!sameOriginBrowserRequest(request)) {
+                write(
+                        response,
+                        403,
+                        "CROSS_SITE_BLOCKED",
+                        "Cross-origin browser requests are blocked when browser authentication is"
+                                + " disabled.");
+                return true;
+            }
             return false;
         }
         if (Auth.TOKEN_PATH.equals(requestPath)) {
@@ -112,6 +133,33 @@ public final class AuthHandler implements MuHandler {
 
     private static String clientHeader(MuRequest request) {
         return request.headers().get(Auth.CLIENT_HEADER);
+    }
+
+    private static boolean sameOriginBrowserRequest(MuRequest request) {
+        var fetchSite = request.headers().get("Sec-Fetch-Site");
+        if (fetchSite != null
+                && !"same-origin".equalsIgnoreCase(fetchSite)
+                && !"none".equalsIgnoreCase(fetchSite)) {
+            return false;
+        }
+        var origin = request.headers().get("Origin");
+        if (origin == null) {
+            return true;
+        }
+        try {
+            var parsed = URI.create(origin);
+            var path = parsed.getRawPath();
+            return parsed.isAbsolute()
+                    && parsed.getHost() != null
+                    && parsed.getUserInfo() == null
+                    && (path == null || path.isEmpty() || "/".equals(path))
+                    && parsed.getRawQuery() == null
+                    && parsed.getRawFragment() == null
+                    && parsed.getScheme().equalsIgnoreCase(request.serverURI().getScheme())
+                    && parsed.getRawAuthority().equalsIgnoreCase(request.headers().get("Host"));
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
     }
 
     private static String path(MuRequest request) {

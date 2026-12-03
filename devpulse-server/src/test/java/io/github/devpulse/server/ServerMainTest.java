@@ -2,13 +2,29 @@ package io.github.devpulse.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.ServerSocket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Guards the daemon entry point's argument handling without starting a server. */
 class ServerMainTest {
     @Test
     void helpExitsSuccessfully() {
         assertThat(ServerMain.run(new String[] {"--help"})).isZero();
+    }
+
+    @Test
+    void acceptsNoBrowserAuthOption() {
+        assertThat(ServerMain.run(new String[] {"--no-browser-auth", "--help"})).isZero();
     }
 
     @Test
@@ -24,5 +40,90 @@ class ServerMainTest {
     @Test
     void aMissingOptionValueIsAUsageError() {
         assertThat(ServerMain.run(new String[] {"--config"})).isEqualTo(2);
+    }
+
+    @Test
+    void localEntryPointForwardsArgumentsAndExitCode() throws Exception {
+        var java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        var process =
+                new ProcessBuilder(
+                                java,
+                                "-cp",
+                                System.getProperty("java.class.path"),
+                                ServerMainLocal.class.getName(),
+                                "--port",
+                                "invalid")
+                        .redirectErrorStream(true)
+                        .start();
+        try {
+            assertThat(process.waitFor(30, TimeUnit.SECONDS))
+                    .as("local entry point exits")
+                    .isTrue();
+            String output;
+            try (var stream = process.getInputStream()) {
+                output = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            assertThat(process.exitValue()).isEqualTo(2);
+            assertThat(output).contains("--port must be an integer");
+        } finally {
+            if (process.isAlive()) {
+                process.destroyForcibly();
+                process.waitFor();
+            }
+        }
+    }
+
+    @Test
+    void localEntryPointStartsServer(@TempDir Path home) throws Exception {
+        int port;
+        try (var socket = new ServerSocket(0)) {
+            port = socket.getLocalPort();
+        }
+        var java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        var process =
+                new ProcessBuilder(
+                                java,
+                                "-Duser.home=" + home,
+                                "-cp",
+                                System.getProperty("java.class.path"),
+                                ServerMainLocal.class.getName(),
+                                "--port",
+                                Integer.toString(port),
+                                "--directory",
+                                home.toString(),
+                                "--no-browser-auth")
+                        .redirectErrorStream(true)
+                        .redirectOutput(home.resolve("server.log").toFile())
+                        .start();
+        try {
+            var client = HttpClient.newHttpClient();
+            var request =
+                    HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/health"))
+                            .timeout(Duration.ofSeconds(1))
+                            .GET()
+                            .build();
+            HttpResponse<String> response = null;
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(45);
+            while (process.isAlive() && System.nanoTime() < deadline) {
+                try {
+                    response = client.send(request, HttpResponse.BodyHandlers.ofString());
+                    break;
+                } catch (java.io.IOException exception) {
+                    Thread.sleep(100);
+                }
+            }
+            assertThat(response)
+                    .as(
+                            "server responds to health check; log: %s",
+                            Files.readString(home.resolve("server.log")))
+                    .isNotNull();
+            assertThat(response.statusCode()).isEqualTo(200);
+        } finally {
+            process.destroy();
+            if (!process.waitFor(5, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                process.waitFor();
+            }
+        }
     }
 }

@@ -117,6 +117,48 @@ class ServerBootstrapTest {
     }
 
     @Test
+    void disablesBrowserTokensOnlyForSameOriginRequestsWhenConfigured() throws Exception {
+        var settings =
+                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
+
+        try (var running = ServerBootstrap.start(ServerContext.open(settings), true)) {
+            assertThat(running.token()).isNull();
+            assertThat(getByToken(running, "/").statusCode()).isEqualTo(200);
+            assertThat(getByToken(running, "/api/health").statusCode()).isEqualTo(200);
+            assertThat(getByToken(running, "/api/session/token").statusCode()).isEqualTo(404);
+
+            var base = "http://127.0.0.1:" + running.port();
+            var client = HttpClient.newHttpClient();
+            var sameOrigin =
+                    HttpRequest.newBuilder(URI.create(base + "/api/health"))
+                            .header("Origin", base)
+                            .header("Sec-Fetch-Site", "same-origin")
+                            .GET()
+                            .build();
+            assertThat(client.send(sameOrigin, HttpResponse.BodyHandlers.ofString()).statusCode())
+                    .isEqualTo(200);
+
+            var crossSite =
+                    HttpRequest.newBuilder(URI.create(base + "/api/health"))
+                            .header("Origin", "http://evil.example")
+                            .header("Sec-Fetch-Site", "cross-site")
+                            .GET()
+                            .build();
+            var refused = client.send(crossSite, HttpResponse.BodyHandlers.ofString());
+            assertThat(refused.statusCode()).isEqualTo(403);
+            assertThat(refused.body()).contains("CROSS_SITE_BLOCKED");
+
+            var originOnly =
+                    HttpRequest.newBuilder(URI.create(base + "/api/health"))
+                            .header("Origin", "http://evil.example")
+                            .GET()
+                            .build();
+            assertThat(client.send(originOnly, HttpResponse.BodyHandlers.ofString()).statusCode())
+                    .isEqualTo(403);
+        }
+    }
+
+    @Test
     void servesTheOpenApiDocumentWithoutCredentials() throws Exception {
         var settings =
                 new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);

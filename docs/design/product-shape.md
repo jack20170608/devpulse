@@ -66,7 +66,7 @@ devpulse server stop    → 发 SIGTERM，等进程退出并清理状态文件
 devpulse server run     → 前台运行（调试用）
 ```
 
-服务的边界：绑定 `127.0.0.1`，默认端口 **12580**，端口被占用时报错并提示 `--port`；不做账号体系，浏览器用每次启动生成的 token 换 HttpOnly Cookie，CLI 用 `X-Devpulse-Client` 头，Host 校验挡住 DNS rebinding。
+服务的边界：绑定 `127.0.0.1`，默认端口 **12580**，端口被占用时报错并提示 `--port`；不做账号体系，默认由浏览器用每次启动生成的 token 换 HttpOnly Cookie，CLI 用 `X-Devpulse-Client` 头，Host 校验挡住 DNS rebinding。显式使用 `--no-browser-auth` 可关闭 token 与 HTTP 凭证检查，但本机进程将可无凭证访问全部 API；该选项仅供可信的单用户开发机使用。
 
 **自动拉起暂不实现**。等客户端命令真正改为“提交到服务端”时再决定是否引入（届时需要区分启动失败、版本不匹配、拉起竞争三种情形）。
 
@@ -195,7 +195,7 @@ The client parses arguments, renders, maps exit codes, and talks HTTP/SSE. The s
 
 ### 4. Auto-start
 
-`server start` relaunches the binary in the background, waits up to ten seconds for readiness and prints the port; `status` reads the state file and probes liveness; `stop` sends SIGTERM, waits for exit and clears the state file; `run` stays in the foreground for debugging. The server binds `127.0.0.1` on port 12580 by default and reports a busy port as an error. There are no accounts: a browser exchanges the per-boot token from the log for an HttpOnly cookie, the CLI sends `X-Devpulse-Client`, and the Host check blocks DNS rebinding. Auto-start is deliberately not implemented yet; it is revisited when client commands move to the server.
+`server start` relaunches the binary in the background, waits up to ten seconds for readiness and prints the port; `status` reads the state file and probes liveness; `stop` sends SIGTERM, waits for exit and clears the state file; `run` stays in the foreground for debugging. The server binds `127.0.0.1` on port 12580 by default and reports a busy port as an error. There are no accounts: by default, a browser exchanges the per-boot token from the log for an HttpOnly cookie, the CLI sends `X-Devpulse-Client`, and the Host check blocks DNS rebinding. Explicit `--no-browser-auth` disables the token and HTTP credential checks, allowing local processes to call every API without credentials; use it only on a trusted single-user development machine. Auto-start is deliberately not implemented yet; it is revisited when client commands move to the server.
 
 ### 5. Doctor
 

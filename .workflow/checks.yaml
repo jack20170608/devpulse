@@ -1,0 +1,17 @@
+name: checks
+
+tasks:
+  - id: workspace
+    kind: bash
+    spec:
+      run: |
+        test -f pom.xml
+        echo "workspace looks like the devpulse repo"
+
+  - id: toolchain
+    kind: bash
+    needs: [workspace]
+    spec:
+      run: |
+        java -version 2>&1 | head -n 1
+        bash --version | head -n 1

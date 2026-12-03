@@ -3,59 +3,502 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Runs · devpulse</title>
+  <meta name="color-scheme" content="light">
+  <title>Dashboard · devpulse</title>
   <style>
-    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #10141c; color: #e7edf5; }
+    :root {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #e7edf7;
+      background: #0a101a;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --panel: #111a28;
+      --panel-raised: #151f2f;
+      --line: #253247;
+      --muted: #91a0b5;
+      --blue: #78aaff;
+      --green: #63d8ad;
+      --red: #ff8296;
+      --amber: #f2c56b;
+    }
+
     * { box-sizing: border-box; }
-    body { margin: 0; }
-    header { display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; border-bottom: 1px solid #293242; background: #151b26; }
-    header strong { font-size: 19px; letter-spacing: -.03em; }
-    header small, .muted { color: #97a5b8; }
-    main { max-width: 1440px; margin: auto; padding: 28px; }
-    h1 { font-size: 25px; margin: 0 0 5px; }
-    h2 { font-size: 15px; margin: 0; }
-    .heading { margin-bottom: 24px; }
-    .grid { display: grid; grid-template-columns: minmax(270px, 360px) minmax(0, 1fr); gap: 18px; }
-    .panel { background: #181f2b; border: 1px solid #2b3545; border-radius: 12px; overflow: hidden; }
-    .panel-head { padding: 17px 18px; border-bottom: 1px solid #2b3545; display: flex; justify-content: space-between; align-items: center; }
-    .list { max-height: 75vh; overflow: auto; }
-    button { font: inherit; color: inherit; cursor: pointer; }
-    .run { display: block; text-align: left; width: 100%; padding: 16px 18px; background: transparent; border: 0; border-bottom: 1px solid #293242; }
-    .run:hover, .run.selected { background: #253247; }
-    .run.selected { box-shadow: inset 3px 0 #6ca9ff; }
-    .run-top { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
-    .run small { display: block; margin-top: 7px; color: #9cabbc; overflow-wrap: anywhere; }
-    .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 20px; background: #303b4d; color: #c4cfdd; }
-    .badge.RUNNING, .badge.PENDING { background: #263d60; color: #a9ccff; }
-    .badge.SUCCESS, .badge.READY { background: #1c493d; color: #8eebc2; }
-    .badge.FAILED, .badge.INTERRUPTED, .badge.CANCELLED { background: #542c37; color: #ffb5c3; }
-    .content { padding: 20px; }
-    .meta { display: flex; flex-wrap: wrap; gap: 14px; margin: 12px 0 22px; color: #9cabbc; font-size: 13px; overflow-wrap: anywhere; }
-    .task { display: flex; gap: 12px; align-items: center; width: 100%; border: 1px solid #303d4e; border-radius: 8px; background: #1c2634; margin: 8px 0; padding: 12px; text-align: left; }
-    .task:hover, .task.selected { border-color: #6ca9ff; }
-    .task .name { flex: 1; overflow-wrap: anywhere; }
-    pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 350px; margin: 0; padding: 16px; background: #0e131b; border: 1px solid #303d4e; border-radius: 8px; color: #c9d7e8; font: 12px/1.6 ui-monospace, monospace; }
-    .empty { color: #97a5b8; padding: 24px 18px; line-height: 1.6; }
-    .error { color: #ffb5c3; margin-bottom: 18px; }
-    @media (max-width: 760px) { main { padding: 18px; } .grid { grid-template-columns: 1fr; } .list { max-height: 300px; } }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 12% -10%, rgba(52, 94, 157, .2), transparent 38rem),
+        #0a101a;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 68px;
+      padding: 0 max(24px, calc((100vw - 1440px) / 2));
+      border-bottom: 1px solid rgba(145, 160, 181, .13);
+      background: rgba(10, 16, 26, .8);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 720; letter-spacing: -.02em; }
+    .brand-mark {
+      display: grid;
+      width: 31px;
+      height: 31px;
+      place-items: center;
+      border: 1px solid #3b5f91;
+      border-radius: 9px;
+      background: linear-gradient(145deg, #203b61, #13243b);
+      color: #a9ccff;
+      font-size: 13px;
+    }
+    .local-state { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12px; }
+    .local-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px rgba(99, 216, 173, .55); }
+    main { max-width: 1440px; margin: 0 auto; padding: 37px 24px 48px; }
+    .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 25px; }
+    .eyebrow { margin: 0 0 9px; color: #8eacd2; font-size: 11px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(26px, 3vw, 34px); font-weight: 680; letter-spacing: -.045em; }
+    .subtitle { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+    .refresh-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 14px;
+      border: 1px solid #30415b;
+      border-radius: 9px;
+      background: #152238;
+      color: #d7e5f8;
+      font-size: 13px;
+      font-weight: 620;
+      transition: border-color .15s, background .15s;
+    }
+    .refresh-button:hover { border-color: #6189bd; background: #1b2c45; }
+    .refresh-button:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    .refresh-icon { font-size: 16px; line-height: 1; }
+    .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 21px; }
+    .summary-card {
+      position: relative;
+      min-height: 104px;
+      overflow: hidden;
+      padding: 17px 19px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: linear-gradient(145deg, rgba(22, 33, 50, .98), rgba(15, 23, 36, .98));
+    }
+    .summary-card::after { position: absolute; top: -25px; right: -15px; width: 85px; height: 85px; border: 1px solid rgba(120, 170, 255, .09); border-radius: 50%; content: ""; }
+    .summary-label { color: var(--muted); font-size: 12px; }
+    .summary-value { display: block; margin-top: 10px; font-size: 28px; font-weight: 680; letter-spacing: -.04em; }
+    .summary-card.active .summary-value { color: #91bcff; }
+    .summary-card.success .summary-value { color: var(--green); }
+    .summary-card.failed .summary-value { color: var(--red); }
+    .panel { overflow: hidden; border: 1px solid var(--line); border-radius: 13px; background: rgba(17, 26, 40, .96); }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px 18px; border-bottom: 1px solid var(--line); }
+    h2 { margin: 0; font-size: 14px; font-weight: 650; letter-spacing: -.01em; }
+    .updated { color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .list-tools { padding: 13px 14px 12px; border-bottom: 1px solid var(--line); }
+    .search {
+      width: 100%;
+      padding: 10px 11px;
+      border: 1px solid #2a394f;
+      border-radius: 8px;
+      background: #0d1521;
+      color: #e7edf7;
+      font-size: 12px;
+    }
+    .search::placeholder { color: #728198; }
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .filter {
+      padding: 6px 9px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: #9cabc0;
+      font-size: 11px;
+    }
+    .filter:hover { background: #1a273a; color: #dce8f8; }
+    .filter.selected { border-color: #304b70; background: #1a2c46; color: #a9ccff; }
+    .run-list { max-height: min(660px, 67vh); overflow: auto; }
+    .run {
+      display: block;
+      width: 100%;
+      padding: 15px 16px;
+      border: 0;
+      border-bottom: 1px solid rgba(37, 50, 71, .72);
+      border-left: 2px solid transparent;
+      background: transparent;
+      text-align: left;
+      transition: background .12s, border-color .12s;
+    }
+    .run:hover { background: rgba(34, 49, 71, .55); }
+    .run.selected { border-left-color: var(--blue); background: #18263a; }
+    .run-top, .run-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .run-target { overflow: hidden; font-size: 13px; font-weight: 620; text-overflow: ellipsis; white-space: nowrap; }
+    .run-foot { margin-top: 11px; color: #78889e; font-size: 10px; }
+    .badge { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid transparent; border-radius: 999px; background: #253247; color: #c4cfdd; font-size: 10px; font-weight: 750; letter-spacing: .035em; }
+    .badge.RUNNING, .badge.PENDING, .badge.READY { border-color: #344c70; background: #1c304c; color: #a9ccff; }
+    .badge.SUCCESS { border-color: #245745; background: #16392f; color: #80e2ba; }
+    .badge.FAILED, .badge.INTERRUPTED { border-color: #633644; background: #3a202a; color: #ff9aab; }
+    .badge.CANCELLED, .badge.SKIPPED { border-color: #594c36; background: #332c20; color: #e7c783; }
+    .content { min-height: 400px; padding: 21px; }
+    .detail-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .detail-top > div { min-width: 0; }
+    .detail-top h2 { overflow-wrap: anywhere; font-size: 21px; font-weight: 670; letter-spacing: -.035em; }
+    .detail-target { margin-top: 5px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .run-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 20px 0; }
+    .meta-card { min-width: 0; padding: 12px; border: 1px solid #26354a; border-radius: 9px; background: #0e1724; }
+    .meta-label { display: block; margin-bottom: 7px; color: #8292a8; font-size: 10px; }
+    .meta-value { display: block; overflow: hidden; color: #d7e2f1; font-size: 11px; font-weight: 580; text-overflow: ellipsis; white-space: nowrap; }
+    .warning { margin: 0 0 16px; padding: 11px 13px; border: 1px solid #6b5630; border-radius: 8px; background: #302719; color: #f0d18a; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 11px; }
+    .section-heading h3 { margin: 0; font-size: 12px; font-weight: 650; }
+    .section-note { color: var(--muted); font-size: 10px; }
+    .progress-track { height: 4px; overflow: hidden; margin: 0 0 14px; border-radius: 99px; background: #253247; }
+    .progress-value { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #5488dc, #7bc5ff); transition: width .25s ease; }
+    .log-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
+    .log-head h3 { margin: 0; font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+    .log-hint { margin: 0 0 8px; color: var(--muted); font-size: 10px; }
+    pre {
+      max-height: 320px;
+      min-height: 75px;
+      overflow: auto;
+      margin: 0;
+      padding: 14px;
+      border: 1px solid #26354a;
+      border-radius: 9px;
+      background: #090f18;
+      color: #bfcee0;
+      font: 11px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .empty { padding: 27px 18px; color: var(--muted); font-size: 12px; line-height: 1.7; text-align: center; }
+    .empty strong { display: block; margin-bottom: 5px; color: #cbd6e5; font-size: 13px; }
+    .error { margin-bottom: 17px; padding: 11px 13px; border: 1px solid #633644; border-radius: 8px; background: #321e28; color: #ff9aab; font-size: 12px; overflow-wrap: anywhere; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+    [hidden] { display: none !important; }
+    @media (max-width: 900px) {
+      .summary-grid { gap: 9px; }
+      .summary-card { padding: 14px; }
+      .content { padding: 17px; }
+    }
+    @media (max-width: 700px) {
+      .topbar { min-height: 59px; padding: 0 17px; }
+      main { padding: 27px 15px 35px; }
+      .page-heading { align-items: flex-start; }
+      .page-heading .refresh-button { padding: 9px 10px; }
+      .refresh-label { display: none; }
+      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .summary-card { min-height: 91px; }
+      .summary-value { font-size: 24px; }
+      .run-list { max-height: 330px; }
+      .content { min-height: 320px; }
+    }
+    @media (max-width: 400px) {
+      .local-state { font-size: 10px; }
+      .run-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    /* Workbench shell */
+    :root {
+      color-scheme: light;
+      color: #20232b;
+      background: #fff;
+      --panel: #fff;
+      --line: #e8e9ed;
+      --muted: #777e8a;
+      --blue: #536edb;
+      --green: #238968;
+      --red: #d45860;
+    }
+    body { background: #fff; }
+    .app { display: flex; min-height: 100vh; }
+    .sidebar { display: flex; width: 238px; flex: 0 0 238px; flex-direction: column; padding: 21px 14px; border-right: 1px solid #e8e9ed; background: #f7f8fa; }
+    .sidebar .brand { padding: 0 8px; font-size: 16px; }
+    .sidebar .brand-mark { width: 30px; height: 30px; border: 0; background: #526ddc; color: #fff; }
+    .sidebar-caption { margin: 35px 9px 10px; color: #949aa4; font-size: 10px; font-weight: 700; letter-spacing: .1em; }
+    .nav { display: grid; gap: 4px; }
+    .nav-button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 11px; border: 0; border-radius: 8px; background: transparent; color: #656c78; font-size: 13px; font-weight: 560; text-align: left; }
+    .nav-button:hover { background: #eceef2; color: #20232b; }
+    .nav-button.selected { background: #e7eaf3; color: #283a8a; }
+    .nav-icon { display: grid; width: 19px; height: 19px; flex: 0 0 auto; place-items: center; font-size: 16px; }
+    .sidebar-footer { margin-top: auto; padding: 18px 9px 0; color: #8c939e; font-size: 11px; line-height: 1.6; }
+    .shell { min-width: 0; flex: 1; }
+    .topbar { min-height: 66px; padding: 0 30px; border-bottom: 1px solid #eceef1; background: #fff; }
+    .topbar-title { display: flex; align-items: center; gap: 9px; color: #555d6b; font-size: 12px; }
+    .topbar-title strong { color: #242832; font-size: 13px; }
+    .local-state { color: #7d858f; }
+    .local-dot { background: #49b98b; box-shadow: none; }
+    main { max-width: 1500px; padding: 36px 32px 48px; }
+    h1 { color: #1d222c; }
+    .eyebrow { color: #828b9c; }
+    .subtitle { color: #7a828f; }
+    .refresh-button { border-color: #e1e4e9; background: #fff; color: #434a58; }
+    .refresh-button:hover { border-color: #c8cfe0; background: #f8f9fc; }
+    .summary-card { border-color: #e9ebef; background: #f8f9fb; }
+    .summary-card::after { display: none; }
+    .summary-value { color: #252b36; }
+    .summary-card.active .summary-value { color: #5872d7; }
+    .panel { border-color: #e5e8ed; background: #fff; box-shadow: 0 5px 25px rgba(31, 41, 58, .035); }
+    .panel-heading, .list-tools { border-color: #eceef1; }
+    .search { border-color: #e1e4ea; background: #f8f9fb; color: #2b303a; }
+    .search::placeholder { color: #9da3ad; }
+    .filter { color: #7b8390; }
+    .filter:hover { background: #f1f3f7; color: #3a4150; }
+    .filter.selected { border-color: #dce2f7; background: #edf0fc; color: #526ac7; }
+    .run { border-bottom-color: #eff0f3; }
+    .run:hover { background: #f8f9fb; }
+    .run.selected { border-left-color: #687de0; background: #f3f5fc; }
+    .run-foot { color: #9a9fa9; }
+    .badge { background: #f0f1f4; color: #737b87; }
+    .badge.RUNNING, .badge.PENDING, .badge.READY { border-color: #d9e3fb; background: #edf3ff; color: #5476c8; }
+    .badge.SUCCESS { border-color: #d5efdf; background: #edf9f2; color: #26855a; }
+    .badge.FAILED, .badge.INTERRUPTED { border-color: #f5d9dd; background: #fff1f2; color: #c75563; }
+    .badge.CANCELLED, .badge.SKIPPED { border-color: #efe5ce; background: #fbf7ed; color: #a7833c; }
+    .detail-target, .meta-label, .section-note { color: #9198a3; }
+    .meta-card { border-color: #e9ecf0; background: #f8f9fb; }
+    .meta-value { color: #4a5260; }
+    .progress-track { background: #edf0f5; }
+    .progress-value { background: #7189df; }
+    .empty strong { color: #4d5663; }
+    pre { border-color: #e7e9ef; background: #f6f7f9; color: #46505e; }
+    .warning { border-color: #f0dfb8; background: #fffaed; color: #936c25; }
+    .error { border-color: #f4d8dc; background: #fff3f4; color: #b24653; }
+    .workspace-form { display: flex; align-items: center; gap: 8px; margin: 25px 0 20px; }
+    .workspace-input { min-width: 0; flex: 1; max-width: 620px; padding: 10px 12px; border: 1px solid #e1e4ea; border-radius: 8px; background: #fff; color: #394252; font-size: 12px; }
+    .workspace-button { padding: 10px 13px; border: 1px solid #e1e4ea; border-radius: 8px; background: #fff; color: #4f5867; font-size: 12px; white-space: nowrap; }
+    .workspace-button:hover { border-color: #abb9de; background: #f8f9fd; }
+    .workspace-label { margin: 0; color: #798391; font-size: 11px; font-weight: 600; }
+    .workbench-grid { display: grid; grid-template-columns: minmax(245px, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .workflow-list { max-height: 620px; overflow: auto; }
+    .workflow-item { display: block; width: 100%; padding: 15px 16px; border: 0; border-left: 2px solid transparent; border-bottom: 1px solid #eff0f3; background: transparent; text-align: left; }
+    .workflow-item:hover { background: #f8f9fb; }
+    .workflow-item.selected { border-left-color: #687de0; background: #f3f5fc; }
+    .workflow-name { display: block; overflow-wrap: anywhere; color: #303744; font-size: 13px; font-weight: 650; }
+    .workflow-sub { display: block; margin-top: 6px; color: #9199a5; font-size: 11px; overflow-wrap: anywhere; }
+    .workflow-content { max-height: 500px; min-height: 130px; }
+    .revision-select { max-width: 190px; padding: 7px 10px; border: 1px solid #e0e4eb; border-radius: 8px; background: #fff; color: #535c6a; font: inherit; font-size: 11px; }
+    .environment-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .environment-card { min-width: 0; padding: 18px; border: 1px solid #e7e9ed; border-radius: 11px; background: #f9fafb; }
+    .environment-card strong { display: block; margin-top: 9px; color: #343d4a; font-size: 13px; overflow-wrap: anywhere; }
+    .tool-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 18px; border-bottom: 1px solid #eff0f3; }
+    .tool-name { color: #343b48; font-size: 12px; font-weight: 600; }
+    .tool-location { margin-top: 4px; color: #8f97a3; font-size: 11px; overflow-wrap: anywhere; }
+    @media (max-width: 800px) {
+      .sidebar { width: 65px; flex-basis: 65px; padding: 18px 8px; }
+      .sidebar .brand { justify-content: center; padding: 0; }
+      .sidebar .brand-name, .sidebar-caption, .nav-label, .sidebar-footer { display: none; }
+      .nav { margin-top: 30px; }
+      .nav-button { justify-content: center; padding: 11px; }
+      .topbar { padding: 0 20px; }
+      main { padding: 26px 20px 35px; }
+    }
+    @media (max-width: 700px) {
+      .workbench-grid { grid-template-columns: 1fr; }
+      .workflow-list { max-height: 280px; }
+      .environment-grid { grid-template-columns: 1fr; }
+      .workspace-form { flex-wrap: wrap; }
+      .workspace-label { width: 100%; }
+      .topbar .local-state span:last-child { display: none; }
+    }
+    .run-workbench { display: grid; grid-template-columns: minmax(208px, .75fr) minmax(285px, 1.65fr) minmax(245px, 1fr); gap: 14px; align-items: start; }
+    .run-workbench > section { min-width: 0; }
+    .run-workbench .content { min-height: 0; }
+    .run-group h3 { margin: 0; overflow: hidden; padding: 14px 14px 7px; color: #535d70; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .run-group + .run-group { border-top: 1px solid var(--line); }
+    .run-group .run { padding: 11px 13px; }
+    .run-group .run-foot { margin-top: 7px; color: #656e80; }
+    .activity-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .activity-toolbar .filter { color: #525c70; }
+    .activity-list { position: relative; display: grid; gap: 8px; margin: 0; padding: 0 0 0 18px; list-style: none; }
+    .activity-list::before { position: absolute; inset: 13px auto 13px 4px; width: 1px; background: #dce2ed; content: ""; }
+    .activity-item { position: relative; min-width: 0; }
+    .activity-item::before { position: absolute; top: 16px; left: -18px; width: 7px; height: 7px; border: 1px solid #8e9abd; border-radius: 50%; background: #fff; content: ""; }
+    .activity-item.SUCCESS::before { border-color: #278461; background: #278461; }
+    .activity-item.FAILED::before, .activity-item.INTERRUPTED::before { border-color: #bb4858; background: #bb4858; }
+    .activity-card { display: flex; width: 100%; align-items: center; gap: 10px; padding: 10px; border: 1px solid #e8ebf2; border-radius: 8px; background: #fbfcfe; text-align: left; }
+    button.activity-card:hover, .activity-card.selected { border-color: #a5b4ed; background: #f0f3ff; }
+    .activity-copy { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+    .activity-copy strong { display: block; font-size: 12px; }
+    .activity-copy small { display: block; margin-top: 3px; color: #656e80; font-size: 11px; }
+    .inspect-controls { display: grid; gap: 7px; padding: 13px; border-bottom: 1px solid var(--line); }
+    .inspect-controls select { max-width: 100%; }
+    .inspect-content { padding: 13px; }
+    .inspect-content h2 { min-width: 0; overflow-wrap: anywhere; }
+    .inspect-content .detail-target { color: #5b6578; line-height: 1.6; }
+    .inspect-content .warning { margin: 10px 0 0; white-space: pre-wrap; }
+    .inspect-content .log-head { margin: 16px 0 8px; }
+    .inspect-content pre { max-height: 52vh; background: #171d2b; color: #e0e7f6; }
+    .follow-log { display: flex; align-items: center; gap: 4px; color: #555f73; font-size: 11px; }
+    @media (max-width: 1110px) {
+      .run-workbench { grid-template-columns: minmax(208px, .75fr) minmax(0, 1.65fr); }
+      .run-inspector { grid-column: 2; }
+    }
+    @media (max-width: 760px) {
+      .run-workbench { grid-template-columns: minmax(0, 1fr); }
+      .run-inspector { grid-column: auto; }
+      .run-workbench .run-list { max-height: 245px; }
+      .run-workbench .run-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .run-workbench .detail-top { flex-wrap: wrap; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
   </style>
 </head>
 <body>
-<header><strong>◈ devpulse</strong><small>devpulse server · local dashboard</small></header>
+<div class="app">
+<aside class="sidebar" aria-label="Workbench navigation">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">D</span><span class="brand-name">devpulse</span></div>
+  <p class="sidebar-caption">WORKSPACE</p>
+  <nav class="nav" aria-label="Pages">
+    <button class="nav-button selected" type="button" data-page="runs" aria-current="page" title="Runs"><span class="nav-icon" aria-hidden="true">◫</span><span class="nav-label">Runs</span></button>
+    <button class="nav-button" type="button" data-page="workflows" title="Workflows"><span class="nav-icon" aria-hidden="true">◇</span><span class="nav-label">Workflows</span></button>
+    <button class="nav-button" type="button" data-page="environment" title="Environment"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Environment</span></button>
+  </nav>
+  <div class="sidebar-footer">LOCAL WORKBENCH<br>Read-only dashboard</div>
+</aside>
+<div class="shell">
+<header class="topbar">
+  <div class="topbar-title"><span>Workspace</span><span aria-hidden="true">/</span><strong id="page-label">Runs</strong></div>
+  <div class="local-state"><span class="local-dot" aria-hidden="true"></span><span>devpulse server · local dashboard</span></div>
+</header>
 <main>
-  <div class="heading"><h1>Task runs</h1><span class="muted">Live execution status and logs</span></div>
   <div id="error" class="error" role="alert" hidden></div>
-  <div class="grid">
-    <section class="panel"><div class="panel-head"><h2>Recent runs</h2><small id="updated" class="muted">Connecting…</small></div><div id="runs" class="list"><p class="empty">Loading runs…</p></div></section>
-    <section class="panel"><div class="panel-head"><h2>Run details</h2><span id="run-state"></span></div><div id="detail" class="content"><p class="empty">Select a run to see its tasks.</p></div></section>
+  <div id="page-runs">
+  <section class="page-heading" aria-labelledby="page-title">
+    <div>
+      <p class="eyebrow">Execution workbench</p>
+      <h1 id="page-title">Execution dashboard</h1>
+      <p class="subtitle">Browse run sessions, follow task activity, and inspect output.</p>
+    </div>
+    <button id="refresh-button" class="refresh-button" type="button" aria-label="Refresh dashboard">
+      <span class="refresh-icon" aria-hidden="true">&#8635;</span><span class="refresh-label">Refresh</span>
+    </button>
+  </section>
+  <section class="summary-grid" aria-label="Run summary">
+    <article class="summary-card"><span class="summary-label">Runs in view</span><strong id="summary-total" class="summary-value">—</strong></article>
+    <article class="summary-card active"><span class="summary-label">Active</span><strong id="summary-active" class="summary-value">—</strong></article>
+    <article class="summary-card success"><span class="summary-label">Successful</span><strong id="summary-success" class="summary-value">—</strong></article>
+    <article class="summary-card failed"><span class="summary-label">Failed or interrupted</span><strong id="summary-failed" class="summary-value">—</strong></article>
+  </section>
+  <div class="run-workbench">
+    <section class="panel" aria-labelledby="runs-title">
+      <div class="panel-heading">
+        <h2 id="runs-title">Run history</h2>
+        <small id="updated" class="updated">Connecting...</small>
+      </div>
+      <div class="list-tools">
+        <label class="sr-only" for="search">Search runs</label>
+        <input id="search" class="search" type="search" placeholder="Search target, workspace, or ID..." autocomplete="off">
+        <div class="filters" role="group" aria-label="Filter runs">
+          <button class="filter selected" type="button" data-filter="all" aria-pressed="true">All</button>
+          <button class="filter" type="button" data-filter="active" aria-pressed="false">Active</button>
+          <button class="filter" type="button" data-filter="failed" aria-pressed="false">Failed</button>
+          <button class="filter" type="button" data-filter="success" aria-pressed="false">Successful</button>
+        </div>
+      </div>
+      <div id="runs" class="run-list"><p class="empty">Loading recent runs...</p></div>
+    </section>
+    <section class="panel" aria-labelledby="detail-panel-title">
+      <div class="panel-heading">
+        <h2 id="detail-panel-title">Run session</h2>
+        <span id="run-state"></span>
+      </div>
+      <div id="detail" class="content">
+        <div class="empty"><strong>Select a run</strong>Task status and logs will appear here.</div>
+      </div>
+      <div id="activity" class="content" hidden>
+        <div class="activity-toolbar" role="group" aria-label="Run session view">
+          <button class="filter selected" type="button" data-activity="timeline" aria-pressed="true">Timeline</button>
+          <button class="filter" type="button" data-activity="tasks" aria-pressed="false">Tasks</button>
+        </div>
+        <div id="activity-content" class="section-heading"></div>
+        <div id="activity-list"></div>
+      </div>
+    </section>
+    <section class="panel run-inspector" aria-labelledby="inspector-title">
+      <div class="panel-heading"><h2 id="inspector-title">Task inspector</h2></div>
+      <div id="inspect-controls" class="inspect-controls" hidden>
+        <label for="inspect-task" class="workspace-label">TASK</label>
+        <select id="inspect-task" class="revision-select"></select>
+      </div>
+      <div id="task-inspector" class="inspect-content">
+        <div class="empty"><strong>No task selected</strong>Choose a task to inspect its details and output.</div>
+      </div>
+      <div id="log-panel" class="inspect-content" hidden>
+        <div class="log-head">
+          <h3 id="log-title">Output</h3>
+          <label class="follow-log"><input id="follow-log" type="checkbox" checked> Follow</label>
+        </div>
+        <p id="log-hint" class="log-hint" hidden></p>
+        <pre id="task-log" tabindex="0" aria-label="Task log output"></pre>
+      </div>
+    </section>
+  </div>
+  </div>
+  <div id="page-workflows" hidden>
+    <section class="page-heading">
+      <div><p class="eyebrow">Workspace library</p><h1>Workflows</h1><p class="subtitle">Browse registered workflows and their revision history.</p></div>
+      <button id="refresh-workflows" class="refresh-button" type="button"><span class="refresh-icon" aria-hidden="true">&#8635;</span> Refresh</button>
+    </section>
+    <form id="workspace-form" class="workspace-form">
+      <label class="workspace-label" for="workspace-path">WORKSPACE</label>
+      <input id="workspace-path" class="workspace-input" placeholder="Absolute workspace path" autocomplete="off" required>
+      <button class="workspace-button" type="submit">Open workspace</button>
+    </form>
+    <div id="workflow-error" class="error" role="alert" hidden></div>
+    <div class="workbench-grid">
+      <section class="panel" aria-labelledby="workflow-list-title">
+        <div class="panel-heading"><h2 id="workflow-list-title">Registered workflows</h2><span id="workflow-count" class="updated"></span></div>
+        <div id="workflows" class="workflow-list"><div class="empty"><strong>Choose a workspace</strong>Enter its path to browse workflows.</div></div>
+      </section>
+      <section class="panel" aria-labelledby="workflow-detail-title">
+        <div class="panel-heading"><h2 id="workflow-detail-title">Workflow details</h2><select id="revision-select" class="revision-select" aria-label="Workflow revision" hidden></select></div>
+        <div id="workflow-detail" class="content"><div class="empty"><strong>Select a workflow</strong>Its source and revisions will appear here.</div></div>
+      </section>
+    </div>
+  </div>
+  <div id="page-environment" hidden>
+    <section class="page-heading">
+      <div><p class="eyebrow">Local system</p><h1>Environment</h1><p class="subtitle">Inspect the server and its available tools.</p></div>
+      <button id="refresh-environment" class="refresh-button" type="button"><span class="refresh-icon" aria-hidden="true">&#8635;</span> Refresh</button>
+    </section>
+    <div id="environment-error" class="error" role="alert" hidden></div>
+    <div id="environment-content"><div class="empty">Loading environment...</div></div>
   </div>
 </main>
+</div>
+</div>
 <script>
   let selectedRun = null, selectedTask = null, busy = false, listKey = "", detailKey = "";
+  let snapshot = null, activityView = "timeline", runRequest = 0, logRequest = 0;
+  let latestRuns = [], activeFilter = "all";
   const $ = id => document.getElementById(id);
-  const el = (tag, text, cls) => { const node = document.createElement(tag); if (text != null) node.textContent = text; if (cls) node.className = cls; return node; };
+  const el = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
   const badge = state => el("span", state, "badge " + state);
   const time = value => value ? new Date(value).toLocaleString() : "—";
+  const duration = (start, end) => {
+    const from = Date.parse(start || "");
+    const parsedEnd = end ? Date.parse(end) : Date.now();
+    const to = Number.isFinite(parsedEnd) ? parsedEnd : Date.now();
+    if (!Number.isFinite(from)) return "—";
+    const seconds = Math.max(0, Math.floor((to - from) / 1000));
+    if (seconds < 60) return `${seconds}s`;
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
+    return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  };
+  const isActive = state => ["PENDING", "RUNNING", "READY"].includes(state);
+  const isFailed = state => ["FAILED", "INTERRUPTED"].includes(state);
+  const isComplete = state => ["SUCCESS", "FAILED", "SKIPPED", "CANCELLED", "INTERRUPTED"].includes(state);
+
   async function get(path) {
     const response = await fetch(path, {cache: "no-store"});
     if (!response.ok) {
@@ -64,77 +507,582 @@
     }
     return response.json();
   }
+
+  function filteredRuns() {
+    const query = $("search").value.trim().toLowerCase();
+    return latestRuns.filter(item => {
+      const state = item.run.state;
+      const matchesFilter = activeFilter === "all"
+        || (activeFilter === "active" && isActive(state))
+        || (activeFilter === "failed" && isFailed(state))
+        || (activeFilter === "success" && state === "SUCCESS");
+      const haystack = [item.run.target, item.run.id, item.workspace, state].join(" ").toLowerCase();
+      return matchesFilter && (!query || haystack.includes(query));
+    });
+  }
+
+  function renderSummary() {
+    $("summary-total").textContent = latestRuns.length;
+    $("summary-active").textContent = latestRuns.filter(item => isActive(item.run.state)).length;
+    $("summary-success").textContent = latestRuns.filter(item => item.run.state === "SUCCESS").length;
+    $("summary-failed").textContent = latestRuns.filter(item => isFailed(item.run.state)).length;
+  }
+
+  function renderList() {
+    const items = filteredRuns();
+    const list = $("runs");
+    const nextListKey = JSON.stringify([items, selectedRun, activeFilter, $("search").value]);
+    const listScroll = list.scrollTop;
+    if (nextListKey === listKey) return;
+    const focused = list.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+    list.replaceChildren();
+    if (!items.length) {
+      const empty = el("div", null, "empty");
+      empty.append(
+        el("strong", latestRuns.length ? "No matching runs" : "No runs yet"),
+        el("span", latestRuns.length
+          ? "Try another filter or search term."
+          : "Start a workflow and its runs will appear here."));
+      list.append(empty);
+    }
+    const groups = new Map();
+    for (const item of items) {
+      if (!groups.has(item.workspace)) {
+        const group = el("section", null, "run-group");
+        const name = el("h3", item.workspace.split(/[\\/]/).filter(Boolean).at(-1) || item.workspace);
+        name.title = item.workspace;
+        group.append(name);
+        list.append(group);
+        groups.set(item.workspace, group);
+      }
+      const run = item.run;
+      const button = el("button", null, "run" + (run.id === selectedRun ? " selected" : ""));
+      button.type = "button";
+      button.dataset.focus = "run:" + run.id;
+      button.setAttribute("aria-pressed", String(run.id === selectedRun));
+      const top = el("div", null, "run-top");
+      top.append(el("span", run.target, "run-target"), badge(run.state));
+      button.append(top);
+      const foot = el("div", null, "run-foot");
+      foot.append(el("span", time(run.startedAt || run.queuedAt)), el("span", run.id.slice(0, 8)));
+      button.append(foot);
+      button.onclick = () => {
+        if (!selectRun(run.id)) return;
+        renderList();
+        renderRun().catch(showError);
+      };
+      groups.get(item.workspace).append(button);
+    }
+    listKey = nextListKey;
+    list.scrollTop = listScroll;
+    if (focused) [...list.querySelectorAll("[data-focus]")].find(node => node.dataset.focus === focused)?.focus({preventScroll: true});
+  }
+
+  function selectRun(id) {
+    if (id === selectedRun) return false;
+    selectedRun = id;
+    selectedTask = null;
+    snapshot = null;
+    detailKey = "";
+    logRequest++;
+    $("run-state").replaceChildren();
+    $("activity").hidden = true;
+    $("detail").replaceChildren(id
+      ? placeholder("Loading run", "Reading the latest snapshot...")
+      : placeholder("Select a run", "Task activity will appear here."));
+    renderInspector();
+    return true;
+  }
+
+  async function renderRun() {
+    const runId = selectedRun;
+    if (!runId) return;
+    const request = ++runRequest;
+    let observed;
+    try {
+      observed = await get("/api/runs/" + encodeURIComponent(runId));
+    } catch (error) {
+      if (request === runRequest && runId === selectedRun) throw error;
+      return;
+    }
+    if (request !== runRequest || runId !== selectedRun) return;
+    const nextDetailKey = JSON.stringify(observed);
+    if (nextDetailKey !== detailKey) {
+      detailKey = nextDetailKey;
+      snapshot = observed.snapshot;
+      if (!snapshot.tasks.some(task => task.name === selectedTask)) selectedTask = null;
+      renderSnapshot(observed);
+      renderActivity();
+      renderInspector();
+    }
+    await loadTaskLog();
+  }
+
+  function renderSnapshot({snapshot: run, warning}) {
+    $("run-state").replaceChildren(badge(run.state));
+    const detail = $("detail");
+    detail.replaceChildren();
+    const heading = el("div", null, "detail-top");
+    const title = el("div");
+    title.append(el("h2", run.target), el("div", "Run " + run.id, "detail-target"));
+    heading.append(title);
+    const browse = el("button", "Browse workflows", "workspace-button");
+    browse.type = "button";
+    browse.onclick = () => {
+      openWorkspace(run.workspace);
+      showPage("workflows");
+    };
+    heading.append(browse);
+    detail.append(heading);
+
+    const meta = el("div", null, "run-meta");
+    const metrics = [
+      ["Workspace", run.workspace],
+      ["Started", time(run.startedAt)],
+      ["Duration", duration(run.startedAt, run.finishedAt)],
+      ["Concurrency", run.parallelism]
+    ];
+    for (const [label, value] of metrics) {
+      const card = el("div", null, "meta-card");
+      card.append(el("span", label, "meta-label"));
+      const valueNode = el("span", value, "meta-value");
+      valueNode.title = value;
+      card.append(valueNode);
+      meta.append(card);
+    }
+    detail.append(meta);
+    if (warning) detail.append(el("p", warning, "warning"));
+
+    const tasks = run.tasks;
+    const completed = tasks.filter(item => isComplete(item.state) || item.state === "READY").length;
+    const progress = tasks.length ? Math.round(completed / tasks.length * 100) : 0;
+    const taskHeading = el("div", null, "section-heading");
+    taskHeading.append(el("h3", "Tasks"), el("span", `${completed} of ${tasks.length} complete`, "section-note"));
+    detail.append(taskHeading);
+    const track = el("div", null, "progress-track");
+    track.setAttribute("role", "progressbar");
+    track.setAttribute("aria-label", "Task completion");
+    track.setAttribute("aria-valuemin", "0");
+    track.setAttribute("aria-valuemax", "100");
+    track.setAttribute("aria-valuenow", String(progress));
+    const value = el("div", null, "progress-value");
+    value.style.width = progress + "%";
+    track.append(value);
+    detail.append(track);
+    $("activity").hidden = false;
+  }
+
+  function timeline(run) {
+    const events = [];
+    const add = (value, label, state, task) => {
+      const timestamp = Date.parse(value);
+      if (Number.isFinite(timestamp)) events.push({value, timestamp, label, state, task});
+    };
+    add(run.startedAt, "Run started");
+    for (const task of run.tasks) {
+      add(task.startedAt, "Started", "RUNNING", task);
+      add(task.finishedAt, task.state === "READY" ? "Daemon ready" : "Task " + task.state.toLowerCase(), task.state, task);
+    }
+    add(run.finishedAt, "Run " + run.state.toLowerCase(), run.state);
+    return events.sort((left, right) => left.timestamp - right.timestamp);
+  }
+
+  function renderActivity() {
+    if (!snapshot) return;
+    const timelineView = activityView === "timeline";
+    const entries = timelineView ? timeline(snapshot) : snapshot.tasks.map(task => ({
+      task, state: task.state, label: task.needs.length ? "Needs " + task.needs.join(", ") : "No dependencies"
+    }));
+    $("activity-content").replaceChildren(el("h3", timelineView ? "Execution timeline" : "All tasks"),
+      el("span", `${entries.length} ${timelineView ? "events" : "tasks"}`, "section-note"));
+    const host = $("activity-list");
+    const focused = host.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+    const list = el(timelineView ? "ol" : "ul", null, "activity-list");
+    for (const [index, entry] of entries.entries()) {
+      const row = el("li", null, `activity-item ${entry.state || ""}`);
+      const picked = entry.task && entry.task.name === selectedTask;
+      const card = el(entry.task ? "button" : "div", null, "activity-card" + (picked ? " selected" : ""));
+      if (entry.task) {
+        card.type = "button";
+        card.dataset.task = entry.task.name;
+        card.dataset.focus = `${entry.task.name}:${entry.value || index}:${entry.label}`;
+        card.setAttribute("aria-pressed", String(picked));
+        card.onclick = () => inspectTask(entry.task.name);
+      }
+      const copy = el("span", null, "activity-copy");
+      copy.append(el("strong", entry.task?.name || entry.label));
+      if (entry.task || entry.value) {
+        copy.append(el("small", [entry.task && entry.label, entry.value && time(entry.value)].filter(Boolean).join(" · ")));
+      }
+      card.append(copy);
+      if (entry.state) card.append(badge(entry.state));
+      row.append(card);
+      list.append(row);
+    }
+    host.replaceChildren(entries.length ? list : placeholder("Nothing to show yet",
+      timelineView ? "Recorded task activity will appear here." : "This run has no task records."));
+    if (focused) [...host.querySelectorAll("[data-focus]")].find(node => node.dataset.focus === focused)?.focus({preventScroll: true});
+  }
+
+  function renderInspector() {
+    const tasks = snapshot?.tasks || [];
+    const task = tasks.find(item => item.name === selectedTask);
+    const select = $("inspect-task");
+    const options = tasks.map(item => item.name);
+    if (select.dataset.options !== JSON.stringify(options)) {
+      select.replaceChildren(new Option("Select a task", ""), ...options.map(name => new Option(name, name)));
+      select.dataset.options = JSON.stringify(options);
+    }
+    select.value = task?.name || "";
+    $("inspect-controls").hidden = !tasks.length;
+    const panel = $("log-panel");
+    const key = task ? JSON.stringify([selectedRun, task.name]) : "";
+    if (panel.dataset.task !== key) {
+      panel.dataset.task = key;
+      $("task-log").textContent = task ? "Loading output..." : "";
+      $("log-hint").hidden = true;
+    }
+    panel.hidden = !task;
+    const inspector = $("task-inspector");
+    if (!task) {
+      inspector.replaceChildren(placeholder("No task selected", "Choose a task to inspect its details and output."));
+      return;
+    }
+    const heading = el("div", null, "run-top");
+    heading.append(el("h2", task.name, "detail-target"), badge(task.state));
+    inspector.replaceChildren(heading, el("p", task.needs.length
+      ? "Depends on: " + task.needs.join(", ") : "No dependencies", "detail-target"));
+    if (task.startedAt) inspector.append(el("div", "Started: " + time(task.startedAt), "detail-target"));
+    if (task.finishedAt) inspector.append(el("div", "Finished: " + time(task.finishedAt), "detail-target"));
+    if (task.exitCode != null) inspector.append(el("div", "Exit code: " + task.exitCode, "detail-target"));
+    if (task.daemonHealth) inspector.append(el("div", "Daemon health: " + task.daemonHealth, "detail-target"));
+    if (task.error) inspector.append(el("p", task.error, "warning"));
+    if (task.daemonError) inspector.append(el("p", task.daemonError, "warning"));
+    $("log-title").textContent = "Output · " + task.name;
+  }
+
+  function inspectTask(name) {
+    if (name === selectedTask) return;
+    selectedTask = name;
+    for (const card of $("activity-list").querySelectorAll("[data-task]")) {
+      const picked = card.dataset.task === name;
+      card.classList.toggle("selected", picked);
+      card.setAttribute("aria-pressed", String(picked));
+    }
+    renderInspector();
+    loadTaskLog();
+  }
+
+  async function loadTaskLog() {
+    const request = ++logRequest;
+    const runId = selectedRun, task = selectedTask;
+    if (!runId || !task) return;
+    const hint = $("log-hint");
+    try {
+      const log = await get(`/api/runs/${encodeURIComponent(runId)}/logs/${encodeURIComponent(task)}`);
+      if (request !== logRequest || runId !== selectedRun || task !== selectedTask) return;
+      const output = $("task-log");
+      const text = log.text || "No output yet.";
+      if (text !== output.textContent) {
+        const scroll = output.scrollTop;
+        output.textContent = text;
+        output.scrollTop = $("follow-log").checked ? output.scrollHeight : scroll;
+      }
+      hint.textContent = "Showing the most recent 64 KiB of output.";
+      hint.hidden = !log.truncated;
+    } catch (error) {
+      if (request !== logRequest || runId !== selectedRun || task !== selectedTask) return;
+      hint.textContent = "Could not load output: " + error.message;
+      hint.hidden = false;
+      if ($("task-log").textContent === "Loading output...") $("task-log").textContent = "";
+    }
+  }
+
+  function showError(error) {
+    $("error").textContent = error.message || String(error);
+    $("error").hidden = false;
+  }
+
   async function refresh() {
     if (busy) return;
     busy = true;
     try {
       const data = await get("/api/runs");
-      if (!data.runs.some(item => item.run.id === selectedRun)) { selectedRun = data.runs[0]?.run.id || null; selectedTask = null; }
-      const list = $("runs");
-      const nextListKey = JSON.stringify([data.runs, selectedRun]);
-      const listScroll = list.scrollTop;
-      const focus = document.activeElement?.dataset.focus;
-      if (nextListKey !== listKey) {
-        list.replaceChildren();
-        if (!data.runs.length) list.append(el("p", "No server runs yet.", "empty"));
-        for (const item of data.runs) {
-          const button = el("button", null, "run" + (item.run.id === selectedRun ? " selected" : ""));
-          button.dataset.focus = "run:" + item.run.id;
-          const top = el("div", null, "run-top");
-          top.append(el("strong", item.run.target), badge(item.run.state));
-          button.append(top, el("small", item.workspace), el("small", time(item.run.startedAt)));
-          button.onclick = () => { selectedRun = item.run.id; selectedTask = null; refresh(); };
-          list.append(button);
-        }
-        listKey = nextListKey;
-      }
-      list.scrollTop = listScroll;
-      if (selectedRun) await renderRun();
-      else { detailKey = ""; $("run-state").replaceChildren(); $("detail").replaceChildren(el("p", "No run selected.", "empty")); }
-      if (focus) Array.from(document.querySelectorAll("[data-focus]")).find(node => node.dataset.focus === focus)?.focus({preventScroll: true});
+      latestRuns = data.runs || [];
+      renderSummary();
+      updateVisibleRuns();
+      await renderRun();
       $("error").hidden = true;
       $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
     } catch (error) {
-      $("error").textContent = error.message; $("error").hidden = false;
+      showError(error);
       $("updated").textContent = "Refresh failed";
-    } finally { busy = false; }
-  }
-  async function renderRun() {
-    const runId = selectedRun, taskName = selectedTask;
-    const observed = await get("/api/runs/" + encodeURIComponent(runId));
-    const run = observed.snapshot;
-    const log = taskName ? await get("/api/runs/" + encodeURIComponent(runId) + "/logs/" + encodeURIComponent(taskName)) : null;
-    if (runId !== selectedRun || taskName !== selectedTask) return;
-    const nextDetailKey = JSON.stringify([observed, taskName, log]);
-    if (nextDetailKey === detailKey) return;
-    detailKey = nextDetailKey;
-    $("run-state").replaceChildren(badge(run.state));
-    const detail = $("detail");
-    const previousLog = detail.querySelector("pre");
-    const logScroll = previousLog?.scrollTop || 0;
-    detail.replaceChildren();
-    detail.append(el("h2", run.target));
-    const meta = el("div", null, "meta");
-    meta.append(el("span", run.workspace), el("span", "Started: " + time(run.startedAt)), el("span", "Run: " + run.id));
-    detail.append(meta);
-    if (observed.warning) detail.append(el("p", observed.warning, "error"));
-    detail.append(el("h2", "Tasks"));
-    for (const task of run.tasks) {
-      const button = el("button", null, "task" + (task.name === selectedTask ? " selected" : ""));
-      button.dataset.focus = "task:" + task.name;
-      button.append(el("span", task.name, "name"), badge(task.state));
-      button.onclick = () => { selectedTask = task.name; refresh(); };
-      detail.append(button);
-    }
-    if (selectedTask) {
-      detail.append(el("h2", "Log · " + selectedTask));
-      if (log.truncated) detail.append(el("p", "Showing the last 64 KiB.", "muted"));
-      const output = el("pre", log.text || "No output yet.");
-      detail.append(output);
-      output.scrollTop = logScroll;
+    } finally {
+      busy = false;
     }
   }
-  refresh(); setInterval(refresh, 2000);
+
+  function updateVisibleRuns() {
+    const visible = filteredRuns();
+    const changed = !visible.some(item => item.run.id === selectedRun)
+      && selectRun(visible[0]?.run.id || null);
+    renderList();
+    return changed;
+  }
+
+  document.querySelectorAll("[data-filter]").forEach(button => {
+    button.addEventListener("click", () => {
+      activeFilter = button.dataset.filter;
+      document.querySelectorAll("[data-filter]").forEach(filter => {
+        const selected = filter === button;
+        filter.classList.toggle("selected", selected);
+        filter.setAttribute("aria-pressed", String(selected));
+      });
+      if (updateVisibleRuns()) renderRun().catch(showError);
+    });
+  });
+  $("search").addEventListener("input", () => {
+    if (updateVisibleRuns()) renderRun().catch(showError);
+  });
+  $("refresh-button").addEventListener("click", refresh);
+  const activityButtons = document.querySelectorAll("[data-activity]");
+  for (const button of activityButtons) {
+    button.addEventListener("click", () => {
+      activityView = button.dataset.activity;
+      for (const tab of activityButtons) {
+        const selected = tab === button;
+        tab.classList.toggle("selected", selected);
+        tab.setAttribute("aria-pressed", String(selected));
+      }
+      renderActivity();
+    });
+  }
+  $("inspect-task").addEventListener("change", event => inspectTask(event.target.value || null));
+  $("follow-log").addEventListener("change", event => {
+    if (event.target.checked) $("task-log").scrollTop = $("task-log").scrollHeight;
+  });
+
+  let page = "runs", workspace = "", workflowId = null, workflowRevision = null;
+  let workflowRequest = 0, workflowDetailRequest = 0, environmentRequest = 0;
+
+  function pageError(id, error) {
+    $(id).textContent = error.message || String(error);
+    $(id).hidden = false;
+  }
+
+  function placeholder(title, description) {
+    const node = el("div", null, "empty");
+    node.append(el("strong", title), el("span", description));
+    return node;
+  }
+
+  function showPage(name) {
+    page = name;
+    for (const button of document.querySelectorAll("[data-page]")) {
+      const selected = button.dataset.page === name;
+      button.classList.toggle("selected", selected);
+      if (selected) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+      $("page-" + button.dataset.page).hidden = !selected;
+    }
+    $("page-label").textContent = name === "runs" ? "Runs" : name === "workflows" ? "Workflows" : "Environment";
+    if (name === "runs") refresh();
+    if (name === "workflows" && workspace) loadWorkflows();
+    if (name === "environment") loadEnvironment();
+  }
+
+  function workflowPath(id) {
+    return "/api/workflows/" + encodeURIComponent(id) + "?workspace=" + encodeURIComponent(workspace);
+  }
+
+  function openWorkspace(value) {
+    if (value !== workspace) {
+      workspace = value;
+      workflowId = null;
+      workflowRevision = null;
+    }
+    $("workspace-path").value = value;
+  }
+
+  function clearWorkflowDetail(title, description) {
+    workflowDetailRequest++;
+    $("revision-select").hidden = true;
+    $("workflow-detail").replaceChildren(placeholder(title, description));
+  }
+
+  async function loadWorkflows() {
+    const requestedWorkspace = workspace;
+    if (!requestedWorkspace) {
+      $("workflow-error").hidden = true;
+      $("workflows").replaceChildren(placeholder("Choose a workspace", "Enter its path to browse workflows."));
+      clearWorkflowDetail("Select a workflow", "Its source and revisions will appear here.");
+      return;
+    }
+    const request = ++workflowRequest;
+    workflowDetailRequest++;
+    $("workflow-error").hidden = true;
+    $("workflows").replaceChildren(el("div", "Loading workflows...", "empty"));
+    $("workflow-count").textContent = "";
+    clearWorkflowDetail("Loading workflows", "Please wait.");
+    try {
+      const data = await get("/api/workflows?workspace=" + encodeURIComponent(requestedWorkspace));
+      if (request !== workflowRequest || requestedWorkspace !== workspace) return;
+      const workflows = data.workflows || [];
+      if (!workflows.some(item => item.id === workflowId)) {
+        workflowId = workflows[0]?.id || null;
+        workflowRevision = null;
+      }
+      $("workflow-count").textContent = workflows.length + (workflows.length === 1 ? " workflow" : " workflows");
+      const list = $("workflows");
+      list.replaceChildren();
+      if (!workflows.length) list.append(placeholder("No registered workflows", "Push a workflow from the CLI to see it here."));
+      for (const item of workflows) {
+        const button = el("button", null, "workflow-item" + (item.id === workflowId ? " selected" : ""));
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(item.id === workflowId));
+        button.append(el("span", item.name || item.id, "workflow-name"),
+          el("span", item.id + " · revision " + item.revision, "workflow-sub"),
+          el("span", "Updated " + time(item.updatedAt), "workflow-sub"));
+        button.onclick = () => {
+          workflowId = item.id;
+          workflowRevision = null;
+          for (const other of list.querySelectorAll(".workflow-item")) {
+            const selected = other === button;
+            other.classList.toggle("selected", selected);
+            other.setAttribute("aria-pressed", String(selected));
+          }
+          loadWorkflowDetail();
+        };
+        list.append(button);
+      }
+      if (workflowId) await loadWorkflowDetail();
+      else clearWorkflowDetail("Select a workflow", "Its source and revisions will appear here.");
+    } catch (error) {
+      if (request !== workflowRequest || requestedWorkspace !== workspace) return;
+      $("workflows").replaceChildren(placeholder("Could not load workflows", "Check the workspace path and try again."));
+      clearWorkflowDetail("No workflow selected", "Choose a valid workspace to continue.");
+      pageError("workflow-error", error);
+    }
+  }
+
+  async function loadWorkflowDetail() {
+    if (!workflowId || !workspace) return;
+    const id = workflowId, requestedWorkspace = workspace, revision = workflowRevision;
+    const request = ++workflowDetailRequest;
+    $("workflow-error").hidden = true;
+    $("workflow-detail").replaceChildren(el("div", "Loading workflow...", "empty"));
+    $("revision-select").hidden = true;
+    try {
+      const base = workflowPath(id);
+      const revisionPath = "/api/workflows/" + encodeURIComponent(id) + "/revisions?workspace=" + encodeURIComponent(requestedWorkspace);
+      const [data, history] = await Promise.all([
+        get(base + (revision == null ? "" : "&revision=" + encodeURIComponent(revision))),
+        get(revisionPath)
+      ]);
+      if (request !== workflowDetailRequest || id !== workflowId || requestedWorkspace !== workspace || revision !== workflowRevision) return;
+      const workflow = data.workflow;
+      const select = $("revision-select");
+      select.replaceChildren();
+      const latest = el("option", "Latest · r" + (history.revisions?.[0]?.revision ?? workflow.revision));
+      latest.value = "";
+      select.append(latest);
+      for (const item of history.revisions || []) {
+        const option = el("option", "Revision " + item.revision + " · " + time(item.createdAt));
+        option.value = String(item.revision);
+        select.append(option);
+      }
+      select.value = revision == null ? "" : String(revision);
+      select.hidden = false;
+      const detail = $("workflow-detail");
+      detail.replaceChildren();
+      detail.append(el("h2", workflow.name || id));
+      const description = el("div", "Revision " + workflow.revision + " · " + requestedWorkspace, "detail-target");
+      detail.append(description);
+      const heading = el("div", null, "section-heading");
+      heading.append(el("h3", "Workflow source"), el("span", "Read only", "section-note"));
+      detail.append(heading);
+      const source = el("pre", workflow.content || "", "workflow-content");
+      source.setAttribute("aria-label", "Workflow source");
+      detail.append(source);
+    } catch (error) {
+      if (request !== workflowDetailRequest || id !== workflowId || requestedWorkspace !== workspace) return;
+      clearWorkflowDetail("Could not load workflow", "Try refreshing the workspace.");
+      pageError("workflow-error", error);
+    }
+  }
+
+  async function loadEnvironment() {
+    const request = ++environmentRequest;
+    $("environment-error").hidden = true;
+    $("environment-content").replaceChildren(el("div", "Loading environment...", "empty"));
+    try {
+      const [health, doctor] = await Promise.all([get("/api/health"), get("/api/doctor")]);
+      if (request !== environmentRequest) return;
+      const content = $("environment-content");
+      content.replaceChildren();
+      if (doctor.error) content.append(el("p", doctor.error, "warning"));
+      const cards = el("div", null, "environment-grid");
+      const fields = [
+        ["Operating system", doctor.environment?.os || "Unavailable"],
+        ["Java", doctor.environment?.java || "Unavailable"],
+        ["Bash", doctor.environment?.bash || "Unavailable"],
+        ["Server version", health.version || "Unknown"],
+        ["Server PID", health.pid],
+        ["Default workspace", health.directory || "Unknown"]
+      ];
+      for (const [label, value] of fields) {
+        const card = el("div", null, "environment-card");
+        card.append(el("span", label, "summary-label"), el("strong", value == null ? "—" : String(value)));
+        cards.append(card);
+      }
+      content.append(cards);
+      const panel = el("section", null, "panel");
+      const heading = el("div", null, "panel-heading");
+      heading.append(el("h2", "Available tools"), el("span", (doctor.tools || []).length + " checked", "updated"));
+      panel.append(heading);
+      for (const tool of doctor.tools || []) {
+        const row = el("div", null, "tool-row");
+        const info = el("div");
+        info.append(el("div", tool.name, "tool-name"), el("div", tool.location || "Not found", "tool-location"));
+        row.append(info, badge(tool.available ? "SUCCESS" : "SKIPPED"));
+        panel.append(row);
+      }
+      if (!doctor.tools?.length) panel.append(placeholder("No tools to display", "The environment report is unavailable."));
+      content.append(panel);
+    } catch (error) {
+      if (request !== environmentRequest) return;
+      $("environment-content").replaceChildren(placeholder("Environment unavailable", "Try again when the server is reachable."));
+      pageError("environment-error", error);
+    }
+  }
+
+  for (const button of document.querySelectorAll("[data-page]")) {
+    button.addEventListener("click", () => showPage(button.dataset.page));
+  }
+  $("workspace-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const value = $("workspace-path").value.trim();
+    if (!value) return;
+    openWorkspace(value);
+    loadWorkflows();
+  });
+  $("revision-select").addEventListener("change", event => {
+    workflowRevision = event.target.value || null;
+    loadWorkflowDetail();
+  });
+  $("refresh-workflows").addEventListener("click", loadWorkflows);
+  $("refresh-environment").addEventListener("click", loadEnvironment);
+  get("/api/health").then(health => {
+    if (!workspace && !$("workspace-path").value && health.directory) {
+      workspace = health.directory;
+      $("workspace-path").value = workspace;
+      if (page === "workflows") loadWorkflows();
+    }
+  }).catch(() => {});
+  refresh();
+  setInterval(() => {
+    if (page === "runs" && !document.hidden) refresh();
+  }, 2000);
 </script>
 </body>
 </html>

@@ -15,7 +15,7 @@
 | 项 | 内容 |
 |---|---|
 | 端点 | `GET /api/health`、`GET /api/doctor` |
-| 认证 | 启动 token 换 HttpOnly Cookie（浏览器）；`X-Devpulse-Client` 头（CLI）；Host 校验防 DNS rebinding |
+| 认证 | 默认由启动 token 换 HttpOnly Cookie（浏览器）；`X-Devpulse-Client` 头（CLI）；Host 校验防 DNS rebinding |
 | Host 校验 | 只接受 `127.0.0.1:<port>`、`localhost:<port>`、`[::1]:<port>` |
 | 端口 | 默认 **12580**；被占用时报错并提示 `--port` |
 | 状态文件 | `{pid, port, bootId, version, startedAt}`，`devpulse server status` 读取 |
@@ -26,6 +26,19 @@
 通过启动时打印的 token URL 打开本地看板，可查看服务端提交的最近 100 次运行、
 任务状态和日志尾部；页面每两秒刷新。看板是只读的，不提供启动或停止按钮。
 日志单次最多返回末尾 64 KiB。
+
+运行历史按工作区分组。选择一次运行后，可在时间线中查看已记录的开始与结束时间，
+或切换到任务列表查看尚未启动的任务。选择任务可查看依赖、退出信息和输出；
+启用“Follow”时，日志更新后自动滚动到底部。
+
+工作台还提供工作流与环境页面：在工作流页面输入工作区路径，可浏览已注册的工作流、
+源文件和版本历史；环境页面展示服务端信息与工具盘点。工作流和环境数据可手动刷新，
+所有页面均为只读，不支持从页面提交任务或修改工作流。
+
+默认情况下，浏览器需要启动 token。使用 `devpulse server start --no-browser-auth`
+可关闭随机 token 与浏览器认证，直接访问根 URL。此选项会让本机进程无需凭证即可调用
+所有服务端 API；仅建议在可信的单用户开发机上使用。服务仍只绑定回环地址，并拒绝
+跨源浏览器请求。
 
 `POST /api/runs` 接受 JSON：`directory` 为工作区绝对路径，`workflow` 为工作流
 文件路径（绝对路径或相对于工作区），`jobs` 和 `bash` 可选。成功返回 `202`
@@ -54,10 +67,17 @@ CLI 先通过 `POST /api/runs/submissions` 保留提交标识，再通过
 
 ```bash
 devpulse server start        # 后台启动，就绪后返回（默认 12580）
+devpulse server start --no-browser-auth # 禁用浏览器 token（本机 API 无凭证访问）
 devpulse server run          # 前台运行（调试用）
+devpulse server run --no-browser-auth   # 前台运行并禁用浏览器 token
 devpulse server status       # 是否在运行、端口、版本
 devpulse server stop         # 请求停止（SIGTERM）
 ```
+
+开发时可在 IDE 中使用测试类路径运行
+`devpulse-server/src/test/java/io/github/devpulse/server/ServerMainLocal.java`。它复用
+`ServerMain` 的配置、参数和前台生命周期，默认使用 `--no-browser-auth`，因此本机进程
+可无凭证访问全部 API；它使用正常的服务端状态文件和数据库，启动前请确认没有其他实例运行。
 
 ### 原生镜像
 
@@ -92,6 +112,23 @@ Open the token URL printed at startup to view the latest 100 server-submitted ru
 states, and log tails. The page refreshes every two seconds and is read-only: it does not
 offer start or stop buttons. Each log response contains at most the last 64 KiB.
 
+Run history is grouped by workspace. Select a run to see recorded start and finish times
+on its timeline, or switch to the task list to see tasks that have not started yet.
+Select a task to inspect its dependencies, exit information, and output. Enable Follow
+to scroll to the bottom when the log updates.
+
+The workbench also includes workflow and environment pages. Enter a workspace path on the
+workflow page to browse registered workflows, their source, and revision history. The
+environment page shows server information and tool inventory. Workflow and environment
+data can be refreshed manually. All pages are read-only; they cannot submit runs or edit
+workflows.
+
+By default, browsers need the per-boot token. `devpulse server start --no-browser-auth`
+disables the random token and browser authentication, so the dashboard is available at the
+root URL. This also lets local processes call every server API without credentials; use it
+only on a trusted single-user development machine. The server remains loopback-only and
+rejects cross-origin browser requests.
+
 `POST /api/runs` accepts JSON with an absolute workspace `directory`, a `workflow` file
 path (absolute or relative to the workspace), and optional `jobs` and `bash`. It returns
 `202` and a `runId`, or `409` when the workspace already has an active run. The dashboard
@@ -114,6 +151,15 @@ reads incremental output by byte offset, and `GET /api/runs/{id}/completion` ret
 the result. Reservations belong to the current server process and do not survive restart.
 
 The reference project authenticates with zora-sso because it serves multiple users; this version serves one local user, so a loopback bind plus those two checks is the boundary.
+
+### Running locally
+
+For development, run
+`devpulse-server/src/test/java/io/github/devpulse/server/ServerMainLocal.java` in the IDE
+with the test classpath. It uses `ServerMain`'s configuration, arguments, and foreground
+lifecycle. It enables `--no-browser-auth` by default, so local processes can access all APIs
+without credentials. It uses the normal server state file and database, so ensure no other
+instance is running.
 
 ### Native image
 

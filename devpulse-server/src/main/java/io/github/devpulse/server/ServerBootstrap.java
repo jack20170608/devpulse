@@ -67,12 +67,15 @@ public final class ServerBootstrap {
             return Duration.between(startedAt, Instant.now());
         }
 
-        /** The per-boot browser token; printed in the log and used by the cookie flow. */
+        /** The per-boot browser token, or {@code null} when browser authentication is disabled. */
         String token() {
             return token;
         }
 
         String tokenUrl() {
+            if (token == null) {
+                throw new IllegalStateException("Browser authentication is disabled.");
+            }
             return "http://127.0.0.1:" + port() + "/?token=" + token;
         }
 
@@ -89,14 +92,27 @@ public final class ServerBootstrap {
     }
 
     public static Running start(ServerContext context) throws IOException {
+        return start(context, false);
+    }
+
+    public static Running start(ServerContext context, boolean noBrowserAuth) throws IOException {
         var settings = context.settings();
-        var token = SessionTokens.newToken();
+        var token = noBrowserAuth ? null : SessionTokens.newToken();
+        var resources =
+                token == null
+                        ? new Object[] {
+                            new SystemResource(context),
+                            new RunResource(context),
+                            new WorkflowResource(context)
+                        }
+                        : new Object[] {
+                            new SystemResource(context),
+                            new SessionResource(token),
+                            new RunResource(context),
+                            new WorkflowResource(context)
+                        };
         var rest =
-                RestHandlerBuilder.restHandler(
-                                new SystemResource(context),
-                                new SessionResource(token),
-                                new RunResource(context),
-                                new WorkflowResource(context))
+                RestHandlerBuilder.restHandler(resources)
                         .addCustomReader(Json.provider())
                         .addCustomWriter(Json.provider())
                         .addExceptionMapper(ApiException.class, ApiException::response)
@@ -167,26 +183,28 @@ public final class ServerBootstrap {
                                                                                 .build()))
                                                         .build())
                                         .withSecurity(
-                                                List.of(
-                                                        securityRequirementObject()
-                                                                .withRequirements(
-                                                                        Map.of(
-                                                                                "sessionCookie",
-                                                                                List.of()))
-                                                                .build(),
-                                                        securityRequirementObject()
-                                                                .withRequirements(
-                                                                        Map.of(
-                                                                                "clientHeader",
-                                                                                List.of()))
-                                                                .build())));
+                                                noBrowserAuth
+                                                        ? List.of()
+                                                        : List.of(
+                                                                securityRequirementObject()
+                                                                        .withRequirements(
+                                                                                Map.of(
+                                                                                        "sessionCookie",
+                                                                                        List.of()))
+                                                                        .build(),
+                                                                securityRequirementObject()
+                                                                        .withRequirements(
+                                                                                Map.of(
+                                                                                        "clientHeader",
+                                                                                        List.of()))
+                                                                        .build())));
         MuServer server;
         try {
             server =
                     MuServerBuilder.httpServer()
                             .withInterface(settings.host())
                             .withHttpPort(settings.port())
-                            .addHandler(new AuthHandler(token))
+                            .addHandler(new AuthHandler(token, noBrowserAuth))
                             .addHandler(new RootHandler())
                             .addHandler(rest)
                             .start();
@@ -221,10 +239,17 @@ public final class ServerBootstrap {
                 handle.port(),
                 context.bootId(),
                 VERSION);
-        LOGGER.info(
-                "Open {} to authenticate this browser (boot {}).",
-                handle.tokenUrl(),
-                context.bootId());
+        if (noBrowserAuth) {
+            LOGGER.warn(
+                    "Browser authentication is disabled; local processes can access the server API"
+                            + " (boot {}).",
+                    context.bootId());
+        } else {
+            LOGGER.info(
+                    "Open {} to authenticate this browser (boot {}).",
+                    handle.tokenUrl(),
+                    context.bootId());
+        }
         return handle;
     }
 

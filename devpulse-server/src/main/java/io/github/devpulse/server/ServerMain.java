@@ -28,6 +28,7 @@ public final class ServerMain {
         Path configFile = null;
         Integer port = null;
         Path directory = null;
+        boolean noBrowserAuth = false;
         for (var i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--config" -> {
@@ -52,6 +53,7 @@ public final class ServerMain {
                     }
                     directory = Path.of(args[i]);
                 }
+                case "--no-browser-auth" -> noBrowserAuth = true;
                 case "--help", "-h" -> {
                     usage(System.out);
                     return 0;
@@ -70,7 +72,7 @@ public final class ServerMain {
             System.err.println("devpulse-server: " + exception.getMessage());
             return 2;
         }
-        return serve(config);
+        return serve(config, noBrowserAuth);
     }
 
     /**
@@ -79,6 +81,11 @@ public final class ServerMain {
      * <p>Shared with {@code devpulse server run}, so both entry points have one lifecycle.
      */
     public static int serve(AppConfig config) {
+        return serve(config, false);
+    }
+
+    /** Run with the selected browser authentication policy. */
+    public static int serve(AppConfig config, boolean noBrowserAuth) {
         Logging.configure(config.logLevel());
         ServerContext context;
         try {
@@ -90,7 +97,7 @@ public final class ServerMain {
         }
         ServerBootstrap.Running running;
         try {
-            running = ServerBootstrap.start(context);
+            running = ServerBootstrap.start(context, noBrowserAuth);
         } catch (IOException | RuntimeException exception) {
             System.err.println(
                     "devpulse-server: cannot start the server: " + exception.getMessage());
@@ -110,7 +117,14 @@ public final class ServerMain {
                         + " (boot "
                         + running.bootId()
                         + ")");
-        System.out.println("Open " + running.tokenUrl() + " to authenticate this browser.");
+        if (noBrowserAuth) {
+            System.out.println(
+                    "WARNING: Browser authentication is disabled; any local process can access"
+                            + " the server API.");
+            System.out.println("Dashboard: http://127.0.0.1:" + running.port() + "/");
+        } else {
+            System.out.println("Open " + running.tokenUrl() + " to authenticate this browser.");
+        }
         System.out.flush();
         try {
             latch.await();
@@ -137,7 +151,9 @@ public final class ServerMain {
     }
 
     private static void usage(PrintStream out) {
-        out.println("Usage: devpulse-server [--config <path>] [--port <n>] [--directory <path>]");
+        out.println(
+                "Usage: devpulse-server [--config <path>] [--port <n>] [--directory <path>]"
+                        + " [--no-browser-auth]");
         out.println("Normally started by 'devpulse server start' or a service manager.");
     }
 }

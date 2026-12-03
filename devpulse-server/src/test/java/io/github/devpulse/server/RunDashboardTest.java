@@ -58,7 +58,22 @@ class RunDashboardTest {
             assertThat(current).contains("\"state\":\"SUCCESS\"");
             assertThat(read(client, base + "/api/runs/" + id + "/logs/build"))
                     .contains("dashboard-test");
-            assertThat(read(client, base + "/")).contains("Task runs", "Recent runs");
+            var dashboard = read(client, base + "/");
+            assertThat(dashboard)
+                    .contains(
+                            "Execution dashboard",
+                            "Runs in view",
+                            "data-filter=\"active\"",
+                            "Task completion",
+                            "Output · ",
+                            "Run history",
+                            "Execution timeline",
+                            "Task inspector",
+                            "data-page=\"workflows\"",
+                            "data-page=\"environment\"",
+                            "Workflow source",
+                            "Workflow revision");
+            assertThat(dashboard).doesNotContain("type=\"password\"");
             assertThat(read(client, base + "/api/runs/" + id + "/logs/missing"))
                     .contains("TARGET_INVALID");
         }
