@@ -2,6 +2,7 @@ package io.github.devpulse.execution;
 
 import io.github.devpulse.bash.BashShell;
 import io.github.devpulse.bash.BashTaskAdapter;
+import io.github.devpulse.storage.RunStore;
 import io.github.devpulse.storage.model.TaskResult;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -45,6 +46,21 @@ public final class RunService {
             PrintWriter console,
             Consumer<String> onStarted)
             throws IOException, InterruptedException {
+        return execute(
+                shell, directory, target, workflow, plan, concurrency, console, onStarted, null);
+    }
+
+    public static Outcome execute(
+            BashShell shell,
+            Path directory,
+            String target,
+            PlanManifest.WorkflowRef workflow,
+            PulsePlan plan,
+            int concurrency,
+            PrintWriter console,
+            Consumer<String> onStarted,
+            RunStore store)
+            throws IOException, InterruptedException {
         Objects.requireNonNull(shell, "shell");
         Objects.requireNonNull(directory, "directory");
         Objects.requireNonNull(plan, "plan");
@@ -53,7 +69,7 @@ public final class RunService {
 
         var fingerprints = TaskFingerprints.of(plan.tasks(), plan.daemonOptions());
         try (var history =
-                new RunHistory(directory)
+                new RunHistory(directory, store)
                         .begin(
                                 target,
                                 plan.graph(),

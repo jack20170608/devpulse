@@ -29,6 +29,7 @@ import picocli.CommandLine.Spec;
         subcommands = {
             ServerCommand.Start.class,
             ServerCommand.Run.class,
+            ServerSubmitCommand.class,
             ServerCommand.Status.class,
             ServerCommand.Stop.class
         })

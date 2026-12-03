@@ -7,6 +7,7 @@ import static io.muserver.openapi.SecurityRequirementObjectBuilder.securityRequi
 import static io.muserver.openapi.SecuritySchemeObjectBuilder.securitySchemeObject;
 import static io.muserver.openapi.ServerObjectBuilder.serverObject;
 
+import io.github.devpulse.server.api.RunResource;
 import io.github.devpulse.server.api.SessionResource;
 import io.github.devpulse.server.api.SystemResource;
 import io.github.devpulse.server.api.WorkflowResource;
@@ -94,6 +95,7 @@ public final class ServerBootstrap {
                 RestHandlerBuilder.restHandler(
                                 new SystemResource(context),
                                 new SessionResource(token),
+                                new RunResource(context),
                                 new WorkflowResource(context))
                         .addCustomReader(Json.provider())
                         .addCustomWriter(Json.provider())
