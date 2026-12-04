@@ -217,22 +217,24 @@
     .sidebar { display: flex; position: sticky; top: 0; align-self: flex-start; width: 260px; flex: 0 0 260px; min-height: 100vh; max-height: 100vh; overflow-y: auto; flex-direction: column; padding: 21px 14px; border-right: 1px solid #e8e9ed; background: #f7f8fa; }
     .sidebar .brand { padding: 0 8px; font-size: 16px; }
     .sidebar .brand-mark { width: 30px; height: 30px; border: 0; background: #526ddc; color: #fff; }
-    .sidebar-caption { margin: 35px 9px 10px; color: #949aa4; font-size: 10px; font-weight: 700; letter-spacing: .1em; }
-    .nav { display: grid; gap: 4px; }
-    .nav-button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 11px; border: 0; border-radius: 8px; background: transparent; color: #656c78; font-size: 13px; font-weight: 560; text-align: left; }
+    .nav { display: flex; gap: 4px; }
+    .nav-button { padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: #656c78; font-size: 13px; font-weight: 560; text-align: left; }
     .nav-button:hover { background: #eceef2; color: #20232b; }
     .nav-button.selected { background: #e7eaf3; color: #283a8a; }
-    .nav-icon { display: grid; width: 19px; height: 19px; flex: 0 0 auto; place-items: center; font-size: 16px; }
-    .sidebar-footer { margin-top: auto; padding: 18px 9px 0; color: #8c939e; font-size: 11px; line-height: 1.6; }
-    .workspace-sidebar { margin: 24px 0 12px; padding-top: 16px; border-top: 1px solid #e8e9ed; }
+    .system-menu { position: relative; flex: none; margin-top: auto; padding-top: 9px; border-top: 1px solid #e8e9ed; }
+    .system-trigger { display: flex; align-items: center; gap: 9px; width: 100%; }
+    .system-trigger .chevron { margin-left: auto; }
+    .system-trigger[aria-expanded="true"] { background: #e7eaf3; color: #283a8a; }
+    .system-menu-panel { position: absolute; z-index: 3; inset: auto 0 calc(100% + 4px); padding: 5px; border: 1px solid #dfe3ea; border-radius: 9px; background: #fff; box-shadow: 0 8px 24px #17264626; }
+    .system-menu-panel button { display: block; width: 100%; }
+    .workspace-sidebar { min-height: 0; overflow-y: auto; margin: 24px 0 12px; padding: 16px 3px 3px; border-top: 1px solid #e8e9ed; }
     .workspace-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 8px; }
     .workspace-toolbar h2 { color: #596577; font-size: 12px; }
+    .workspace-toolbar-actions { display: flex; gap: 3px; }
     .workspace-icon { width: 27px; height: 27px; flex: 0 0 27px; border: 0; border-radius: 6px; background: transparent; color: #56647a; font-size: 17px; }
     .workspace-icon:hover { background: #e7ebf3; color: #354c9b; }
+    .workspace-icon[aria-pressed="true"], .workspace-icon[aria-expanded="true"] { background: #e9edfb; color: #354c9b; }
     .workspace-sidebar input { width: 100%; padding: 8px; border: 1px solid #dfe3ea; border-radius: 7px; background: #fff; color: #394252; font-size: 12px; }
-    .workspace-sidebar form { display: grid; gap: 7px; margin: 8px 0; }
-    .workspace-sidebar form[hidden] { display: none; }
-    .workspace-sidebar .error { margin: 0; padding: 7px 8px; }
     .workspace-list { display: grid; gap: 3px; margin-top: 7px; }
     .workspace-row { display: flex; align-items: center; min-width: 0; border-radius: 7px; }
     .workspace-row:hover { background: #eef0f4; }
@@ -244,12 +246,38 @@
     .workspace-name, .workspace-path { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .workspace-name { font-size: 12px; font-weight: 650; }
     .workspace-path, .workspace-note { color: #657185; font-size: 11px; }
-    .workspace-note { margin: 8px 4px; }
+    .workspace-note { margin: 8px 4px; overflow-wrap: anywhere; }
+    .workspace-recent { display: grid; gap: 2px; margin: 0 0 5px 16px; padding-left: 6px; border-left: 1px solid #dfe4eb; }
+    .workspace-run { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 7px; border: 0; border-radius: 6px; background: transparent; color: #4a5870; text-align: left; }
+    .workspace-run .workspace-name { flex: 1; font-weight: 500; }
+    .workspace-run:hover, .workspace-run[aria-current="true"] { background: #e9edfb; }
+    .workspace-run .badge { padding: 2px 4px; font-size: 8px; }
+    .workspace-actions { position: fixed; inset: auto; width: min(230px, calc(100vw - 16px)); max-height: calc(100vh - 16px); margin: 0; padding: 5px; border: 1px solid #dfe3ea; border-radius: 9px; background: #fff; box-shadow: 0 8px 24px #17264626; }
+    .workspace-actions button { display: block; width: 100%; }
+    .workspace-actions .workspace-remove { color: #a43043; }
+    .workspace-actions hr { margin: 4px 6px; border: 0; border-top: 1px solid #e8e9ed; }
+    .workspace-name-dialog { max-width: 390px; }
+    .workspace-name-dialog form { display: grid; gap: 10px; }
+    .workspace-picker { width: min(680px, calc(100% - 24px)); height: min(510px, calc(100dvh - 24px)); max-height: none; overflow: hidden; }
+    .workspace-picker[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+    .picker-heading { padding: 16px; border-bottom: 1px solid #e8e9ed; }
+    .picker-heading h2 { margin-bottom: 10px; font-size: 16px; }
+    .picker-location { display: flex; flex-wrap: wrap; gap: 6px; }
+    .picker-location input { flex: 1 1 180px; min-width: 0; width: auto; }
+    .picker-content { min-height: 0; overflow-y: auto; padding: 8px 14px; }
+    .picker-folder { display: flex; width: 100%; align-items: center; gap: 8px; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: #424e60; text-align: left; }
+    .picker-folder:hover { background: #e9edfb; }
+    .picker-folder .workspace-name { flex: 1; }
+    .picker-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid #e8e9ed; }
+    .picker-footer label { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+    .picker-footer .system-dialog-actions { margin-left: auto; }
+    .picker-confirm { background: #27324a; color: #fff; }
+    .picker-confirm:hover { background: #354c9b; color: #fff; }
+    .workspace-picker button:disabled { opacity: .5; cursor: default; }
     .workspace-scope { display: block; max-width: min(36vw, 320px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .shell { min-width: 0; flex: 1; }
     .topbar { min-height: 66px; padding: 0 30px; border-bottom: 1px solid #eceef1; background: #fff; }
-    .topbar-title { display: flex; align-items: center; gap: 9px; color: #555d6b; font-size: 12px; }
-    .topbar-title strong { color: #242832; font-size: 13px; }
+    .topbar-title { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; color: #555d6b; font-size: 12px; }
     .local-state { color: #7d858f; }
     .local-dot { background: #49b98b; box-shadow: none; }
     main { max-width: 1500px; padding: 36px 32px 48px; }
@@ -305,12 +333,21 @@
     .tool-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 18px; border-bottom: 1px solid #eff0f3; }
     .tool-name { color: #343b48; font-size: 12px; font-weight: 600; }
     .tool-location { margin-top: 4px; color: #8f97a3; font-size: 11px; overflow-wrap: anywhere; }
+    .system-dialog { width: min(760px, calc(100% - 24px)); max-height: 85vh; padding: 0; border: 1px solid #e1e4eb; border-radius: 14px; background: #fff; color: #303744; box-shadow: 0 18px 70px #17264642; }
+    .system-dialog::backdrop { background: #17264655; }
+    .system-dialog > .panel-heading { position: sticky; top: 0; z-index: 1; background: #fff; }
+    .system-dialog > .panel-heading h2 { font-size: 16px; }
+    .system-dialog .panel { margin-bottom: 12px; }
+    .system-dialog-content { padding: 16px; }
+    .system-dialog-actions { display: flex; gap: 6px; }
+    .system-dialog h3 { margin: 0; font-size: 13px; }
+    .system-dialog .tool-row > div { min-width: 0; }
+    .setting-name { color: #343b48; font-size: 12px; overflow-wrap: anywhere; }
+    .setting-value { display: block; margin-top: 5px; color: #4a5870; font-size: 12px; overflow-wrap: anywhere; }
     @media (max-width: 800px) {
       .app { display: block; }
       .sidebar { position: static; width: 100%; min-height: 0; max-height: none; padding: 13px 16px; border-right: 0; border-bottom: 1px solid #e8e9ed; }
-      .sidebar-caption, .sidebar-footer { display: none; }
-      .sidebar .nav { display: flex; flex-wrap: wrap; margin-top: 10px; }
-      .workspace-sidebar { margin: 10px 0 0; padding-top: 10px; }
+      .workspace-sidebar { margin: 10px 0; padding-top: 10px; }
       .workspace-list { max-height: 155px; overflow-y: auto; }
       .nav-button { width: auto; justify-content: center; gap: 5px; padding: 7px; }
       .topbar { padding: 0 20px; }
@@ -371,33 +408,38 @@
 <div class="app">
 <aside class="sidebar" aria-label="Workbench navigation">
   <div class="brand"><span class="brand-mark" aria-hidden="true">D</span><span class="brand-name">devpulse</span></div>
-  <p class="sidebar-caption">NAVIGATION</p>
-  <nav class="nav" aria-label="Pages">
-    <button class="nav-button selected" type="button" data-page="runs" aria-current="page" title="Runs"><span class="nav-icon" aria-hidden="true">◫</span><span class="nav-label">Runs</span></button>
-    <button class="nav-button" type="button" data-page="workflows" title="Workflows"><span class="nav-icon" aria-hidden="true">◇</span><span class="nav-label">Workflows</span></button>
-    <button class="nav-button" type="button" data-page="environment" title="Environment"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Environment</span></button>
-  </nav>
   <section class="workspace-sidebar" aria-labelledby="workspace-title">
     <div class="workspace-toolbar">
       <h2 id="workspace-title">Workspaces</h2>
-      <button id="add-workspace" class="workspace-icon" type="button" aria-label="Add workspace" title="Add workspace" aria-controls="workspace-form" aria-expanded="false">+</button>
+      <div class="workspace-toolbar-actions">
+        <button id="show-archived" class="workspace-icon" type="button" aria-label="Archived workspaces" title="Show archived workspaces" aria-pressed="false">▤</button>
+        <button id="add-workspace" class="workspace-icon" type="button" aria-label="Add workspace" title="Add workspace" aria-controls="workspace-picker" aria-haspopup="dialog">+</button>
+      </div>
     </div>
-    <form id="workspace-form" hidden>
-      <label class="sr-only" for="workspace-path">Absolute directory on the server</label>
-      <input id="workspace-path" placeholder="Absolute server path" autocomplete="off" required>
-      <button id="save-workspace" class="workspace-button" type="submit">Add workspace</button>
-      <p id="workspace-error" class="error" role="alert" hidden></p>
-    </form>
     <label class="sr-only" for="search-workspaces">Search workspaces</label>
     <input id="search-workspaces" type="search" placeholder="Search workspaces…" autocomplete="off">
     <div id="workspace-list" class="workspace-list" role="group" aria-label="Workspace selection"></div>
     <p id="workspace-note" class="workspace-note" role="status" hidden></p>
   </section>
-  <div class="sidebar-footer">LOCAL WORKBENCH<br>Read-only dashboard</div>
+  <div id="system-menu" class="system-menu">
+    <button id="system-trigger" class="nav-button system-trigger" type="button" aria-expanded="false" aria-controls="system-entries">
+      <span aria-hidden="true">⚙</span> System information <span class="chevron" aria-hidden="true">▴</span>
+    </button>
+    <div id="system-entries" class="system-menu-panel" hidden>
+      <button class="nav-button" type="button" data-system="environment" aria-haspopup="dialog">Environment</button>
+      <button class="nav-button" type="button" data-system="configuration" aria-haspopup="dialog">Devpulse configuration</button>
+    </div>
+  </div>
 </aside>
 <div class="shell">
 <header class="topbar">
-  <div class="topbar-title"><span id="workspace-scope" class="workspace-scope">All workspaces</span><span aria-hidden="true">/</span><strong id="page-label">Runs</strong></div>
+  <div class="topbar-title">
+    <span id="workspace-scope" class="workspace-scope">All workspaces</span><span aria-hidden="true">/</span>
+    <nav class="nav" aria-label="Workspace views">
+      <button class="nav-button selected" type="button" data-page="runs" aria-current="page">Runs</button>
+      <button class="nav-button" type="button" data-page="workflows">Workflows</button>
+    </nav>
+  </div>
   <div class="local-state"><span class="local-dot" aria-hidden="true"></span><span>devpulse server · local dashboard</span></div>
 </header>
 <main>
@@ -491,17 +533,68 @@
       </section>
     </div>
   </div>
-  <div id="page-environment" hidden>
-    <section class="page-heading">
-      <div><p class="eyebrow">Local system</p><h1>Environment</h1><p class="subtitle">Inspect the server and its available tools.</p></div>
-      <button id="refresh-environment" class="refresh-button" type="button"><span class="refresh-icon" aria-hidden="true">&#8635;</span> Refresh</button>
-    </section>
-    <div id="environment-error" class="error" role="alert" hidden></div>
-    <div id="environment-content"><div class="empty">Loading environment...</div></div>
-  </div>
 </main>
 </div>
 </div>
+<dialog id="system-dialog" class="system-dialog" aria-labelledby="system-title">
+  <div class="panel-heading">
+    <h2 id="system-title">System information</h2>
+    <div class="system-dialog-actions">
+      <button id="refresh-system" class="workspace-button" type="button">Refresh</button>
+      <form method="dialog"><button class="workspace-icon" type="submit" aria-label="Close system information" autofocus>×</button></form>
+    </div>
+  </div>
+  <div class="system-dialog-content">
+    <div id="system-error" class="error" role="alert" hidden></div>
+    <div id="system-content" aria-live="polite"></div>
+  </div>
+</dialog>
+<dialog id="workspace-picker" class="system-dialog workspace-picker" aria-labelledby="workspace-picker-title">
+  <div class="picker-heading">
+    <h2 id="workspace-picker-title">Choose a workspace directory</h2>
+    <form id="workspace-form" class="picker-location">
+      <button id="workspace-home" class="workspace-button" type="button">Home</button>
+      <button id="workspace-up" class="workspace-button" type="button" disabled>Up</button>
+      <label class="sr-only" for="workspace-path">Absolute directory on the server</label>
+      <input id="workspace-path" class="search" placeholder="Absolute server path" autocomplete="off" spellcheck="false" required autofocus>
+      <button class="workspace-button" type="submit">Go</button>
+    </form>
+  </div>
+  <div id="workspace-picker-content" class="picker-content">
+    <p id="workspace-error" class="error" role="alert" hidden></p>
+    <div id="workspace-directories" role="group" aria-label="Subdirectories"></div>
+    <p id="workspace-picker-status" class="workspace-note" role="status"></p>
+  </div>
+  <div class="picker-footer">
+    <label><input id="workspace-show-hidden" type="checkbox"> Show hidden directories</label>
+    <form method="dialog" class="system-dialog-actions">
+      <button class="workspace-button" type="submit">Cancel</button>
+      <button id="save-workspace" class="workspace-button picker-confirm" type="button" disabled>Open</button>
+    </form>
+  </div>
+</dialog>
+<div id="workspace-actions" class="workspace-actions" popover="auto" role="group" aria-label="Workspace actions">
+  <button class="nav-button" type="button" data-workspace-action="rename">Rename</button>
+  <button class="nav-button" type="button" data-workspace-action="copy">Copy directory path</button>
+  <button class="nav-button" type="button" data-workspace-action="runs">View runs</button>
+  <button class="nav-button" type="button" data-workspace-action="workflows">Browse workflows</button>
+  <hr>
+  <button id="archive-workspace" class="nav-button" type="button" data-workspace-action="archive">Archive workspace</button>
+  <button class="nav-button workspace-remove" type="button" data-workspace-action="remove">Remove from list</button>
+</div>
+<dialog id="workspace-name-dialog" class="system-dialog workspace-name-dialog" aria-labelledby="workspace-name-title">
+  <div class="panel-heading"><h2 id="workspace-name-title">Rename workspace</h2></div>
+  <div class="system-dialog-content">
+    <form id="workspace-name-form">
+      <label for="workspace-name-input">Display name</label>
+      <input id="workspace-name-input" class="search" maxlength="80" placeholder="Leave empty to use the directory name" autofocus>
+      <div class="system-dialog-actions">
+        <button class="workspace-button" type="submit">Save name</button>
+        <button id="cancel-workspace-name" class="workspace-button" type="button">Cancel</button>
+      </div>
+    </form>
+  </div>
+</dialog>
 <script>
   let selectedRun = null, selectedTask = null, busy = false, listKey = "", detailKey = "";
   let snapshot = null, activityView = "timeline", runRequest = 0, logRequest = 0;
@@ -628,6 +721,7 @@
       ? placeholder("Loading run", "Reading the latest snapshot...")
       : placeholder("Select a run", "Task activity will appear here."));
     renderInspector();
+    renderWorkspaces();
     return true;
   }
 
@@ -873,14 +967,18 @@
     return changed;
   }
 
+  function setRunFilter(value) {
+    activeFilter = value;
+    for (const filter of document.querySelectorAll("[data-filter]")) {
+      const selected = filter.dataset.filter === value;
+      filter.classList.toggle("selected", selected);
+      filter.setAttribute("aria-pressed", String(selected));
+    }
+  }
+
   document.querySelectorAll("[data-filter]").forEach(button => {
     button.addEventListener("click", () => {
-      activeFilter = button.dataset.filter;
-      document.querySelectorAll("[data-filter]").forEach(filter => {
-        const selected = filter === button;
-        filter.classList.toggle("selected", selected);
-        filter.setAttribute("aria-pressed", String(selected));
-      });
+      setRunFilter(button.dataset.filter);
       if (updateVisibleRuns()) renderRun().catch(showError);
     });
   });
@@ -914,14 +1012,19 @@
   const preferences = readWorkspaces();
   const paths = values => new Set(Array.isArray(values) ? values.filter(value => typeof value === "string" && value) : []);
   const savedWorkspaces = paths(preferences.saved), hiddenWorkspaces = paths(preferences.hidden);
+  const archivedWorkspaces = paths(preferences.archived);
+  const workspaceLabels = new Map(Object.entries(preferences.labels || {}).filter(([, label]) => typeof label === "string" && label));
+  let showArchived = false, actionPath = "", actionTrigger = null, renamePath = "";
   let page = "runs", workspace = typeof preferences.selected === "string" ? preferences.selected : "";
   let workflowId = null, workflowSource = null, workspaceListKey = "";
-  let workflowRequest = 0, workflowDetailRequest = 0, environmentRequest = 0;
+  let workflowRequest = 0, workflowDetailRequest = 0;
+  let systemView = "", systemRequest = 0;
 
   function saveWorkspaces() {
     try {
       localStorage.setItem(workspaceKey, JSON.stringify({
-        selected: workspace, saved: [...savedWorkspaces], hidden: [...hiddenWorkspaces]
+        selected: workspace, saved: [...savedWorkspaces], hidden: [...hiddenWorkspaces],
+        archived: [...archivedWorkspaces], labels: Object.fromEntries(workspaceLabels)
       }));
       return true;
     } catch { return false; }
@@ -929,6 +1032,22 @@
 
   function workspaceName(path) {
     return path.split(/[\\/]/).filter(Boolean).at(-1) || path;
+  }
+
+  function workspaceLabel(path) {
+    return workspaceLabels.get(path) || workspaceName(path);
+  }
+
+  function folderIcon() {
+    const ns = "http://www.w3.org/2000/svg";
+    const icon = document.createElementNS(ns, "svg");
+    icon.setAttribute("viewBox", "0 0 16 16");
+    icon.setAttribute("class", "workspace-folder");
+    icon.setAttribute("aria-hidden", "true");
+    const shape = document.createElementNS(ns, "path");
+    shape.setAttribute("d", "M1.5 4a1 1 0 0 1 1-1H6l1.5 2h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1Z");
+    icon.append(shape);
+    return icon;
   }
 
   function announceWorkspace(message) {
@@ -941,14 +1060,21 @@
     const query = $("search-workspaces").value.trim().toLowerCase();
     const available = new Set([...savedWorkspaces, ...latestRuns.map(item => item.workspace)]);
     if (workspace) available.add(workspace);
-    const visible = [...available].filter(path => !hiddenWorkspaces.has(path) && path.toLowerCase().includes(query));
-    const key = JSON.stringify([workspace, visible, query]);
+    const visible = [...available].filter(path => !hiddenWorkspaces.has(path)
+      && archivedWorkspaces.has(path) === showArchived
+      && (path + " " + workspaceLabel(path)).toLowerCase().includes(query));
+    const recent = workspace ? workspaceRuns().slice(0, 3).map(item => item.run) : [];
+    const key = JSON.stringify([page, workspace, workspaceLabels.get(workspace), showArchived,
+      visible.map(path => [path, workspaceLabels.get(path)]), query, selectedRun,
+      recent.map(run => [run.id, run.target, run.state])]);
     if (key === workspaceListKey) return;
     workspaceListKey = key;
     const focused = list.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+    const scrollTop = list.scrollTop;
+    if ($("workspace-actions").matches(":popover-open")) $("workspace-actions").hidePopover();
     list.replaceChildren();
     const scope = $("workspace-scope");
-    scope.textContent = workspace ? workspaceName(workspace) : "All workspaces";
+    scope.textContent = workspace ? workspaceLabel(workspace) : "All workspaces";
     scope.title = workspace;
     for (const path of ["", ...visible]) {
       const selected = path === workspace;
@@ -959,43 +1085,53 @@
       button.setAttribute("aria-pressed", String(selected));
       button.title = path || "All workspaces";
       const entry = el("span", null, "workspace-entry");
-      entry.append(el("span", path ? workspaceName(path) : "All workspaces", "workspace-name"));
+      entry.append(el("span", path ? workspaceLabel(path) : "All workspaces", "workspace-name"));
       if (path) {
         entry.append(el("span", path, "workspace-path"));
-        const ns = "http://www.w3.org/2000/svg";
-        const icon = document.createElementNS(ns, "svg");
-        icon.setAttribute("viewBox", "0 0 16 16");
-        icon.setAttribute("class", "workspace-folder");
-        icon.setAttribute("aria-hidden", "true");
-        const shape = document.createElementNS(ns, "path");
-        shape.setAttribute("d", "M1.5 4a1 1 0 0 1 1-1H6l1.5 2h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1Z");
-        icon.append(shape);
-        button.append(icon);
+        button.append(folderIcon());
       }
       button.append(entry);
       button.onclick = () => openWorkspace(path);
       row.append(button);
       if (path) {
-        const remove = el("button", "×", "workspace-icon");
-        remove.type = "button";
-        remove.dataset.focus = "remove:" + path;
-        remove.title = "Remove from list";
-        remove.setAttribute("aria-label", "Remove workspace " + path + " from list");
-        remove.onclick = () => {
-          savedWorkspaces.delete(path);
-          hiddenWorkspaces.add(path);
-          if (selected) openWorkspace("");
-          const persisted = saveWorkspaces();
-          renderWorkspaces();
-          list.querySelector("button")?.focus({preventScroll: true});
-          announceWorkspace(persisted ? "Removed from this list. Files and runs are unchanged."
-            : "Removed for this session. Browser storage is unavailable.");
-        };
-        row.append(remove);
+        const more = el("button", "⋯", "workspace-icon");
+        more.type = "button";
+        more.dataset.focus = "actions:" + path;
+        more.title = "Workspace actions";
+        more.setAttribute("aria-label", "Actions for " + workspaceLabel(path));
+        more.setAttribute("aria-controls", "workspace-actions");
+        more.setAttribute("aria-expanded", "false");
+        more.onclick = () => openWorkspaceActions(path, more);
+        row.append(more);
       }
       list.append(row);
+      if (path && selected && recent.length) {
+        const children = el("div", null, "workspace-recent");
+        children.setAttribute("role", "group");
+        children.setAttribute("aria-label", "Recent runs for " + workspaceLabel(path));
+        for (const run of recent) {
+          const item = el("button", null, "workspace-run");
+          item.type = "button";
+          item.dataset.focus = "recent:" + run.id;
+          item.title = run.target + " · " + time(run.startedAt || run.queuedAt);
+          if (run.id === selectedRun && page === "runs") item.setAttribute("aria-current", "true");
+          item.append(el("span", run.target, "workspace-name"), badge(run.state));
+          item.onclick = () => {
+            $("search").value = "";
+            setRunFilter("all");
+            selectRun(run.id);
+            showPage("runs");
+            renderList();
+            renderRun().catch(showError);
+          };
+          children.append(item);
+        }
+        list.append(children);
+      }
     }
-    if (!visible.length) list.append(el("p", query ? "No matching workspaces." : "Add a folder or run a workflow to get started.", "workspace-note"));
+    if (!visible.length) list.append(el("p", query ? "No matching workspaces."
+      : showArchived ? "No archived workspaces." : "Add a folder or run a workflow to get started.", "workspace-note"));
+    list.scrollTop = scrollTop;
     if (focused) [...list.querySelectorAll("[data-focus]")].find(node => node.dataset.focus === focused)?.focus({preventScroll: true});
   }
 
@@ -1019,10 +1155,9 @@
       else button.removeAttribute("aria-current");
       $("page-" + button.dataset.page).hidden = !selected;
     }
-    $("page-label").textContent = name === "runs" ? "Runs" : name === "workflows" ? "Workflows" : "Environment";
+    renderWorkspaces();
     if (name === "runs") refresh();
     if (name === "workflows") loadWorkflows();
-    if (name === "environment") loadEnvironment();
   }
 
   function workflowPath(id, source) {
@@ -1033,6 +1168,7 @@
   function openWorkspace(value) {
     if (value !== workspace) {
       workspace = value;
+      if (value) setArchiveFilter(archivedWorkspaces.has(value));
       workflowId = null;
       workflowSource = null;
       saveWorkspaces();
@@ -1041,6 +1177,115 @@
       if (page === "workflows") loadWorkflows();
     }
     renderWorkspaces();
+  }
+
+  function setArchiveFilter(active) {
+    showArchived = active;
+    const button = $("show-archived");
+    const label = active ? "Show active workspaces" : "Show archived workspaces";
+    button.setAttribute("aria-pressed", String(active));
+    button.title = label;
+    $("workspace-title").textContent = active ? "Archived workspaces" : "Workspaces";
+  }
+
+  function workspaceActionButton(path) {
+    return [...$("workspace-list").querySelectorAll("[data-focus]")].find(node => node.dataset.focus === "actions:" + path);
+  }
+
+  const workspaceActions = $("workspace-actions");
+  function openWorkspaceActions(path, trigger) {
+    if (workspaceActions.matches(":popover-open")) {
+      const same = path === actionPath;
+      workspaceActions.hidePopover();
+      if (same) return;
+    }
+    actionPath = path;
+    actionTrigger = trigger;
+    $("archive-workspace").textContent = archivedWorkspaces.has(path) ? "Restore workspace" : "Archive workspace";
+    workspaceActions.showPopover({source: trigger});
+    const anchor = trigger.getBoundingClientRect();
+    const {width, height} = workspaceActions.getBoundingClientRect();
+    const below = anchor.bottom + 5;
+    workspaceActions.style.left = Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8)) + "px";
+    workspaceActions.style.top = Math.max(8, below + height <= window.innerHeight - 8 ? below : anchor.top - height - 5) + "px";
+    trigger.setAttribute("aria-expanded", "true");
+    workspaceActions.querySelector("button").focus({preventScroll: true});
+  }
+
+  workspaceActions.addEventListener("beforetoggle", event => {
+    if (event.newState === "closed") actionTrigger?.setAttribute("aria-expanded", "false");
+  });
+  window.addEventListener("resize", () => {
+    if (workspaceActions.matches(":popover-open")) workspaceActions.hidePopover();
+  });
+
+  function saveWorkspaceChange(message) {
+    announceWorkspace(saveWorkspaces() ? message : message + " Browser storage is unavailable; this change lasts for this session.");
+    renderWorkspaces();
+  }
+
+  const workspaceNameDialog = $("workspace-name-dialog");
+  workspaceNameDialog.addEventListener("close", () => workspaceActionButton(renamePath)?.focus({preventScroll: true}));
+  $("cancel-workspace-name").addEventListener("click", () => workspaceNameDialog.close());
+  $("workspace-name-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const value = $("workspace-name-input").value.trim();
+    if (value) {
+      workspaceLabels.set(renamePath, value);
+      savedWorkspaces.add(renamePath);
+    } else {
+      workspaceLabels.delete(renamePath);
+    }
+    saveWorkspaceChange(value ? "Workspace renamed in this list." : "Default display name restored.");
+    workspaceNameDialog.close();
+  });
+
+  for (const button of workspaceActions.querySelectorAll("[data-workspace-action]")) {
+    button.addEventListener("click", async () => {
+      const path = actionPath;
+      workspaceActions.hidePopover();
+      switch (button.dataset.workspaceAction) {
+        case "rename":
+          renamePath = path;
+          $("workspace-name-input").value = workspaceLabels.get(path) || "";
+          workspaceNameDialog.showModal();
+          break;
+        case "copy":
+          try {
+            await navigator.clipboard.writeText(path);
+            announceWorkspace("Directory path copied.");
+          } catch {
+            announceWorkspace("Could not copy the path. " + path);
+          }
+          break;
+        case "runs":
+        case "workflows":
+          openWorkspace(path);
+          if (page !== button.dataset.workspaceAction) showPage(button.dataset.workspaceAction);
+          break;
+        case "archive":
+          if (archivedWorkspaces.delete(path)) {
+            savedWorkspaces.add(path);
+            saveWorkspaceChange("Workspace restored to the active list.");
+          } else {
+            archivedWorkspaces.add(path);
+            savedWorkspaces.add(path);
+            if (workspace === path) openWorkspace("");
+            saveWorkspaceChange("Workspace archived. Restore it from the archived list.");
+          }
+          $("show-archived").focus({preventScroll: true});
+          break;
+        case "remove":
+          savedWorkspaces.delete(path);
+          hiddenWorkspaces.add(path);
+          archivedWorkspaces.delete(path);
+          workspaceLabels.delete(path);
+          if (workspace === path) openWorkspace("");
+          saveWorkspaceChange("Removed from this list. Files and runs are unchanged.");
+          $("workspace-list").querySelector("button")?.focus({preventScroll: true});
+          break;
+      }
+    });
   }
 
   function clearWorkflowDetail(title, description) {
@@ -1131,89 +1376,232 @@
     }
   }
 
-  async function loadEnvironment() {
-    const request = ++environmentRequest;
-    $("environment-error").hidden = true;
-    $("environment-content").replaceChildren(el("div", "Loading environment...", "empty"));
-    try {
-      const [health, doctor] = await Promise.all([get("/api/health"), get("/api/doctor")]);
-      if (request !== environmentRequest) return;
-      const content = $("environment-content");
-      content.replaceChildren();
-      if (doctor.error) content.append(el("p", doctor.error, "warning"));
-      const cards = el("div", null, "environment-grid");
-      const fields = [
-        ["Operating system", doctor.environment?.os || "Unavailable"],
-        ["Java", doctor.environment?.java || "Unavailable"],
-        ["Bash", doctor.environment?.bash || "Unavailable"],
-        ["Server version", health.version || "Unknown"],
-        ["Server PID", health.pid],
-        ["Default workspace", health.directory || "Unknown"]
-      ];
-      for (const [label, value] of fields) {
-        const card = el("div", null, "environment-card");
-        card.append(el("span", label, "summary-label"), el("strong", value == null ? "—" : String(value)));
-        cards.append(card);
-      }
-      content.append(cards);
-      const panel = el("section", null, "panel");
-      const heading = el("div", null, "panel-heading");
-      heading.append(el("h2", "Available tools"), el("span", (doctor.tools || []).length + " checked", "updated"));
-      panel.append(heading);
-      for (const tool of doctor.tools || []) {
-        const row = el("div", null, "tool-row");
-        const info = el("div");
-        info.append(el("div", tool.name, "tool-name"), el("div", tool.location || "Not found", "tool-location"));
-        row.append(info, badge(tool.available ? "SUCCESS" : "SKIPPED"));
-        panel.append(row);
-      }
-      if (!doctor.tools?.length) panel.append(placeholder("No tools to display", "The environment report is unavailable."));
-      content.append(panel);
-    } catch (error) {
-      if (request !== environmentRequest) return;
-      $("environment-content").replaceChildren(placeholder("Environment unavailable", "Try again when the server is reachable."));
-      pageError("environment-error", error);
+  function systemPanel(title) {
+    const panel = el("section", null, "panel");
+    const heading = el("div", null, "panel-heading");
+    heading.append(el("h3", title));
+    panel.append(heading);
+    return panel;
+  }
+
+  function systemCheck(name, detail, status, style) {
+    const row = el("div", null, "tool-row");
+    const info = el("div");
+    info.append(el("div", name, "tool-name"), el("div", detail, "tool-location"));
+    row.append(info, el("span", status, "badge " + style));
+    return row;
+  }
+
+  function renderEnvironment(content, health, doctor) {
+    if (doctor.error) content.append(el("p", doctor.error, "warning"));
+    const cards = el("div", null, "environment-grid");
+    const fields = [
+      ["Operating system", doctor.environment?.os || "Unavailable"],
+      ["Java", doctor.environment?.java || "Unavailable"],
+      ["Bash", doctor.environment?.bash || "Unavailable"],
+      ["Server version", health.version || "Unknown"],
+      ["Server PID", health.pid],
+      ["Diagnostics directory", health.directory || "Unknown"]
+    ];
+    for (const [label, value] of fields) {
+      const card = el("div", null, "environment-card");
+      card.append(el("span", label, "summary-label"), el("strong", value == null ? "—" : String(value)));
+      cards.append(card);
+    }
+    const checks = systemPanel("Readiness checks");
+    for (const check of doctor.checks || []) {
+      checks.append(systemCheck(check.name, check.detail, check.ok ? "PASS" : "FAIL", check.ok ? "SUCCESS" : "FAILED"));
+    }
+    if (!doctor.checks?.length) checks.append(el("p", "No diagnostics reported.", "workspace-note"));
+    const tools = systemPanel("Available tools");
+    for (const tool of doctor.tools || []) {
+      tools.append(systemCheck(tool.name, tool.location || "Not found", tool.available ? "FOUND" : "MISSING", tool.available ? "SUCCESS" : "SKIPPED"));
+    }
+    if (!doctor.tools?.length) tools.append(el("p", "No tool inventory reported.", "workspace-note"));
+    content.append(cards, checks, tools);
+  }
+
+  function renderConfiguration(content, config) {
+    const summary = el("p", "Effective settings for the running server (read-only). Changes to the startup file apply after a restart.", "subtitle");
+    const startup = el("div", null, "environment-card");
+    startup.append(el("span", "Startup configuration file", "summary-label"),
+      el("strong", config.file || "Not reported"));
+    const cards = el("div", null, "environment-grid");
+    cards.append(startup);
+    content.append(summary, cards);
+    const groups = new Map([
+      ["server", systemPanel("Server")],
+      ["run", systemPanel("Execution")],
+      ["storage", systemPanel("Storage")],
+      ["log", systemPanel("Logging")],
+      ["other", systemPanel("Other settings")]
+    ]);
+    for (const [key, value] of Object.entries(config.values || {}).sort(([a], [b]) => a.localeCompare(b))) {
+      const group = groups.get(key.split(".")[0]) || groups.get("other");
+      const row = el("div", null, "tool-row");
+      const info = el("div");
+      info.append(el("div", key, "setting-name"), el("code", String(value), "setting-value"));
+      if (config.sources?.[key]) info.append(el("div", "Source: " + config.sources[key], "tool-location"));
+      row.append(info);
+      group.append(row);
+    }
+    for (const group of groups.values()) {
+      if (group.childElementCount > 1) content.append(group);
     }
   }
+
+  async function loadSystemInformation() {
+    const request = ++systemRequest;
+    const view = systemView;
+    const content = $("system-content");
+    $("system-error").hidden = true;
+    content.replaceChildren(el("div", "Loading system information...", "empty"));
+    try {
+      if (view === "environment") {
+        const [health, doctor] = await Promise.all([get("/api/health"), get("/api/doctor")]);
+        if (request !== systemRequest) return;
+        content.replaceChildren();
+        renderEnvironment(content, health, doctor);
+      } else {
+        const config = await get("/api/server/config");
+        if (request !== systemRequest) return;
+        content.replaceChildren();
+        renderConfiguration(content, config);
+      }
+    } catch (error) {
+      if (request !== systemRequest) return;
+      content.replaceChildren();
+      pageError("system-error", error);
+    }
+  }
+
+  function toggleSystemMenu(open) {
+    $("system-entries").hidden = !open;
+    $("system-trigger").setAttribute("aria-expanded", String(open));
+  }
+
+  $("system-trigger").addEventListener("click", () => toggleSystemMenu($("system-entries").hidden));
+  document.addEventListener("click", event => {
+    if (!$("system-menu").contains(event.target)) toggleSystemMenu(false);
+  });
+  $("system-menu").addEventListener("keydown", event => {
+    if (event.key === "Escape" && !$("system-entries").hidden) {
+      toggleSystemMenu(false);
+      $("system-trigger").focus();
+    }
+  });
+  const systemDialog = $("system-dialog");
+  for (const button of document.querySelectorAll("[data-system]")) {
+    button.addEventListener("click", () => {
+      systemView = button.dataset.system;
+      $("system-title").textContent = button.textContent;
+      toggleSystemMenu(false);
+      systemDialog.scrollTop = 0;
+      systemDialog.showModal();
+      loadSystemInformation();
+    });
+  }
+  systemDialog.addEventListener("close", () => {
+    systemRequest++;
+    $("system-trigger").focus();
+  });
 
   for (const button of document.querySelectorAll("[data-page]")) {
     button.addEventListener("click", () => showPage(button.dataset.page));
   }
   $("search-workspaces").addEventListener("input", renderWorkspaces);
-  $("add-workspace").addEventListener("click", () => {
-    const form = $("workspace-form");
-    form.hidden = !form.hidden;
-    $("add-workspace").setAttribute("aria-expanded", String(!form.hidden));
-    if (!form.hidden) $("workspace-path").focus();
+  $("show-archived").addEventListener("click", () => {
+    setArchiveFilter(!showArchived);
+    renderWorkspaces();
   });
-  $("workspace-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    const input = $("workspace-path"), save = $("save-workspace");
-    if (!input.value.trim() || save.disabled) return;
+  const workspacePicker = $("workspace-picker");
+  let pickerDirectory = null, pickerRequest = 0, pickerPath = "", pickerReady = false;
+
+  function updatePickerConfirm() {
+    $("save-workspace").disabled = !pickerReady || $("workspace-path").value !== pickerDirectory?.path;
+  }
+
+  async function browseDirectories(path = "") {
+    const request = ++pickerRequest;
+    const input = $("workspace-path"), folders = $("workspace-directories"), status = $("workspace-picker-status");
+    pickerPath = path;
+    pickerReady = false;
+    updatePickerConfirm();
     $("workspace-error").hidden = true;
-    save.disabled = true;
+    folders.replaceChildren();
+    status.textContent = "Reading directories…";
+    input.value = path;
     try {
-      const data = await get("/api/workflows?source=project&workspace=" + encodeURIComponent(input.value.trim()));
-      const path = data.workspace;
-      if (!path) throw new Error("The server did not return a workspace path.");
-      savedWorkspaces.add(path);
-      hiddenWorkspaces.delete(path);
-      $("search-workspaces").value = "";
-      openWorkspace(path);
-      announceWorkspace(saveWorkspaces() ? "Workspace saved in this browser."
-        : "Workspace added for this session. Browser storage is unavailable.");
-      input.value = "";
-      $("workspace-form").hidden = true;
-      $("add-workspace").setAttribute("aria-expanded", "false");
-      $("add-workspace").focus();
+      const params = new URLSearchParams({hidden: String($("workspace-show-hidden").checked)});
+      if (path) params.set("path", path);
+      const data = await get("/api/workspaces/directories?" + params);
+      if (!workspacePicker.open || request !== pickerRequest) return;
+      pickerDirectory = data;
+      pickerPath = data.path;
+      if (input.value === path) input.value = data.path;
+      $("workspace-up").disabled = !data.parent;
+      for (const entry of data.directories) {
+        const button = el("button", null, "picker-folder");
+        button.type = "button";
+        const arrow = el("span", "›");
+        arrow.setAttribute("aria-hidden", "true");
+        button.append(folderIcon(), el("span", entry.name, "workspace-name"), arrow);
+        button.onclick = () => {
+          input.focus();
+          browseDirectories(entry.path);
+        };
+        folders.append(button);
+      }
+      $("workspace-picker-content").scrollTop = 0;
+      status.textContent = data.truncated ? "Showing the first 300 folders. Enter a path to reach another folder."
+        : data.directories.length ? "" : "No subdirectories. You can still open this folder.";
+      pickerReady = true;
+      updatePickerConfirm();
     } catch (error) {
+      if (!workspacePicker.open || request !== pickerRequest) return;
+      status.textContent = "";
       pageError("workspace-error", error);
-    } finally {
-      save.disabled = false;
     }
+  }
+
+  $("add-workspace").addEventListener("click", () => {
+    pickerDirectory = null;
+    $("workspace-path").value = "";
+    $("workspace-up").disabled = true;
+    workspacePicker.showModal();
+    browseDirectories();
+  });
+  workspacePicker.addEventListener("close", () => {
+    if (workspacePicker.open) return;
+    pickerRequest++;
+    $("add-workspace").focus();
+  });
+  $("workspace-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const path = $("workspace-path").value.trim();
+    if (path) browseDirectories(path);
+  });
+  $("workspace-path").addEventListener("input", updatePickerConfirm);
+  $("workspace-home").addEventListener("click", () => browseDirectories());
+  $("workspace-up").addEventListener("click", () => {
+    if (pickerDirectory?.parent) browseDirectories(pickerDirectory.parent);
+  });
+  $("workspace-show-hidden").addEventListener("change", () => browseDirectories(pickerPath));
+  $("save-workspace").addEventListener("click", () => {
+    if ($("save-workspace").disabled) return;
+    const path = pickerDirectory.path;
+    savedWorkspaces.add(path);
+    hiddenWorkspaces.delete(path);
+    archivedWorkspaces.delete(path);
+    setArchiveFilter(false);
+    $("search-workspaces").value = "";
+    openWorkspace(path);
+    saveWorkspaceChange("Workspace added to this list.");
+    workspacePicker.close();
   });
   $("refresh-workflows").addEventListener("click", loadWorkflows);
-  $("refresh-environment").addEventListener("click", loadEnvironment);
+  $("refresh-system").addEventListener("click", loadSystemInformation);
+  setArchiveFilter(archivedWorkspaces.has(workspace));
   renderWorkspaces();
   refresh();
   setInterval(() => {

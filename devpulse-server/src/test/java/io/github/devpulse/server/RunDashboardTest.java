@@ -79,10 +79,15 @@ class RunDashboardTest {
                             "Produced: ",
                             "Attempts: ",
                             "data-page=\"workflows\"",
-                            "data-page=\"environment\"",
+                            "aria-label=\"Workspace views\"",
+                            "data-system=\"environment\"",
+                            "data-system=\"configuration\"",
+                            "<dialog id=\"system-dialog\"",
+                            "data-workspace-action=\"rename\"",
+                            "data-workspace-action=\"archive\"",
                             "Workflow source",
                             "Workflow files");
-            assertThat(dashboard).doesNotContain("type=\"password\"");
+            assertThat(dashboard).doesNotContain("type=\"password\"", "data-page=\"environment\"");
             assertThat(read(client, base + "/api/runs/" + id + "/logs/missing"))
                     .contains("TARGET_INVALID");
         }

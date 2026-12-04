@@ -7,16 +7,19 @@ import io.github.devpulse.server.ServerContext;
 import io.github.devpulse.server.config.ServerSettings;
 import io.github.devpulse.server.http.ApiException;
 import io.muserver.rest.Description;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 import java.io.IOException;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.time.Instant;
@@ -24,6 +27,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 /** Health, diagnostics and administration for the local server. */
 @Description("Health, diagnostics and administration for the local server.")
@@ -32,6 +36,7 @@ import java.util.Map;
 public final class SystemResource {
     public static final String STOP_PATH = "/api/server/stop";
     public static final String BOOT_HEADER = "X-Devpulse-Boot-Id";
+    private static final int DIRECTORY_LIMIT = 300;
     private final ServerContext context;
     private final boolean noBrowserAuth;
 
@@ -39,6 +44,57 @@ public final class SystemResource {
         this.context = context;
         this.noBrowserAuth = noBrowserAuth;
     }
+
+    @GET
+    @Path("/workspaces/directories")
+    @Description("List immediate subdirectories of an absolute server path, or of the user home.")
+    public Directories directories(
+            @QueryParam("path") String path,
+            @QueryParam("hidden") @DefaultValue("false") boolean hidden) {
+        try {
+            var requested =
+                    java.nio.file.Path.of(path == null ? System.getProperty("user.home") : path);
+            if (!requested.isAbsolute()) {
+                throw new ApiException(400, "USAGE", "Enter an absolute directory path.");
+            }
+            var root = requested.toRealPath();
+            if (!Files.isDirectory(root)) {
+                throw new ApiException(404, "TARGET_INVALID", "The path is not a directory.");
+            }
+            var names = new TreeSet<String>();
+            var truncated = false;
+            try (var entries = Files.newDirectoryStream(root)) {
+                for (var entry : entries) {
+                    var name = entry.getFileName().toString();
+                    if (Files.isDirectory(entry)
+                            && (hidden || (!name.startsWith(".") && !Files.isHidden(entry)))) {
+                        names.add(name);
+                        if (names.size() > DIRECTORY_LIMIT) {
+                            names.pollLast();
+                            truncated = true;
+                        }
+                    }
+                }
+            }
+            var parent = root.getParent();
+            return new Directories(
+                    root.toString(),
+                    parent == null ? null : parent.toString(),
+                    names.stream()
+                            .map(name -> new DirectoryEntry(name, root.resolve(name).toString()))
+                            .toList(),
+                    truncated);
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(400, "USAGE", "Invalid directory path.");
+        } catch (IOException | DirectoryIteratorException | SecurityException exception) {
+            throw new ApiException(404, "TARGET_INVALID", "Could not read the directory.");
+        }
+    }
+
+    public record Directories(
+            String path, String parent, List<DirectoryEntry> directories, boolean truncated) {}
+
+    public record DirectoryEntry(String name, String path) {}
 
     @GET
     @Path("/server/config")

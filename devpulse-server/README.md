@@ -31,10 +31,16 @@
 或切换到任务列表查看尚未启动的任务。选择任务可查看依赖、退出信息和输出；
 启用“Follow”时，日志更新后自动滚动到底部。
 
-左侧工作区列表会显示近期运行涉及的目录。可搜索、添加服务端的绝对目录，或从列表移除；
-移除不会删除目录、工作流或运行历史。选择工作区会同时切换近期运行与工作流的查看范围；
+左侧工作区列表会显示近期运行涉及的目录。点击「+」打开目录选择弹窗：从服务端用户主目录开始，
+可以浏览子目录、显示隐藏目录或输入绝对路径。确认后把已有目录加入工作区列表，不会创建目录。
+每行的「⋯」菜单可重命名显示名称、复制目录路径、归档或从列表移除；可通过归档列表恢复。
+这些操作不会更改磁盘目录、工作流或运行历史。选中工作区后，侧栏显示最近三次运行，
+主区会同时切换近期运行与工作流的查看范围；
 “All workspaces”显示全部近期运行，工作流页面则只显示个人工作流。列表与选择保存在当前
-浏览器，不修改服务端配置。环境页面展示服务端信息与工具盘点。看板不支持提交任务或修改工作流。
+浏览器，不修改服务端配置。在主区顶部切换 Runs 和 Workflows；左下角的 **System information**
+菜单可打开环境诊断和 Devpulse 配置。环境诊断展示 Java、Bash、工具与就绪检查；配置只读展示
+当前服务端的生效设置、启动配置文件与设置来源。修改配置仍用 `devpulse server config`。
+看板不支持提交任务或修改工作流。
 
 默认情况下，浏览器需要启动 token。使用 `devpulse server start --no-browser-auth`
 可关闭随机 token 与浏览器认证，直接访问根 URL。此选项下读取 API 无需凭证；
@@ -137,12 +143,20 @@ on its timeline, or switch to the task list to see tasks that have not started y
 Select a task to inspect its dependencies, exit information, and output. Enable Follow
 to scroll to the bottom when the log updates.
 
-The workspace sidebar lists directories from recent runs. Search, add an absolute directory on
-the server, or remove one from the list without deleting files, workflows, or run history.
-Selecting a workspace scopes both recent runs and workflows. “All workspaces” shows all recent
+The workspace sidebar lists directories from recent runs. Click “+” to open the directory picker.
+Browse from the server user's home, show hidden directories, or enter an absolute path.
+Confirm to add an existing directory to the list; the picker does not create directories.
+Use a row's “⋯” menu to rename its display label, copy the path, archive it, or remove
+it from the list. Archived workspaces can be restored. These actions do not change directories,
+workflows, or run history. The selected workspace shows up to three recent runs in the sidebar and
+scopes both recent runs and workflows in the main panel. “All workspaces” shows all recent
 runs and only personal workflows on the Workflows page. The list and selection stay in the
-current browser without changing the server configuration. The Environment page shows server
-information and tool inventory. The dashboard cannot submit runs or edit workflows.
+current browser without changing the server configuration. Switch between Runs and Workflows at
+the top of the main panel. The bottom-left **System information** menu opens environment
+diagnostics and Devpulse configuration. Diagnostics show Java, Bash, tools, and readiness
+checks; the read-only configuration shows the running server's effective settings, startup
+file, and setting sources. Use `devpulse server config` to change settings. The dashboard
+cannot submit runs or edit workflows.
 
 By default, browsers need the per-boot token. `devpulse server start --no-browser-auth`
 disables the random token and browser authentication, so the dashboard is available at the
