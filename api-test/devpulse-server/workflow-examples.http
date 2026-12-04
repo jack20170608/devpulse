@@ -1,0 +1,174 @@
+# Use paths as seen by the server's JVM: E:/workflow on Windows, /mnt/e/workflow in WSL.
+@workflowDirectory = E:/workflow
+# This is the clean Git Maven project to check, not the directory containing the YAML files.
+@readinessWorkspace = /absolute/path/to/clean/maven/project
+
+### submit the Maven release-readiness workflow
+POST {{host}}/api/runs
+X-Devpulse-Client: {{client}}
+Content-Type: application/json
+
+{
+  "execution": { "directory": "{{readinessWorkspace}}" },
+  "workflow": { "source": "path", "name": "{{workflowDirectory}}/dev-readiness.yaml" }
+}
+
+> {%
+  client.test("submit Maven readiness workflow", function () {
+    client.assert(response.status === 202, "expected 202: " + JSON.stringify(response.body));
+    client.assert(response.body.runId, "expected a run id");
+    client.global.set("readinessRunId", response.body.runId);
+  });
+%}
+
+# Run completion requests manually until they return 200. A 202 means the run is still active.
+### check Maven readiness completion
+GET {{host}}/api/runs/{{readinessRunId}}/completion
+X-Devpulse-Client: {{client}}
+
+> {%
+  client.test("Maven readiness completion", function () {
+    client.assert(response.status === 200 || response.status === 202, "expected 200 or 202");
+    if (response.status === 200) {
+      client.assert(response.body.result && response.body.result.state === "SUCCESS",
+          "Maven readiness workflow did not succeed: " + JSON.stringify(response.body));
+    } else {
+      client.log("Maven readiness still running; send this request again.");
+    }
+  });
+%}
+
+### inspect Maven readiness tasks, including failures and outputs
+GET {{host}}/api/runs/{{readinessRunId}}
+X-Devpulse-Client: {{client}}
+
+> {%
+  client.test("Maven readiness details", function () {
+    client.assert(response.status === 200, "expected 200");
+    client.assert(response.body.snapshot.id === client.global.get("readinessRunId"),
+        "expected the submitted run");
+  });
+%}
+
+### read the readiness task log after successful completion
+GET {{host}}/api/runs/{{readinessRunId}}/logs/readiness/stream
+X-Devpulse-Client: {{client}}
+
+> {%
+  client.test("stream the readiness task log", function () {
+    client.assert(response.status === 200, "expected 200");
+    client.assert(response.body.indexOf("READY: clean working tree and checks passed.") !== -1,
+        "expected the readiness summary");
+  });
+%}
+
+### preview a Maven readiness retry without starting a new run
+POST {{host}}/api/runs/{{readinessRunId}}/retry
+X-Devpulse-Client: {{client}}
+Content-Type: application/json
+
+{ "dryRun": true }
+
+> {%
+  client.test("preview a readiness retry", function () {
+    client.assert(response.status === 200, "expected 200");
+    client.assert(Array.isArray(response.body.rerun) && Array.isArray(response.body.reuse),
+        "expected rerun and reuse lists");
+  });
+%}
+
+### submit the local service workflow in the environment's workspace
+POST {{host}}/api/runs
+X-Devpulse-Client: {{client}}
+Content-Type: application/json
+
+{
+  "execution": { "directory": "{{workspace}}" },
+  "workflow": { "source": "path", "name": "{{workflowDirectory}}/service-check.yaml" }
+}
+
+> {%
+  client.test("submit local service workflow", function () {
+    client.assert(response.status === 202, "expected 202: " + JSON.stringify(response.body));
+    client.assert(response.body.runId, "expected a run id");
+    client.global.set("serviceRunId", response.body.runId);
+  });
+%}
+
+### repeat until complete before stopping the daemon
+GET {{host}}/api/runs/{{serviceRunId}}/completion
+X-Devpulse-Client: {{client}}
+
+> {%
+  client.test("local service completion", function () {
+    client.assert(response.status === 200 || response.status === 202, "expected 200 or 202");
+    if (response.status === 200) {
+      client.assert(response.body.result && response.body.result.state === "SUCCESS",
+          "local service workflow did not succeed: " + JSON.stringify(response.body));
+    } else {
+      client.log("Local service workflow still running; send this request again.");
+    }
+  });
+%}
+
+### capture the daemon task id from the run
+GET {{host}}/api/runs/{{serviceRunId}}
+X-Devpulse-Client: {{client}}
+
+> {%
+  client.test("local service task details", function () {
+    client.assert(response.status === 200, "expected 200");
+    var tasks = response.body.snapshot.tasks;
+    var taskId = null;
+    for (var i = 0; i < tasks.length; i++) {
+      if (tasks[i].name === "demo-service") taskId = tasks[i].id;
+    }
+    client.assert(taskId, "expected the demo-service task");
+    client.global.set("serviceTaskId", taskId);
+  });
+%}
+
+### verify the daemon remains ready after the workflow completes
+GET {{host}}/api/runs/{{serviceRunId}}/daemons
+X-Devpulse-Client: {{client}}
+
+> {%
+  client.test("inspect local service daemon", function () {
+    client.assert(response.status === 200, "expected 200");
+    var instances = response.body.tasks[client.global.get("serviceTaskId")];
+    client.assert(instances && instances.length > 0, "expected demo-service instances");
+    client.assert(instances.some(function (instance) {
+      return instance.observation.state === "READY";
+    }), "expected a ready demo-service instance");
+  });
+%}
+
+### stop the daemon even if a later workflow task failed
+POST {{host}}/api/runs/{{serviceRunId}}/daemons/stop
+X-Devpulse-Client: {{client}}
+Content-Type: application/json
+
+{ "task": "demo-service" }
+
+> {%
+  client.test("stop local service daemon", function () {
+    client.assert(response.status === 200, "expected 200");
+    client.assert(response.body.failures.length === 0, "daemon stop failed");
+    client.assert(response.body.stopped.indexOf("demo-service") !== -1, "daemon not found");
+  });
+%}
+
+### verify the saved daemon instances are stopped
+GET {{host}}/api/runs/{{serviceRunId}}/daemons
+X-Devpulse-Client: {{client}}
+
+> {%
+  client.test("verify daemon cleanup", function () {
+    client.assert(response.status === 200, "expected 200");
+    var instances = response.body.tasks[client.global.get("serviceTaskId")];
+    client.assert(instances && instances.length > 0, "expected demo-service instances");
+    client.assert(instances.every(function (instance) {
+      return instance.observation.state === "STOPPED";
+    }), "expected all demo-service instances to be stopped");
+  });
+%}
