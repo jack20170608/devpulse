@@ -1,5 +1,5 @@
 ### list workflows in the workspace
-GET {{host}}/api/workflows?workspace={{workspace}}
+GET {{host}}/api/workflows?workspace={{workspace}}&source=project
 X-Devpulse-Client: {{client}}
 
 > {%
@@ -9,8 +9,8 @@ X-Devpulse-Client: {{client}}
   });
 %}
 
-### read the current head and capture its ETag
-GET {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}
+### read the current file and capture its ETag
+GET {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}&source=project
 X-Devpulse-Client: {{client}}
 
 > {%
@@ -23,37 +23,13 @@ X-Devpulse-Client: {{client}}
   });
 %}
 
-### list revisions (newest first)
-GET {{host}}/api/workflows/{{workflowId}}/revisions?workspace={{workspace}}&limit=10
-X-Devpulse-Client: {{client}}
-
-> {%
-  client.test("revisions", function () {
-    client.assert(response.status === 200, "expected 200");
-    client.assert(Array.isArray(response.body.revisions), "expected a revision list");
-  });
-%}
-
-### read revision 1
-GET {{host}}/api/workflows/{{workflowId}}/revisions/1?workspace={{workspace}}
-X-Devpulse-Client: {{client}}
-
-> {%
-  client.test("revision", function () {
-    client.assert(response.status === 200 || response.status === 404,
-        "expected 200 or 404");
-  });
-%}
-
 ### create the workflow; 412 means it already exists
-PUT {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}
+PUT {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}&source=project
 X-Devpulse-Client: {{client}}
 If-None-Match: *
 Content-Type: application/json
 
 {
-  "workspace": "{{workspace}}",
-  "name": "HTTP demo",
   "content": "tasks:\n  - id: build\n    spec:\n      run: 'echo hello'\n"
 }
 
@@ -67,15 +43,13 @@ Content-Type: application/json
   });
 %}
 
-### update the head; requires the ETag captured above
-PUT {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}
+### update the file; requires the ETag captured above
+PUT {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}&source=project
 X-Devpulse-Client: {{client}}
 If-Match: {{etag}}
 Content-Type: application/json
 
 {
-  "workspace": "{{workspace}}",
-  "name": "HTTP demo (updated)",
   "content": "tasks:\n  - id: build\n    spec:\n      run: 'echo hello again'\n"
 }
 
@@ -90,13 +64,11 @@ Content-Type: application/json
 %}
 
 ### push without a precondition is 428
-PUT {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}
+PUT {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}&source=project
 X-Devpulse-Client: {{client}}
 Content-Type: application/json
 
 {
-  "workspace": "{{workspace}}",
-  "name": "HTTP demo",
   "content": "tasks:\n  - id: build\n    spec:\n      run: 'echo hello'\n"
 }
 

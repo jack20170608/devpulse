@@ -81,7 +81,7 @@ class RunDashboardTest {
                             "data-page=\"workflows\"",
                             "data-page=\"environment\"",
                             "Workflow source",
-                            "Workflow revision");
+                            "Workflow files");
             assertThat(dashboard).doesNotContain("type=\"password\"");
             assertThat(read(client, base + "/api/runs/" + id + "/logs/missing"))
                     .contains("TARGET_INVALID");

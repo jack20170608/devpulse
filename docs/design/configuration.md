@@ -179,14 +179,14 @@ Effective configuration
 
 ### 10. 服务端接口影响
 
-客户端不解析 workflow 文件，只负责定位与读取：
+客户端指定工作流来源、名称及服务端执行目录：
 
 ```text
 POST /api/runs
-{ "workflow": "build", "payload": "<文件原文>", "directory": "/path/to/workspace" }
+{ "workflow": { "source": "auto", "name": "build" }, "execution": { "directory": "/path/to/workspace" } }
 ```
 
-服务端负责解析、校验、建图、指纹、执行，"配置语义只有一份"落在服务端。`review` 复用同一份 payload，走 `POST /api/plan`。
+服务端读取一次文件，再用相同内容解析、校验、建图、计算哈希及保存运行快照。CLI 的 `review` 和 `--dry-run` 在本地解析文件。
 
 ### 11. 日志
 
@@ -220,10 +220,10 @@ POST /api/runs
 |---|---|---|
 | `workflow_id` | text | 提交时的 workflow id（文件 stem） |
 | `workflow_path` | text | 提交时给出的路径；能相对工作区目录表示时存相对路径 |
-| `workflow_revision` | int | 执行的服务器 revision；本地直接运行、未经服务端时为 `null` |
+| `workflow_revision` | int | 旧字段；当前文件工作流运行不使用它 |
 | `workflow_hash` | text | 文件内容的 SHA-256，用于区分"跑的是旧快照还是新内容" |
 
-`plan.conf` 快照仍在，重跑以快照为准；新增列让 UI、`status` 和日志能显示"这是哪个 workflow、文件在哪、内容是哪一版"，而不必解析快照。服务端持有 workflow 内容与不可变 revision 历史（`workflow` 与 `workflow_revision` 表），工作区里的 `.workflow/<id>.yaml` 是它的数字孪生。
+`plan.conf` 保存执行时的工作流内容、来源、路径和哈希；重试仍会检查当前文件与已记录指纹。项目及用户工作流文件是当前定义的真相源，不再维护独立编辑历史。
 
 ### 14. 明确不做
 
@@ -364,14 +364,14 @@ Secrets stay in environment variables (`JIRA_API_TOKEN`); the configuration file
 
 ### 10. Server API impact
 
-The client locates and reads the file but does not parse it:
+The client selects the workflow source, name, and server-side execution directory:
 
 ```text
 POST /api/runs
-{ "workflow": "build", "payload": "<file text>", "directory": "/path/to/workspace" }
+{ "workflow": { "source": "auto", "name": "build" }, "execution": { "directory": "/path/to/workspace" } }
 ```
 
-The server parses, validates, plans, fingerprints and executes, so configuration semantics live in one place. `review` sends the same payload to `POST /api/plan`.
+The server reads the file once and uses the same content for parsing, validation, planning, hashing, and the run snapshot. The CLI parses files locally for `review` and `--dry-run`.
 
 ### 11. Logging
 
@@ -388,7 +388,7 @@ Tests keep `logback-test.xml` on the test classpath only.
 
 ### 13. Run record schema change
 
-The `run` table gains four columns: `workflow_id` (the file stem), `workflow_path` (the path as given, relative to the workspace directory when possible), `workflow_revision` (the server revision executed, `null` for a local run that never touched the server), and `workflow_hash` (SHA-256 of the content, so a rerun can tell a stale snapshot from newly edited content). The baseline `V1__central-store.sql` is still unpublished, so it is edited in place. The `plan.conf` snapshot remains authoritative for reruns; the new columns let the UI, `status` and logs say which workflow, file and revision a run belongs to without parsing the snapshot. The server owns the content and its immutable revision history (`workflow` and `workflow_revision`); the workspace's `.workflow/<id>.yaml` is its twin.
+The `run` table records `workflow_id`, `workflow_path`, and `workflow_hash`; the legacy `workflow_revision` field is unused for file-based runs. `plan.conf` records the executed workflow content, source, path, and hash; retry still checks the current file against the recorded fingerprints. Project and user workflow files are authoritative for current definitions, with no separate edit history.
 
 ### 14. Out of scope
 

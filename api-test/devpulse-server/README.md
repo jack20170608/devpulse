@@ -15,7 +15,7 @@
    用 `devpulse server status` 查看端口。
 2. 修改 `http-client.env.json`：
    - `host`：实际端口，默认 `http://127.0.0.1:12580`；
-   - `workspace`：一个真实存在的项目目录。默认 `.` 相对于服务端进程的工作目录；建议使用绝对路径；
+   - `workspace`：服务端本机真实存在的项目目录，必须使用绝对路径；
    - `workflowId`：示例 workflow 的 id，默认 `http-demo`。
 3. 打开此目录下的请求文件，并在编辑器中选择此目录的 `dev` 环境。
 
@@ -24,7 +24,7 @@
 | 文件 | 内容 |
 |---|---|
 | `health.http` | `/api/health`、`/api/doctor`、无凭证 401 |
-| `workflows.http` | 列表、head、revision、创建（`If-None-Match: *`）、更新（`If-Match`）、缺前置条件 428 |
+| `workflows.http` | 文件列表、读取、创建（`If-None-Match: *`）、更新（`If-Match`）、缺前置条件 428 |
 | `openapi.http` | `/openapi.json`、`/openapi.html` |
 | `auth.http` | 无凭证、自动取 token 并种 Cookie、Cookie 访问 |
 
@@ -37,7 +37,8 @@
 ### 注意
 
 - `workflows.http` 的创建请求在 workflow 已存在时返回 `412`；这是预期结果；
-- 更新前先运行一次“read the current head”捕获 ETag；
+- 请求会创建或修改工作区 `.workflow/` 中的真实文件；请使用隔离工作区；
+- 更新前先运行一次“read the current file”捕获 ETag；
 - 使用默认浏览器认证模式；运行无凭证的 401 请求前，清除 HTTP Client 中该服务的已有 Cookie；
 - 这些文件是人工调试/用法跟踪，不是 CI 契约测试；CI 仍由 JUnit 覆盖。
 
@@ -54,7 +55,7 @@ These `.http` files track how the devpulse server API is used. Run their asserti
    Use `devpulse server status` for the port.
 2. Edit `http-client.env.json`:
    - `host`: the actual port, default `http://127.0.0.1:12580`;
-   - `workspace`: an existing workspace directory. The default `.` is relative to the server process's working directory; an absolute path is recommended;
+   - `workspace`: an existing workspace directory on the server machine, expressed as an absolute path;
    - `workflowId`: the demo workflow id, default `http-demo`.
 3. Open a request file in this directory and select this directory's `dev` environment in the editor.
 
@@ -63,7 +64,7 @@ These `.http` files track how the devpulse server API is used. Run their asserti
 | File | Contents |
 |---|---|
 | `health.http` | `/api/health`, `/api/doctor`, and the 401 without credentials |
-| `workflows.http` | list, head, revisions, create (`If-None-Match: *`), update (`If-Match`), 428 without a precondition |
+| `workflows.http` | file list, read, create (`If-None-Match: *`), update (`If-Match`), 428 without a precondition |
 | `openapi.http` | `/openapi.json` and `/openapi.html` |
 | `auth.http` | no credentials, automatic token fetch with cookie, cookie-only access |
 
@@ -76,6 +77,7 @@ These `.http` files track how the devpulse server API is used. Run their asserti
 ### Notes
 
 - The create request in `workflows.http` returns `412` when the workflow already exists; that is expected;
-- Run “read the current head” before the update so the ETag is captured;
+- Requests create or modify real files under the workspace's `.workflow/`; use an isolated workspace;
+- Run “read the current file” before the update so the ETag is captured;
 - Use the default browser authentication mode; clear any existing HTTP Client cookies for the server before running requests that expect 401 without credentials;
 - These files are for manual use and usage tracking, not CI contract tests; JUnit still owns CI.

@@ -22,7 +22,7 @@
 
 ### 3. 资源与 URL
 
-- URL 是名词，复数，层级只表达归属：`/api/workflows/{id}/revisions`。
+- URL 是名词，复数，层级只表达归属：`/api/runs/{id}/logs/{task}`。
 - 不用动词做 CRUD：`GET /api/workflows/{id}` 而不是 `/getWorkflow`。
 - 只有无法用状态表达的动作才用动作端点，例如 `POST /api/runs/{id}/cancel`，并在文档中说明它不是 CRUD。
 - ID 稳定、不透明；不暴露数据库自增或内部路径语义。
@@ -117,8 +117,8 @@
 | 主题 | 现状 | 目标 |
 |---|---|---|
 | 工作区定位 | 每个请求传绝对路径 `?workspace=` | `POST/GET /api/workspaces` 解析 path → workspaceId，资源路径用 `/api/workspaces/{workspaceId}/workflows` |
-| revision 读取 | `GET /api/workflows/{id}/revisions/{revision}`；`?revision=` 保留为别名 | 别名在客户端全部迁移后移除 |
-| 并发控制 | HTTP 原生：`If-Match` 更新、`If-None-Match: *` 创建；缺失 428，失败 412 | 已完成，无自定义版本字段 |
+| 工作流历史 | 不提供独立 revision；运行清单保存执行时的内容快照 | 历史运行查看快照 |
+| 并发控制 | `If-Match` 更新、`If-None-Match: *` 创建；外部编辑器不参与锁定 | 明确外部并发写入的限制 |
 | 错误模型 | `{"error":{"code","message",...}}` | 保持；补 `requestId`，需要时再迁 RFC 9457 |
 | 分页 | `limit` | `limit` + `after` 游标 |
 | 版本化 | `/api` 无版本 | 只做加法；对外前再决定 `/v1` |
@@ -145,7 +145,7 @@ Applies to `devpulse-server`'s `/api` surface and the contract the CLI and a fut
 
 ### 3. Resources and URLs
 
-- Nouns, plural, hierarchy for ownership only: `/api/workflows/{id}/revisions`.
+- Nouns, plural, hierarchy for ownership only: `/api/runs/{id}/logs/{task}`.
 - No verbs for CRUD: `GET /api/workflows/{id}`, not `/getWorkflow`.
 - Verbs only where state cannot express the action, such as `POST /api/runs/{id}/cancel`, and document it as non-CRUD.
 - IDs are stable and opaque; never expose database sequence or internal path semantics.
@@ -194,8 +194,8 @@ An internal tool may skip `/v1`; before exposing it, decide between a URI prefix
 | Topic | Today | Target |
 |---|---|---|
 | Workspace addressing | Absolute path as `?workspace=` on every call | `POST/GET /api/workspaces` resolving path to workspaceId, then `/api/workspaces/{workspaceId}/workflows` |
-| Revision read | `GET /api/workflows/{id}/revisions/{revision}`; `?revision=` stays as an alias | Remove the alias once clients migrate |
-| Concurrency | HTTP-native: `If-Match` to update, `If-None-Match: *` to create; 428 when missing, 412 on mismatch | Done; no custom version field |
+| Workflow history | No separate revisions; run manifests preserve the executed content | Expose snapshots with historical runs |
+| Concurrency | `If-Match` updates, `If-None-Match: *` creates; external editors do not participate in locking | Document the external-write limitation |
 | Error model | `{"error":{"code","message",...}}` | Keep; add `requestId`; move to RFC 9457 only if needed |
 | Paging | `limit` | `limit` + `after` cursor |
 | Versioning | `/api` unversioned | Additive only; decide `/v1` before external exposure |

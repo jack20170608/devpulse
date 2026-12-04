@@ -440,7 +440,7 @@
   </div>
   <div id="page-workflows" hidden>
     <section class="page-heading">
-      <div><p class="eyebrow">Workspace library</p><h1>Workflows</h1><p class="subtitle">Browse registered workflows and their revision history.</p></div>
+      <div><p class="eyebrow">Workspace library</p><h1>Workflows</h1><p class="subtitle">Browse project and user workflow files.</p></div>
       <button id="refresh-workflows" class="refresh-button" type="button"><span class="refresh-icon" aria-hidden="true">&#8635;</span> Refresh</button>
     </section>
     <form id="workspace-form" class="workspace-form">
@@ -451,12 +451,12 @@
     <div id="workflow-error" class="error" role="alert" hidden></div>
     <div class="workbench-grid">
       <section class="panel" aria-labelledby="workflow-list-title">
-        <div class="panel-heading"><h2 id="workflow-list-title">Registered workflows</h2><span id="workflow-count" class="updated"></span></div>
+        <div class="panel-heading"><h2 id="workflow-list-title">Workflow files</h2><span id="workflow-count" class="updated"></span></div>
         <div id="workflows" class="workflow-list"><div class="empty"><strong>Choose a workspace</strong>Enter its path to browse workflows.</div></div>
       </section>
       <section class="panel" aria-labelledby="workflow-detail-title">
-        <div class="panel-heading"><h2 id="workflow-detail-title">Workflow details</h2><select id="revision-select" class="revision-select" aria-label="Workflow revision" hidden></select></div>
-        <div id="workflow-detail" class="content"><div class="empty"><strong>Select a workflow</strong>Its source and revisions will appear here.</div></div>
+        <div class="panel-heading"><h2 id="workflow-detail-title">Workflow details</h2></div>
+        <div id="workflow-detail" class="content"><div class="empty"><strong>Select a workflow</strong>Its source will appear here.</div></div>
       </section>
     </div>
   </div>
@@ -866,7 +866,7 @@
     if (event.target.checked) $("task-log").scrollTop = $("task-log").scrollHeight;
   });
 
-  let page = "runs", workspace = "", workflowId = null, workflowRevision = null;
+  let page = "runs", workspace = "", workflowId = null, workflowSource = null;
   let workflowRequest = 0, workflowDetailRequest = 0, environmentRequest = 0;
 
   function pageError(id, error) {
@@ -891,37 +891,31 @@
     }
     $("page-label").textContent = name === "runs" ? "Runs" : name === "workflows" ? "Workflows" : "Environment";
     if (name === "runs") refresh();
-    if (name === "workflows" && workspace) loadWorkflows();
+    if (name === "workflows") loadWorkflows();
     if (name === "environment") loadEnvironment();
   }
 
-  function workflowPath(id) {
-    return "/api/workflows/" + encodeURIComponent(id) + "?workspace=" + encodeURIComponent(workspace);
+  function workflowPath(id, source) {
+    return "/api/workflows/" + encodeURIComponent(id) + "?source=" + encodeURIComponent(source)
+      + (workspace ? "&workspace=" + encodeURIComponent(workspace) : "");
   }
 
   function openWorkspace(value) {
     if (value !== workspace) {
       workspace = value;
       workflowId = null;
-      workflowRevision = null;
+      workflowSource = null;
     }
     $("workspace-path").value = value;
   }
 
   function clearWorkflowDetail(title, description) {
     workflowDetailRequest++;
-    $("revision-select").hidden = true;
     $("workflow-detail").replaceChildren(placeholder(title, description));
   }
 
   async function loadWorkflows() {
     const requestedWorkspace = workspace;
-    if (!requestedWorkspace) {
-      $("workflow-error").hidden = true;
-      $("workflows").replaceChildren(placeholder("Choose a workspace", "Enter its path to browse workflows."));
-      clearWorkflowDetail("Select a workflow", "Its source and revisions will appear here.");
-      return;
-    }
     const request = ++workflowRequest;
     workflowDetailRequest++;
     $("workflow-error").hidden = true;
@@ -929,27 +923,30 @@
     $("workflow-count").textContent = "";
     clearWorkflowDetail("Loading workflows", "Please wait.");
     try {
-      const data = await get("/api/workflows?workspace=" + encodeURIComponent(requestedWorkspace));
+      const query = requestedWorkspace
+        ? "?workspace=" + encodeURIComponent(requestedWorkspace) : "?source=user";
+      const data = await get("/api/workflows" + query);
       if (request !== workflowRequest || requestedWorkspace !== workspace) return;
       const workflows = data.workflows || [];
-      if (!workflows.some(item => item.id === workflowId)) {
+      if (!workflows.some(item => item.id === workflowId && item.source === workflowSource)) {
         workflowId = workflows[0]?.id || null;
-        workflowRevision = null;
+        workflowSource = workflows[0]?.source || null;
       }
       $("workflow-count").textContent = workflows.length + (workflows.length === 1 ? " workflow" : " workflows");
       const list = $("workflows");
       list.replaceChildren();
-      if (!workflows.length) list.append(placeholder("No registered workflows", "Push a workflow from the CLI to see it here."));
+      if (!workflows.length) list.append(placeholder("No workflow files", "Create a project or user workflow to see it here."));
       for (const item of workflows) {
-        const button = el("button", null, "workflow-item" + (item.id === workflowId ? " selected" : ""));
+        const selected = item.id === workflowId && item.source === workflowSource;
+        const button = el("button", null, "workflow-item" + (selected ? " selected" : ""));
         button.type = "button";
-        button.setAttribute("aria-pressed", String(item.id === workflowId));
-        button.append(el("span", item.name || item.id, "workflow-name"),
-          el("span", item.id + " · revision " + item.revision, "workflow-sub"),
-          el("span", "Updated " + time(item.updatedAt), "workflow-sub"));
+        button.setAttribute("aria-pressed", String(selected));
+        button.append(el("span", item.id, "workflow-name"),
+          el("span", item.source, "workflow-sub"),
+          el("span", item.path, "workflow-sub"));
         button.onclick = () => {
           workflowId = item.id;
-          workflowRevision = null;
+          workflowSource = item.source;
           for (const other of list.querySelectorAll(".workflow-item")) {
             const selected = other === button;
             other.classList.toggle("selected", selected);
@@ -960,7 +957,7 @@
         list.append(button);
       }
       if (workflowId) await loadWorkflowDetail();
-      else clearWorkflowDetail("Select a workflow", "Its source and revisions will appear here.");
+      else clearWorkflowDetail("Select a workflow", "Its source will appear here.");
     } catch (error) {
       if (request !== workflowRequest || requestedWorkspace !== workspace) return;
       $("workflows").replaceChildren(placeholder("Could not load workflows", "Check the workspace path and try again."));
@@ -970,37 +967,19 @@
   }
 
   async function loadWorkflowDetail() {
-    if (!workflowId || !workspace) return;
-    const id = workflowId, requestedWorkspace = workspace, revision = workflowRevision;
+    if (!workflowId) return;
+    const id = workflowId, sourceKind = workflowSource, requestedWorkspace = workspace;
     const request = ++workflowDetailRequest;
     $("workflow-error").hidden = true;
     $("workflow-detail").replaceChildren(el("div", "Loading workflow...", "empty"));
-    $("revision-select").hidden = true;
     try {
-      const base = workflowPath(id);
-      const revisionPath = "/api/workflows/" + encodeURIComponent(id) + "/revisions?workspace=" + encodeURIComponent(requestedWorkspace);
-      const [data, history] = await Promise.all([
-        get(base + (revision == null ? "" : "&revision=" + encodeURIComponent(revision))),
-        get(revisionPath)
-      ]);
-      if (request !== workflowDetailRequest || id !== workflowId || requestedWorkspace !== workspace || revision !== workflowRevision) return;
+      const data = await get(workflowPath(id, sourceKind));
+      if (request !== workflowDetailRequest || id !== workflowId || requestedWorkspace !== workspace || sourceKind !== workflowSource) return;
       const workflow = data.workflow;
-      const select = $("revision-select");
-      select.replaceChildren();
-      const latest = el("option", "Latest · r" + (history.revisions?.[0]?.revision ?? workflow.revision));
-      latest.value = "";
-      select.append(latest);
-      for (const item of history.revisions || []) {
-        const option = el("option", "Revision " + item.revision + " · " + time(item.createdAt));
-        option.value = String(item.revision);
-        select.append(option);
-      }
-      select.value = revision == null ? "" : String(revision);
-      select.hidden = false;
       const detail = $("workflow-detail");
       detail.replaceChildren();
-      detail.append(el("h2", workflow.name || id));
-      const description = el("div", "Revision " + workflow.revision + " · " + requestedWorkspace, "detail-target");
+      detail.append(el("h2", id));
+      const description = el("div", workflow.source + " · " + workflow.path, "detail-target");
       detail.append(description);
       const heading = el("div", null, "section-heading");
       heading.append(el("h3", "Workflow source"), el("span", "Read only", "section-note"));
@@ -1009,7 +988,7 @@
       source.setAttribute("aria-label", "Workflow source");
       detail.append(source);
     } catch (error) {
-      if (request !== workflowDetailRequest || id !== workflowId || requestedWorkspace !== workspace) return;
+      if (request !== workflowDetailRequest || id !== workflowId || requestedWorkspace !== workspace || sourceKind !== workflowSource) return;
       clearWorkflowDetail("Could not load workflow", "Try refreshing the workspace.");
       pageError("workflow-error", error);
     }
@@ -1066,13 +1045,8 @@
   $("workspace-form").addEventListener("submit", event => {
     event.preventDefault();
     const value = $("workspace-path").value.trim();
-    if (!value) return;
     openWorkspace(value);
     loadWorkflows();
-  });
-  $("revision-select").addEventListener("change", event => {
-    workflowRevision = event.target.value || null;
-    loadWorkflowDetail();
   });
   $("refresh-workflows").addEventListener("click", loadWorkflows);
   $("refresh-environment").addEventListener("click", loadEnvironment);

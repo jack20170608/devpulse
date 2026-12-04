@@ -22,7 +22,7 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 | 路径 | `ServerPaths` | `~/.devpulse` 下 `server.json` 与 `server.mv.db` 的位置 |
 | 认证 | `AuthHandler`、`Auth`、`SessionTokens` | Host 校验；启动 token 换 HttpOnly Cookie；CLI 头兜底 |
 | 状态 | `ServerState` | `{pid, port, bootId, version, startedAt}` 的读写 |
-| 存储 | `JdbiRunStore`、`WorkflowStore` | 中央库连接池、workflow head 与不可变 revision |
+| 存储 | `JdbiRunStore` | 中央库连接池与运行记录 |
 | 上下文 | `ServerContext` | 组合根：打开中央库、固定 boot 身份、向资源提供依赖，close 释放 |
 | 接口 | `SystemResource`、`WorkflowResource` | JAX-RS 资源：路径、动词与媒体类型声明在方法上 |
 | 序列化 | `Json` | 私有 mapper、`toJson`/`fromJson`/`parse`、`Instant` 固定输出 ISO-8601、`NON_NULL`、`JacksonJsonProvider` 与统一错误体 |
@@ -39,21 +39,21 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 | `.json` | `Json`：唯一的 Jackson mapper 与 JAX-RS provider |
 | `.logging` | `Logging`：程序化 logback 配置 |
 | `.http` | `Auth`、`AuthHandler`、`ApiException`、`ErrorEnvelope`：传输层 |
-| `.api` | `SystemResource`、`WorkflowResource`、`WorkflowDto`、`Workspaces`：JAX-RS 资源与 DTO |
+| `.api` | `SystemResource`、`WorkflowResource`、`WorkflowDto`：JAX-RS 资源与 DTO |
 
 `Auth` 与 `ServerState` 不依赖 socket，可以在没有网络的测试里覆盖。`ServerContext` 参考 host-helper 的 `AppContext`：集中持有配置、存储与启动信息并管理生命周期；devpulse 用显式字段而不是 string-keyed bean map，因为依赖图只有一个 store，类型化访问更直接。
 
 HTTP 层直接用 MuServer 自带的 JAX-RS（`RestHandlerBuilder`）：资源用 `jakarta.ws.rs` 注解声明路径与动词，请求/响应体是 record DTO，`Json` 是唯一的 Jackson 配置（`NON_NULL` 省略可选字段），`ApiException` 统一映射为错误信封。状态文件仍是固定小对象，字段逐个读写。
 
-### workflow 注册表
+### 工作流文件与运行快照
 
-启动时打开 `~/.devpulse/server.mv.db`（连接池）并迁移 schema。服务端是 workflow 内容的真相源，工作区里的 `.workflow/<id>.yaml` 是数字孪生：
+项目 `.workflow/<id>.yaml` 和用户 `~/.devpulse/workflows/<id>.yaml` 是工作流定义的真相源。服务端打开中央库保存运行状态；提交时解析一次文件，将相同内容用于计划、哈希和运行快照：
 
-- `GET /api/workflows`、`GET /api/workflows/{id}`（可带 `revision=`）、`GET /api/workflows/{id}/revisions` 读；
-- `PUT /api/workflows/{id}` 写：每次推送追加一条不可变 revision 并前移 head，旧 revision 永不改写；
-- `PUT` 用 HTTP 原生乐观锁：`If-Match` 更新、`If-None-Match: *` 创建；缺失 428，失败 412 并返回当前 head。
+- `GET /api/workflows` 与 `GET /api/workflows/{id}` 读取文件，`source` 可选择 `project`、`user` 或 `auto`；
+- `PUT /api/workflows/{id}` 写入指定来源的文件；`If-Match` 更新、`If-None-Match: *` 创建；
+- `If-Match` 检查不与外部编辑器协调，不能保证阻止检查后发生的外部并发写入；不存在独立编辑历史。
 
-CLI 本地运行把 workflow id、路径与内容 SHA-256 写入 run 记录；`workflow_revision` 在服务端提交路径接通前为 `null`。
+运行清单保存来源、路径、内容和 SHA-256；预留提交时即固定快照。
 
 ### 与参考实现的关系
 
@@ -81,9 +81,9 @@ The server owns execution and persistence. Clients speak HTTP only: they never o
 
 `ServerContext` is the composition root: it opens the pooled central database, fixes the boot identity, and hands itself to the resources; `ServerBootstrap` builds MuServer, registers the JAX-RS resources and the auth handler, and writes the state file. `ServerSettings` and `ServerPaths` describe startup settings and the files under `~/.devpulse`; `ServerState` reads and writes the state file. `SystemResource` and `WorkflowResource` are the JAX-RS resources, `WorkflowDto` their records, `Json` the single Jackson mapper/provider, and `ApiException` with `ErrorEnvelope` the uniform error contract. `Auth` and `ServerState` touch no socket, so tests cover them without a network.
 
-### Workflow registry
+### Workflow files and run snapshots
 
-The server opens `~/.devpulse/server.mv.db` pooled and migrates it at startup. It is the source of truth for workflow content; a workspace's `.workflow/<id>.yaml` is a twin: `GET /api/workflows`, `GET /api/workflows/{id}` (optionally `revision=`) and `GET /api/workflows/{id}/revisions` read; `PUT /api/workflows/{id}` appends an immutable revision and moves the head, never rewriting an old one. It uses HTTP-native optimistic locking: `If-Match` for updates and `If-None-Match: *` for creation; a missing precondition returns 428, a failed one 412 with the current head. A local CLI run records the workflow id, path and content SHA-256 on the run; `workflow_revision` stays `null` until the server submission path lands.
+Project `.workflow/<id>.yaml` and user `~/.devpulse/workflows/<id>.yaml` files are authoritative. The central database records runs; submission reads a file once and uses the same content for the plan, hash, and snapshot. `GET /api/workflows` and `GET /api/workflows/{id}` read files with `source=project`, `user`, or `auto`. `PUT /api/workflows/{id}` writes a specified source, using `If-Match` for updates and `If-None-Match: *` for creation. The check is not coordinated with external editors and cannot prevent an external write after the check. There is no separate edit history. The run manifest records the source, path, content, and SHA-256; a reservation freezes the snapshot immediately.
 
 ### Package layout
 
@@ -95,7 +95,7 @@ The server opens `~/.devpulse/server.mv.db` pooled and migrates it at startup. I
 | `.json` | `Json`: the single Jackson mapper and JAX-RS provider |
 | `.logging` | `Logging`: programmatic logback configuration |
 | `.http` | `Auth`, `AuthHandler`, `ApiException`, `ErrorEnvelope`: transport layer |
-| `.api` | `SystemResource`, `WorkflowResource`, `WorkflowDto`, `Workspaces`: JAX-RS resources and DTOs |
+| `.api` | `SystemResource`, `WorkflowResource`, `WorkflowDto`: JAX-RS resources and DTOs |
 
 ### Relation to the reference implementation
 

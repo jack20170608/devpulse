@@ -32,7 +32,8 @@ public record PulseConfiguration(
         String name,
         List<BashTaskDefinition> tasks,
         Map<String, DaemonOptions> daemonOptions,
-        Config source) {
+        Config source,
+        String content) {
 
     private static final Pattern TASK_ID = Pattern.compile("[a-z][a-z0-9_-]*");
     private static final List<String> TOP_LEVEL = List.of("name", "tasks");
@@ -63,7 +64,17 @@ public record PulseConfiguration(
             throw new IOException(
                     "Workflow not found: " + workflow + ". Run devpulse init <name> first.");
         }
-        var config = YamlConfiguration.load(workflow);
+        return load(root, workflow, YamlConfiguration.read(workflow));
+    }
+
+    public static PulseConfiguration load(Path directory, Path file, String content)
+            throws IOException {
+        var root = directory.toAbsolutePath().normalize();
+        var workflow = file.isAbsolute() ? file.normalize() : root.resolve(file).normalize();
+        if (!Files.isDirectory(root)) {
+            throw new IOException("Workspace directory does not exist: " + root);
+        }
+        var config = YamlConfiguration.load(workflow, content);
         if (config.isEmpty()) {
             throw invalid(config, "tasks", "A workflow must contain at least one task.");
         }
@@ -124,7 +135,8 @@ public record PulseConfiguration(
                             TaskFields.options(task)));
         }
         var name = config.hasPathOrNull("name") ? config.getString("name") : id;
-        return new PulseConfiguration(root, workflow, id, name, tasks, daemonOptions, config);
+        return new PulseConfiguration(
+                root, workflow, id, name, tasks, daemonOptions, config, content);
     }
 
     public PulsePlan plan() throws IOException {

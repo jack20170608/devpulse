@@ -41,7 +41,20 @@ public final class RunResource {
         this.context = context;
     }
 
-    public record Submit(String directory, String workflow, Integer jobs, String bash) {}
+    public record WorkflowSelection(String source, String name) {}
+
+    public record ExecutionContext(String directory) {}
+
+    public record Submit(
+            ExecutionContext execution, WorkflowSelection workflow, Integer jobs, String bash) {
+        public Submit(String directory, String workflow, Integer jobs, String bash) {
+            this(
+                    new ExecutionContext(directory),
+                    new WorkflowSelection("path", workflow),
+                    jobs,
+                    bash);
+        }
+    }
 
     public record Submitted(String runId) {}
 
@@ -77,7 +90,7 @@ public final class RunResource {
             throw new ApiException(400, "USAGE", "A request body is required.");
         }
 
-        var id = context.runs().submit(body.directory(), body.workflow(), body.jobs(), body.bash());
+        var id = context.runs().submit(body);
         return Response.status(202).entity(new Submitted(id)).build();
     }
 

@@ -23,9 +23,7 @@ final class WorkflowFiles {
     }
 
     static Path userDirectory() {
-        return Path.of(System.getProperty("user.home"), ".devpulse", "workflows")
-                .toAbsolutePath()
-                .normalize();
+        return io.github.devpulse.execution.WorkflowFiles.userDirectory();
     }
 
     static Path resolve(Path workspace, Path configured, String argument) throws IOException {
@@ -49,30 +47,27 @@ final class WorkflowFiles {
             }
             throw new IOException("Workflow not found: " + file);
         }
-        var file = project.resolve(argument + ".yaml");
-        if (Files.isRegularFile(file)) {
-            return file;
-        }
-        file = userDirectory().resolve(argument + ".yaml");
-        if (!Files.isRegularFile(file)) {
+        try {
+            if (!project.equals(root.resolve(".workflow"))) {
+                var file = project.resolve(argument + ".yaml");
+                if (Files.isRegularFile(file)) {
+                    return file;
+                }
+                return io.github.devpulse.execution.WorkflowFiles.resolve(root, "user", argument);
+            }
+            return io.github.devpulse.execution.WorkflowFiles.resolve(root, "auto", argument);
+        } catch (IOException exception) {
             throw new IOException(
                     "Workflow not found: "
                             + argument
                             + ". Available: "
-                            + String.join(", ", available(root, configured)));
+                            + String.join(", ", available(root, configured)),
+                    exception);
         }
-        return file;
     }
 
     static String source(Path workspace, Path file) {
-        var parent = file.toAbsolutePath().normalize().getParent();
-        if (userDirectory().equals(parent)) {
-            return "user";
-        }
-        if (workspace.toAbsolutePath().normalize().resolve(".workflow").equals(parent)) {
-            return "project";
-        }
-        return "path";
+        return io.github.devpulse.execution.WorkflowFiles.source(workspace, file);
     }
 
     static Path recorded(Path workspace, PlanManifest manifest) throws IOException {

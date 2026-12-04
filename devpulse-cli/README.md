@@ -70,7 +70,7 @@ devpulse run "$HOME/.devpulse/workflows/morning.yaml"
 
 `init --user` 创建个人工作流；已有文件不会覆盖，除非指定 `--force`。任务默认在当前目录执行，`--directory` 指定工作区，和工作流文件所在目录无关。运行及审阅时显示文件路径和来源；JSON 使用 `workflowPath` 和 `workflowSource`。`retry --dry-run` 使用原运行记录的文件路径，不切换到同名文件。
 
-`POST /api/runs` 仍接收服务端本地文件路径，不按名称搜索；`/api/workflows` 管理数据库中的版本，与文件目录不是同一来源。设计见[用户级工作流目录](../docs/design/user-workflows.md)。
+`POST /api/runs` 可指定工作流名称与来源，以及服务端本机的执行目录；`/api/workflows` 读取和修改工作流文件。设计见[用户级工作流目录](../docs/design/user-workflows.md)。
 
 ### 各命令使用说明
 
@@ -146,7 +146,7 @@ devpulse run "$HOME/.devpulse/workflows/morning.yaml"
 
 `init --user` creates a personal workflow; an existing file is not overwritten unless `--force` is supplied. Tasks run in the current directory by default; `--directory` selects the workspace independently of the workflow file location. Runs and reviews show the file path and source; JSON uses `workflowPath` and `workflowSource`. `retry --dry-run` uses the original run's recorded file path and does not switch to a same-named file.
 
-`POST /api/runs` still accepts server-local file paths and does not search by name; `/api/workflows` manages database revisions and is not the file directory. See the [user-level workflow directory design](../docs/design/user-workflows.md).
+`POST /api/runs` accepts a workflow name and source plus a server-local execution directory; `/api/workflows` reads and edits workflow files. See the [user-level workflow directory design](../docs/design/user-workflows.md).
 
 ### Command guides
 

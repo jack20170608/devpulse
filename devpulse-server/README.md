@@ -31,8 +31,8 @@
 或切换到任务列表查看尚未启动的任务。选择任务可查看依赖、退出信息和输出；
 启用“Follow”时，日志更新后自动滚动到底部。
 
-工作台还提供工作流与环境页面：在工作流页面输入工作区路径，可浏览已注册的工作流、
-源文件和版本历史；环境页面展示服务端信息与工具盘点。工作流和环境数据可手动刷新，
+工作台还提供工作流与环境页面：在工作流页面输入工作区路径，可浏览项目和用户工作流
+源文件；环境页面展示服务端信息与工具盘点。工作流和环境数据可手动刷新，
 所有页面均为只读，不支持从页面提交任务或修改工作流。
 
 默认情况下，浏览器需要启动 token。使用 `devpulse server start --no-browser-auth`
@@ -40,8 +40,10 @@
 所有服务端 API；仅建议在可信的单用户开发机上使用。服务仍只绑定回环地址，并拒绝
 跨源浏览器请求。
 
-`POST /api/runs` 接受 JSON：`directory` 为工作区绝对路径，`workflow` 为工作流
-文件路径（绝对路径或相对于工作区），`jobs` 和 `bash` 可选。成功返回 `202`
+`POST /api/runs` 接受 JSON：`execution.directory` 为服务端本机工作区绝对路径，
+`workflow` 包含 `source`（`auto`、`project`、`user` 或 `path`）与 `name`；
+`path` 来源的 `name` 是绝对路径或相对于工作区的路径。`jobs` 和 `bash` 可选。
+工作流在提交时解析并保存内容快照；成功返回 `202`
 和 `runId`；同一工作区已有活动运行时返回 `409`。服务端提供 `GET /api/runs`、
 `GET /api/runs/{id}` 和 `GET /api/runs/{id}/logs/{task}` 供看板查询。
 `POST /api/runs/{id}/cancel` 请求取消运行；重复请求不会重复中断执行线程。
@@ -118,7 +120,7 @@ Select a task to inspect its dependencies, exit information, and output. Enable 
 to scroll to the bottom when the log updates.
 
 The workbench also includes workflow and environment pages. Enter a workspace path on the
-workflow page to browse registered workflows, their source, and revision history. The
+workflow page to browse project and user workflow files. The
 environment page shows server information and tool inventory. Workflow and environment
 data can be refreshed manually. All pages are read-only; they cannot submit runs or edit
 workflows.
@@ -129,8 +131,10 @@ root URL. This also lets local processes call every server API without credentia
 only on a trusted single-user development machine. The server remains loopback-only and
 rejects cross-origin browser requests.
 
-`POST /api/runs` accepts JSON with an absolute workspace `directory`, a `workflow` file
-path (absolute or relative to the workspace), and optional `jobs` and `bash`. It returns
+`POST /api/runs` accepts `execution.directory`, an absolute workspace path on the server,
+and `workflow` with `source` (`auto`, `project`, `user`, or `path`) and `name`.
+For `path`, `name` is an absolute path or a path relative to the workspace. `jobs` and
+`bash` are optional. The workflow is resolved and snapshotted at submission. It returns
 `202` and a `runId`, or `409` when the workspace already has an active run. The dashboard
 reads `GET /api/runs`, `GET /api/runs/{id}`, and `GET /api/runs/{id}/logs/{task}`.
 `POST /api/runs/{id}/cancel` requests cancellation; repeated requests do not interrupt the

@@ -13,9 +13,7 @@ import java.util.Map;
  * are still valid, so keeping them in a separate file means a state update can never corrupt the
  * evidence a retry depends on.
  *
- * <p>The optional {@link WorkflowRef} names the workflow file that produced the plan and, when the
- * run came from the server, the exact revision it executed. A run made straight from a local file
- * carries the content hash but no revision, because no server version was involved.
+ * <p>The optional {@link WorkflowRef} records the workflow file and content that produced the plan.
  */
 public record PlanManifest(
         String target,
@@ -39,10 +37,17 @@ public record PlanManifest(
      *
      * @param id the workflow id (the file stem)
      * @param path the path as the user gave it, relative to the workspace when possible
-     * @param revision the server revision that was executed, or {@code null} for a local-only run
+     * @param revision legacy revision field, unused for file-based runs
      * @param hash the SHA-256 of the file content at submission time
+     * @param source project, user, or explicit path
+     * @param content the workflow content captured at submission time
      */
-    public record WorkflowRef(String id, String path, Integer revision, String hash) {}
+    public record WorkflowRef(
+            String id, String path, Integer revision, String hash, String source, String content) {
+        public WorkflowRef(String id, String path, Integer revision, String hash) {
+            this(id, path, revision, hash, null, null);
+        }
+    }
 
     public PlanManifest {
         var copy = new LinkedHashMap<String, Node>();

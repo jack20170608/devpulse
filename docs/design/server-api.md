@@ -1,6 +1,6 @@
 # 服务端接口设计（阶段 3 评审稿）/ Server API design (phase 3 review)
 
-**状态 / Status**：部分实现（workflow 注册表已落地，运行提交与事件流未实现）/ Partially implemented (workflow registry exists; run submission and events do not)
+**状态 / Status**：部分实现；工作流文件接口与运行提交已落地，部分端点仍为规划 / Partially implemented; workflow file and run submission APIs exist, while some endpoints remain proposals.
 
 [工作区首页](../../readme.MD) | [中文](#中文) | [English](#english)
 
@@ -62,11 +62,9 @@ devpulse server stop     请求优雅停止，超时后退出
 | POST | `/api/runs/{id}/cancel` | 取消运行，幂等，返回 `202` |
 | POST | `/api/plan` | 静态计划（等价于 `review` / `--dry-run`） |
 | POST | `/api/daemons/{instanceId}/stop` | 停止长驻进程 |
-| GET | `/api/workflows?workspace=` | workflow 列表 |
-| GET | `/api/workflows/{id}?workspace=&revision=` | 当前版本或指定 revision 的内容 |
-| GET | `/api/workflows/{id}/revisions/{revision}?workspace=` | 指定 revision 的内容 |
-| PUT | `/api/workflows/{id}` | 推送新 revision；`If-Match` 更新、`If-None-Match: *` 创建，缺失 428 |
-| GET | `/api/workflows/{id}/revisions?workspace=&limit=` | revision 历史（新到旧） |
+| GET | `/api/workflows?workspace=&source=` | 工作流文件列表 |
+| GET | `/api/workflows/{id}?workspace=&source=` | 当前文件内容 |
+| PUT | `/api/workflows/{id}?workspace=&source=` | 写文件；`If-Match` 更新、`If-None-Match: *` 创建，缺失 428 |
 
 OpenAPI 契约由 MuServer 从 JAX-RS 注解生成，公开在：
 
@@ -77,27 +75,25 @@ OpenAPI 契约由 MuServer 从 JAX-RS 注解生成，公开在：
 
 生成结果目前是**基础契约**：path、方法、query/path/header 参数、描述和安全方案已经可用；record DTO 的 schema 仍是通用 object，412/428 等错误响应与 `ETag` 响应头尚未显式建模。后续如果生成质量不够，会转成手写 spec + contract test。
 
-实现上使用 MuServer 自带的 JAX-RS（`RestHandlerBuilder`）与 Jackson 3：资源用 `jakarta.ws.rs` 注解声明路径与动词，请求/响应体是 record DTO。单资源 `GET` 返回 `ETag`（内容 SHA-256）；`PUT` 使用 HTTP 原生乐观锁：`If-Match` 更新、`If-None-Match: *` 创建，前置条件失败返回 `412 PRECONDITION_FAILED` 并附带当前 `ETag/currentRevision/currentHash`，缺失前置条件返回 `428 PRECONDITION_REQUIRED`。
+实现上使用 MuServer 自带的 JAX-RS（`RestHandlerBuilder`）与 Jackson 3：资源用 `jakarta.ws.rs` 注解声明路径与动词，请求/响应体是 record DTO。单资源 `GET` 返回 `ETag`（内容 SHA-256）；`PUT` 使用 HTTP 前置条件：`If-Match` 更新、`If-None-Match: *` 创建，条件失败返回 `412 PRECONDITION_FAILED`，缺失返回 `428 PRECONDITION_REQUIRED`。
 
-workflow 注册表：服务端是 workflow 内容的真相源，工作区里的 `.workflow/<id>.yaml` 是数字孪生。`PUT`
-请求体为 `{"workspace": "...", "content": "<YAML 原文>", "name": "..."}`；每次推送写入一条不可变 revision
-并前移 head。更新必须带 `If-Match: "<ETag>"`，创建必须带 `If-None-Match: *`；两者都不带返回
-`428 PRECONDITION_REQUIRED`，条件不满足返回 `412 PRECONDITION_FAILED`（附 `currentRevision` 与
-`currentHash`）。服务端在事务内用 revision 做最终校验，避免检查与写入之间的竞态。
+工作流以项目 `.workflow/<id>.yaml` 和用户 `~/.devpulse/workflows/<id>.yaml` 文件为准。
+读取可选择 `source=project|user|auto`，其中 `auto` 优先项目；写入必须明确选择 `project` 或 `user`，
+请求体为 `{"content": "<YAML 原文>"}`。项目来源必须提供服务端本机的绝对工作区路径。
+编辑历史不再单独保存，运行时保存实际执行的内容快照。条件检查与服务端写入串行化，
+但不能防止外部编辑器在检查后并发写入。
 
 请求示例：
 
 ```json
-POST /api/runs
 {
-  "directory": "/home/me/workspace",
-  "target": "dev",
-  "jobs": 4,
-  "dryRun": false
+  "execution": { "directory": "/home/me/workspace" },
+  "workflow": { "source": "auto", "name": "dev" },
+  "jobs": 4
 }
 ```
 
-`/api/plan` 返回与运行相同的计划结构，但不创建运行记录、不执行任务。
+规划中的 `/api/plan` 将返回与运行相同的计划结构，但不创建运行记录、不执行任务。
 
 ### 4. 错误模型
 
@@ -208,11 +204,21 @@ Loopback HTTP/1.1 with JSON and SSE, bound to `127.0.0.1` only, on port 12580 by
 
 ### 3. Endpoints
 
-Health, doctor, workspaces, submit a run, list runs, run detail, events, task logs, cancel, plan, stopping a daemon, and the workflow registry. Submission returns `202` with the run id; the plan endpoint shares the run payload but creates no record and executes nothing.
+Health, doctor, workspaces, submit a run, list runs, run detail, events, task logs, cancel, plan, stopping a daemon, and workflow files. Some endpoints remain proposals. Submission returns `202` with the run id; the proposed plan endpoint shares the run payload but creates no record and executes nothing.
 
-The implementation uses MuServer's built-in JAX-RS (`RestHandlerBuilder`) with Jackson 3: resources declare paths and verbs with `jakarta.ws.rs` annotations, and request/response bodies are record DTOs. Single-resource `GET` returns an `ETag` (the content SHA-256). `PUT` uses HTTP-native optimistic locking: `If-Match` for an update and `If-None-Match: *` for creation. A failed precondition answers `412 PRECONDITION_FAILED` with the current `ETag/currentRevision/currentHash`; a missing one answers `428 PRECONDITION_REQUIRED`.
+The implementation uses MuServer's built-in JAX-RS (`RestHandlerBuilder`) with Jackson 3: resources declare paths and verbs with `jakarta.ws.rs` annotations, and request/response bodies are record DTOs. Single-resource `GET` returns an `ETag` (the content SHA-256). `PUT` uses HTTP preconditions: `If-Match` for an update and `If-None-Match: *` for creation. A failed precondition answers `412 PRECONDITION_FAILED`; a missing one answers `428 PRECONDITION_REQUIRED`.
 
-The workflow registry is implemented: `GET /api/workflows`, `GET /api/workflows/{id}` (optionally `revision=`), `GET /api/workflows/{id}/revisions/{revision}`, `PUT /api/workflows/{id}`, and `GET /api/workflows/{id}/revisions`. The server is the source of truth; a workspace's `.workflow/<id>.yaml` is its twin. A push writes an immutable revision and moves the head. Updates send `If-Match`; creation sends `If-None-Match: *`. A missing precondition returns `428 PRECONDITION_REQUIRED`, a failed one `412 PRECONDITION_FAILED` with `currentRevision` and `currentHash`. The store checks the revision inside the transaction, so the read and the write cannot race.
+Project `.workflow/<id>.yaml` and user `~/.devpulse/workflows/<id>.yaml` files are authoritative. Reads support `source=project|user|auto`, with project precedence for `auto`; writes require `project` or `user` and a `{"content": "<YAML>"}` body. Project requests require an absolute workspace path on the server. There is no separate edit history: each run records the content it actually executes. The server serializes its own conditional writes, but cannot prevent an external editor from writing after the check.
+
+Run submission example:
+
+```json
+{
+  "execution": { "directory": "/home/me/workspace" },
+  "workflow": { "source": "auto", "name": "dev" },
+  "jobs": 4
+}
+```
 
 ### 4. Errors
 

@@ -49,6 +49,26 @@ class UserWorkflowFilesTest {
     }
 
     @Test
+    void configuredProjectDirectoryStillPrecedesUserFiles(@TempDir Path temp) throws Exception {
+        var oldHome = System.getProperty("user.home");
+        try {
+            System.setProperty("user.home", temp.resolve("home").toString());
+            var workspace = Files.createDirectory(temp.resolve("workspace"));
+            var user = Files.createDirectories(WorkflowFiles.userDirectory());
+            var personal = Files.writeString(user.resolve("build.yaml"), "user");
+            var configured = Files.createDirectory(workspace.resolve("custom"));
+            var local = Files.writeString(configured.resolve("build.yaml"), "project");
+            assertThat(WorkflowFiles.resolve(workspace, Path.of("custom"), "build"))
+                    .isEqualTo(local);
+            Files.delete(local);
+            assertThat(WorkflowFiles.resolve(workspace, Path.of("custom"), "build"))
+                    .isEqualTo(personal);
+        } finally {
+            System.setProperty("user.home", oldHome);
+        }
+    }
+
+    @Test
     void retryKeepsTheRecordedPathInsteadOfLookingUpAName(@TempDir Path temp) throws Exception {
         var oldHome = System.getProperty("user.home");
         try {

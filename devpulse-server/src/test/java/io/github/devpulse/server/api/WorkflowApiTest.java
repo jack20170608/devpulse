@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.devpulse.server.ServerBootstrap;
 import io.github.devpulse.server.ServerContext;
 import io.github.devpulse.server.config.ServerSettings;
-import io.github.devpulse.server.http.Auth;
 import io.github.devpulse.server.json.Json;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -13,20 +12,90 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
+import java.nio.file.attribute.PosixFileAttributeView;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import tools.jackson.databind.JsonNode;
 
-/**
- * Guards the workflow registry API: push creates a revision, updates are guarded by HTTP
- * preconditions, and the list/detail reads expose what was written.
- */
 class WorkflowApiTest {
     private static final String CONTENT = "tasks:\n  - id: check\n    spec:\n      run: 'true'\n";
-
     @TempDir Path directory;
+
+    @Test
+    void fileIsTheSourceOfTruthAndWritesAreConditional() throws Exception {
+        try (var running = start()) {
+            var base = base(running);
+            var path = base + "/build?source=project&workspace=" + encode(directory);
+            var created = put(path, CONTENT, null, "*");
+            assertThat(created.statusCode()).isEqualTo(200);
+            var file = directory.resolve(".workflow/build.yaml");
+            assertThat(Files.readString(file)).isEqualTo(CONTENT);
+            var permissions = Files.getFileAttributeView(file, PosixFileAttributeView.class);
+            var originalPermissions =
+                    permissions == null ? null : permissions.readAttributes().permissions();
+            var tag = created.headers().firstValue("ETag").orElseThrow();
+            assertThat(put(path, CONTENT, null, "*").statusCode()).isEqualTo(412);
+            assertThat(put(path, CONTENT, null, null).statusCode()).isEqualTo(428);
+
+            var edited = CONTENT + "# external edit\n";
+            Files.writeString(file, edited);
+            var read = get(path);
+            assertThat(Json.parse(read.body()).get("workflow").get("content").asText())
+                    .isEqualTo(edited);
+            assertThat(put(path, CONTENT, tag, null).statusCode()).isEqualTo(412);
+            var updated = put(path, CONTENT, read.headers().firstValue("ETag").orElseThrow(), null);
+            assertThat(updated.statusCode()).isEqualTo(200);
+            assertThat(Files.readString(file)).isEqualTo(CONTENT);
+            if (permissions != null) {
+                assertThat(Files.getPosixFilePermissions(file)).isEqualTo(originalPermissions);
+            }
+            var list = get(base + "?source=project&workspace=" + encode(directory));
+            assertThat(Json.parse(list.body()).get("workflows").size()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void rejectsInvalidInputAndDoesNotCreateAFile() throws Exception {
+        try (var running = start()) {
+            var base = base(running);
+            var invalid = base + "/build?source=project&workspace=" + encode(directory);
+            assertThat(put(invalid, "tasks: []", null, "*").statusCode()).isEqualTo(422);
+            assertThat(Files.exists(directory.resolve(".workflow/build.yaml"))).isFalse();
+            assertThat(get(base + "?source=project&workspace=.").statusCode()).isEqualTo(400);
+            assertThat(get(invalid + "&revision=1").statusCode()).isEqualTo(400);
+            assertThat(
+                            get(base
+                                            + "?source=project&workspace="
+                                            + encode(directory.resolve("missing")))
+                                    .statusCode())
+                    .isEqualTo(404);
+            assertThat(
+                            put(
+                                            base
+                                                    + "/build?source=auto&workspace="
+                                                    + encode(directory),
+                                            CONTENT,
+                                            null,
+                                            "*")
+                                    .statusCode())
+                    .isEqualTo(400);
+        }
+    }
+
+    @Test
+    void requiresAuthentication() throws Exception {
+        try (var running = start()) {
+            var response =
+                    HttpClient.newHttpClient()
+                            .send(
+                                    HttpRequest.newBuilder(
+                                                    URI.create(base(running) + "?source=user"))
+                                            .build(),
+                                    HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).isEqualTo(401);
+        }
+    }
 
     private ServerBootstrap.Running start() throws Exception {
         return ServerBootstrap.start(
@@ -39,206 +108,37 @@ class WorkflowApiTest {
                                 directory.resolve("server.mv.db"))));
     }
 
-    private HttpResponse<String> get(ServerBootstrap.Running running, String path)
-            throws Exception {
-        var request =
-                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + running.port() + path))
-                        .header(Auth.CLIENT_HEADER, "test")
-                        .GET()
-                        .build();
-        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    static String base(ServerBootstrap.Running running) {
+        return "http://127.0.0.1:" + running.port() + "/api/workflows";
     }
 
-    private HttpResponse<String> put(ServerBootstrap.Running running, String path, String body)
-            throws Exception {
-        return put(running, path, body, null);
+    static String encode(Path path) {
+        return URLEncoder.encode(path.toString(), StandardCharsets.UTF_8);
     }
 
-    private HttpResponse<String> put(
-            ServerBootstrap.Running running, String path, String body, String ifMatch)
-            throws Exception {
-        return put(running, path, body, ifMatch, null);
-    }
-
-    private HttpResponse<String> put(
-            ServerBootstrap.Running running,
-            String path,
-            String body,
-            String ifMatch,
-            String ifNoneMatch)
-            throws Exception {
-        var builder =
-                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + running.port() + path))
-                        .header(Auth.CLIENT_HEADER, "test")
-                        .header("Content-Type", "application/json");
-        if (ifMatch != null) {
-            builder.header("If-Match", ifMatch);
-        }
-        if (ifNoneMatch != null) {
-            builder.header("If-None-Match", ifNoneMatch);
-        }
+    static HttpResponse<String> get(String url) throws Exception {
         return HttpClient.newHttpClient()
                 .send(
-                        builder.PUT(HttpRequest.BodyPublishers.ofString(body)).build(),
+                        HttpRequest.newBuilder(URI.create(url))
+                                .header("X-Devpulse-Client", "test")
+                                .build(),
                         HttpResponse.BodyHandlers.ofString());
     }
 
-    private HttpResponse<String> create(ServerBootstrap.Running running, String path, String body)
+    static HttpResponse<String> put(String url, String content, String match, String none)
             throws Exception {
-        return put(running, path, body, null, "*");
-    }
-
-    private String push(String content) {
-        return Json.toJson(new WorkflowDto.PushRequest(directory.toString(), content, "Build"));
-    }
-
-    private static JsonNode tree(HttpResponse<String> response) {
-        return Json.parse(response.body());
-    }
-
-    @Test
-    void pushesAWorkflowAndReadsItBack() throws Exception {
-        try (var running = start()) {
-            var pushed = create(running, "/api/workflows/build", push(CONTENT));
-
-            assertThat(pushed.statusCode()).isEqualTo(200);
-            var head = tree(pushed).get("workflow");
-            assertThat(head.get("revision").asInt()).isEqualTo(1);
-            assertThat(head.get("hash").asText()).hasSize(64);
-            assertThat(head.get("content").asText()).isEqualTo(CONTENT);
-            assertThat(head.get("updatedAt").isTextual()).isTrue();
-            assertThat(Instant.parse(head.get("updatedAt").asText())).isNotNull();
-
-            var listed = get(running, "/api/workflows?workspace=" + encode(directory));
-            assertThat(listed.statusCode()).isEqualTo(200);
-            assertThat(tree(listed).get("workflows").size()).isEqualTo(1);
-
-            var detail = get(running, "/api/workflows/build?workspace=" + encode(directory));
-            assertThat(detail.statusCode()).isEqualTo(200);
-            assertThat(tree(detail).get("workflow").get("content").asText()).isEqualTo(CONTENT);
-        }
-    }
-
-    @Test
-    void requiresNativeHttpPreconditionsForAPush() throws Exception {
-        try (var running = start()) {
-            create(running, "/api/workflows/build", push(CONTENT));
-
-            var noPrecondition = put(running, "/api/workflows/build", push(CONTENT + "# edited\n"));
-            assertThat(noPrecondition.statusCode()).isEqualTo(428);
-            assertThat(tree(noPrecondition).get("error").get("code").asText())
-                    .isEqualTo("PRECONDITION_REQUIRED");
-
-            var duplicateCreate =
-                    create(running, "/api/workflows/build", push(CONTENT + "# again\n"));
-            assertThat(duplicateCreate.statusCode()).isEqualTo(412);
-            assertThat(tree(duplicateCreate).get("error").get("code").asText())
-                    .isEqualTo("PRECONDITION_FAILED");
-        }
-    }
-
-    @Test
-    void advancesTheRevisionAndListsHistoryNewestFirst() throws Exception {
-        try (var running = start()) {
-            create(running, "/api/workflows/build", push(CONTENT));
-            var etag =
-                    get(running, "/api/workflows/build?workspace=" + encode(directory))
-                            .headers()
-                            .firstValue("ETag")
-                            .orElseThrow();
-            put(running, "/api/workflows/build", push(CONTENT + "# edited\n"), etag);
-
-            var revisions =
-                    get(running, "/api/workflows/build/revisions?workspace=" + encode(directory));
-
-            assertThat(revisions.statusCode()).isEqualTo(200);
-            var list = tree(revisions).get("revisions");
-            assertThat(list.size()).isEqualTo(2);
-            assertThat(list.get(0).get("revision").asInt()).isEqualTo(2);
-            assertThat(list.get(1).get("revision").asInt()).isEqualTo(1);
-        }
-    }
-
-    @Test
-    void readsAnImmutableRevisionByNumber() throws Exception {
-        try (var running = start()) {
-            create(running, "/api/workflows/build", push(CONTENT));
-
-            var revision =
-                    get(running, "/api/workflows/build/revisions/1?workspace=" + encode(directory));
-
-            assertThat(revision.statusCode()).isEqualTo(200);
-            var workflow = tree(revision).get("workflow");
-            assertThat(workflow.get("revision").asInt()).isEqualTo(1);
-            assertThat(workflow.get("content").asText()).isEqualTo(CONTENT);
-            assertThat(workflow.get("createdAt").isTextual()).isTrue();
-            assertThat(Instant.parse(workflow.get("createdAt").asText())).isNotNull();
-            // A revision has no display name; the mapper omits the null rather than sending it.
-            assertThat(workflow.has("name")).isFalse();
-
-            // The query form stays as an alias during the transition.
-            var alias =
-                    get(
-                            running,
-                            "/api/workflows/build?workspace=" + encode(directory) + "&revision=1");
-            assertThat(alias.statusCode()).isEqualTo(200);
-        }
-    }
-
-    @Test
-    void usesEtagForOptimisticUpdates() throws Exception {
-        try (var running = start()) {
-            create(running, "/api/workflows/build", push(CONTENT));
-            var head = get(running, "/api/workflows/build?workspace=" + encode(directory));
-            var etag = head.headers().firstValue("ETag").orElseThrow();
-
-            assertThat(etag).matches("\"[0-9a-f]{64}\"");
-            var updated = put(running, "/api/workflows/build", push(CONTENT + "# edited\n"), etag);
-            assertThat(updated.statusCode()).isEqualTo(200);
-            assertThat(updated.headers().firstValue("ETag").orElseThrow()).isNotEqualTo(etag);
-
-            var stale = put(running, "/api/workflows/build", push(CONTENT + "# stale\n"), etag);
-            assertThat(stale.statusCode()).isEqualTo(412);
-            assertThat(tree(stale).get("error").get("code").asText())
-                    .isEqualTo("PRECONDITION_FAILED");
-            assertThat(stale.headers().firstValue("ETag")).isPresent();
-        }
-    }
-
-    @Test
-    void reportsAnUnknownWorkspaceAsTargetInvalid() throws Exception {
-        try (var running = start()) {
-            var response =
-                    get(
-                            running,
-                            "/api/workflows?workspace=" + encode(directory.resolve("missing")));
-
-            assertThat(response.statusCode()).isEqualTo(404);
-            assertThat(response.body()).contains("TARGET_INVALID");
-        }
-    }
-
-    @Test
-    void refusesAWorkflowRequestWithoutCredentials() throws Exception {
-        try (var running = start()) {
-            var request =
-                    HttpRequest.newBuilder(
-                                    URI.create(
-                                            "http://127.0.0.1:"
-                                                    + running.port()
-                                                    + "/api/workflows?workspace="
-                                                    + encode(directory)))
-                            .GET()
-                            .build();
-            var response =
-                    HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
-
-            assertThat(response.statusCode()).isEqualTo(401);
-            assertThat(response.body()).contains("AUTH_REQUIRED");
-        }
-    }
-
-    private static String encode(Path path) {
-        return URLEncoder.encode(path.toString(), StandardCharsets.UTF_8);
+        var request =
+                HttpRequest.newBuilder(URI.create(url))
+                        .header("X-Devpulse-Client", "test")
+                        .header("Content-Type", "application/json");
+        if (match != null) request.header("If-Match", match);
+        if (none != null) request.header("If-None-Match", none);
+        return HttpClient.newHttpClient()
+                .send(
+                        request.PUT(
+                                        HttpRequest.BodyPublishers.ofString(
+                                                Json.toJson(new WorkflowDto.PutRequest(content))))
+                                .build(),
+                        HttpResponse.BodyHandlers.ofString());
     }
 }

@@ -5,6 +5,7 @@ import io.github.devpulse.bash.BashShell;
 import io.github.devpulse.execution.PlanManifest;
 import io.github.devpulse.execution.PulseConfiguration;
 import io.github.devpulse.execution.RunService;
+import io.github.devpulse.execution.WorkflowFiles;
 import io.github.devpulse.execution.WorkflowRun;
 import io.github.devpulse.server.api.RunResource;
 import io.github.devpulse.server.http.ApiException;
@@ -42,8 +43,17 @@ public final class RunCoordinator implements AutoCloseable {
 
     private record ActiveRun(Thread thread, AtomicBoolean cancelled) {}
 
+    private record PreparedRun(
+            Path root,
+            Path file,
+            PulseConfiguration config,
+            io.github.devpulse.execution.PulsePlan plan,
+            String hash,
+            BashShell shell,
+            int jobs) {}
+
     private static final class Submission {
-        private final RunResource.Submit request;
+        private final PreparedRun request;
         private final long created = System.nanoTime();
         private String state = "PENDING";
         private String runId;
@@ -51,7 +61,7 @@ public final class RunCoordinator implements AutoCloseable {
         private String errorMessage;
         private boolean cancelled;
 
-        private Submission(RunResource.Submit request) {
+        private Submission(PreparedRun request) {
             this.request = request;
         }
 
@@ -76,7 +86,7 @@ public final class RunCoordinator implements AutoCloseable {
                     }
                 });
         var id = UUID.randomUUID().toString();
-        submissions.put(id, new Submission(request));
+        submissions.put(id, new Submission(prepare(request)));
         return id;
     }
 
@@ -112,9 +122,7 @@ public final class RunCoordinator implements AutoCloseable {
             }
         }
         try {
-            var request = submission.request;
-            var id =
-                    submit(request.directory(), request.workflow(), request.jobs(), request.bash());
+            var id = submit(submission.request);
             synchronized (submission) {
                 submission.runId = id;
                 if (submission.cancelled) {
@@ -165,10 +173,23 @@ public final class RunCoordinator implements AutoCloseable {
         return submission;
     }
 
-    public String submit(String directory, String workflow, Integer jobs, String bash) {
-        if (directory == null || workflow == null || workflow.isBlank()) {
-            throw new ApiException(400, "USAGE", "directory and workflow are required.");
+    public String submit(RunResource.Submit request) {
+        return submit(prepare(request));
+    }
+
+    private PreparedRun prepare(RunResource.Submit request) {
+        if (request == null
+                || request.execution() == null
+                || request.execution().directory() == null
+                || request.execution().directory().isBlank()
+                || request.workflow() == null
+                || request.workflow().name() == null
+                || request.workflow().name().isBlank()) {
+            throw new ApiException(400, "USAGE", "execution.directory and workflow are required.");
         }
+        var directory = request.execution().directory();
+        var jobs = request.jobs();
+        var bash = request.bash();
         if (jobs != null && jobs <= 0) {
             throw new ApiException(400, "USAGE", "jobs must be positive.");
         }
@@ -179,12 +200,16 @@ public final class RunCoordinator implements AutoCloseable {
         String hash;
         BashShell shell;
         try {
+            if (!Path.of(directory).isAbsolute()) {
+                throw new ApiException(400, "USAGE", "execution.directory must be absolute.");
+            }
             root = Path.of(directory).toRealPath();
-            file = Path.of(workflow);
-            file = (file.isAbsolute() ? file : root.resolve(file)).normalize();
+            file =
+                    WorkflowFiles.resolve(
+                            root, request.workflow().source(), request.workflow().name());
             config = PulseConfiguration.load(root, file);
             plan = config.plan();
-            hash = ContentHash.sha256(Files.readString(file));
+            hash = ContentHash.sha256(config.content());
         } catch (ConfigException exception) {
             throw new ApiException(422, "CONFIG_INVALID", exception.getMessage());
         } catch (IOException | IllegalArgumentException exception) {
@@ -198,6 +223,16 @@ public final class RunCoordinator implements AutoCloseable {
             Thread.currentThread().interrupt();
             throw new ApiException(503, "INTERRUPTED", "Run submission was interrupted.");
         }
+        return new PreparedRun(root, file, config, plan, hash, shell, jobs == null ? 4 : jobs);
+    }
+
+    private String submit(PreparedRun prepared) {
+        var root = prepared.root();
+        var file = prepared.file();
+        var config = prepared.config();
+        var plan = prepared.plan();
+        var hash = prepared.hash();
+        var shell = prepared.shell();
         if (!active.add(root)) {
             throw new ApiException(409, "RUN_ACTIVE", "A run is already active in this workspace.");
         }
@@ -219,9 +254,14 @@ public final class RunCoordinator implements AutoCloseable {
                                             root,
                                             config.workflowId(),
                                             new PlanManifest.WorkflowRef(
-                                                    config.workflowId(), path, null, hash),
+                                                    config.workflowId(),
+                                                    path,
+                                                    null,
+                                                    hash,
+                                                    WorkflowFiles.source(root, file),
+                                                    config.content()),
                                             plan,
-                                            jobs == null ? 4 : jobs,
+                                            prepared.jobs(),
                                             output,
                                             id -> {
                                                 runId.set(id);

@@ -30,8 +30,8 @@ import tools.jackson.core.JacksonException;
 
 /**
  * Builds the loopback HTTP server around a {@link ServerContext}: MuServer's JAX-RS layer serves
- * the environment endpoints and the workflow registry, an {@link AuthHandler} guards every request
- * first, and a state file records the port the OS assigned.
+ * the environment endpoints and workflow files, an {@link AuthHandler} guards every request first,
+ * and a state file records the port the OS assigned.
  *
  * <p>{@link #start(ServerContext)} takes ownership of the context. On success the returned {@link
  * Running} closes it; on failure the context is closed before the exception escapes.
@@ -103,13 +103,13 @@ public final class ServerBootstrap {
                         ? new Object[] {
                             new SystemResource(context),
                             new RunResource(context),
-                            new WorkflowResource(context)
+                            new WorkflowResource()
                         }
                         : new Object[] {
                             new SystemResource(context),
                             new SessionResource(token),
                             new RunResource(context),
-                            new WorkflowResource(context)
+                            new WorkflowResource()
                         };
         var rest =
                 RestHandlerBuilder.restHandler(resources)
@@ -133,8 +133,7 @@ public final class ServerBootstrap {
                                                         .withTitle("devpulse server API")
                                                         .withDescription(
                                                                 "Loopback API for health, environment"
-                                                                        + " checks and the workflow"
-                                                                        + " registry.")
+                                                                        + " checks and workflow files.")
                                                         .withVersion(VERSION)
                                                         .build())
                                         .withServers(

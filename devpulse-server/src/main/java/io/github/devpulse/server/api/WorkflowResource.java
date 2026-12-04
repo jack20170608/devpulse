@@ -1,11 +1,10 @@
 package io.github.devpulse.server.api;
 
-import io.github.devpulse.server.ServerContext;
+import com.typesafe.config.ConfigException;
+import io.github.devpulse.execution.PulseConfiguration;
+import io.github.devpulse.execution.WorkflowFiles;
 import io.github.devpulse.server.http.ApiException;
-import io.github.devpulse.storage.WorkflowConflictException;
-import io.github.devpulse.storage.jdbi.JdbiRunStore;
-import io.github.devpulse.storage.model.WorkflowRecord;
-import io.github.devpulse.storage.model.WorkspaceRecord;
+import io.github.devpulse.storage.jdbi.ContentHash;
 import io.muserver.rest.Description;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -18,239 +17,212 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.io.IOException;
-import java.util.List;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.util.ArrayList;
 
-/**
- * The workflow registry endpoints: list, read a head or a revision, push a revision, list history.
- *
- * <p>Single-resource reads answer with an {@code ETag} (the content hash). A push must send an HTTP
- * precondition: {@code If-Match} to replace the current head, or {@code If-None-Match: *} to create
- * a workflow that does not exist yet. A missing precondition answers 428; a failed one answers 412
- * with the current revision, hash and ETag.
- */
-@Description("Workflow registry: list, read, push and inspect revisions.")
+/** Browses and edits the workflow files themselves; run snapshots are stored separately. */
 @Path("/api/workflows")
 @Produces(MediaType.APPLICATION_JSON)
+@Description("Project and user workflow files.")
 public final class WorkflowResource {
-    private static final String ETAG = "ETag";
-    private static final String IF_MATCH = "If-Match";
-    private static final String IF_NONE_MATCH = "If-None-Match";
-    private static final int DEFAULT_REVISIONS = 20;
-    private static final int MAX_REVISIONS = 100;
-
-    private final JdbiRunStore store;
-
-    public WorkflowResource(ServerContext context) {
-        this.store = context.store();
-    }
-
     @GET
-    @Description("Lists the workflows in a workspace.")
-    public WorkflowDto.ListEnvelope list(@QueryParam("workspace") String workspace) {
-        var resolved = Workspaces.resolve(workspace);
-        List<WorkflowDto.Summary> workflows =
-                io(() -> store.listWorkflows(resolved.id())).stream()
-                        .map(WorkflowDto::summary)
-                        .toList();
-        return new WorkflowDto.ListEnvelope(
-                "workflows", WorkflowDto.workspace(resolved), workflows);
+    public WorkflowDto.ListEnvelope list(
+            @QueryParam("workspace") String workspace, @QueryParam("source") String source) {
+        var kind = source == null ? "auto" : source;
+        if (!kind.equals("auto") && !kind.equals("project") && !kind.equals("user")) {
+            throw new ApiException(400, "USAGE", "Unknown workflow source.");
+        }
+        var root = workspace(workspace, !kind.equals("user"));
+        var result = new ArrayList<WorkflowDto.Summary>();
+        if (kind.equals("auto") || kind.equals("project")) {
+            collect(result, root.resolve(".workflow"), "project");
+        }
+        if (kind.equals("auto") || kind.equals("user")) {
+            collect(result, WorkflowFiles.userDirectory(), "user");
+        }
+        return new WorkflowDto.ListEnvelope("workflows", result);
     }
 
     @GET
     @Path("/{id}")
-    @Description("Reads the current head or a numbered revision, with its ETag.")
     public Response get(
             @PathParam("id") String id,
             @QueryParam("workspace") String workspace,
+            @QueryParam("source") String source,
             @QueryParam("revision") String revision) {
-        var resolved = Workspaces.resolve(workspace);
-        if (revision != null && !revision.isBlank()) {
-            return revisionResponse(resolved, id, revisionNumber(revision), revision);
+        if (revision != null) {
+            throw new ApiException(400, "USAGE", "Workflow revisions are no longer supported.");
         }
-        var head =
-                io(() -> store.findWorkflow(resolved.id(), id))
-                        .orElseThrow(() ->
-                                new ApiException(
-                                        404, "TARGET_INVALID", "Workflow not found: " + id));
-        return ok(envelope(resolved, WorkflowDto.detail(head)), head.contentHash());
-    }
-
-    @GET
-    @Path("/{id}/revisions/{revision}")
-    @Description("Reads one numbered revision.")
-    public Response getRevision(
-            @PathParam("id") String id,
-            @PathParam("revision") String revision,
-            @QueryParam("workspace") String workspace) {
-        var resolved = Workspaces.resolve(workspace);
-        return revisionResponse(resolved, id, revisionNumber(revision), revision);
+        var kind = source == null ? "auto" : source;
+        if (!kind.equals("auto") && !kind.equals("project") && !kind.equals("user")) {
+            throw new ApiException(400, "USAGE", "Unknown workflow source.");
+        }
+        var root = workspace(workspace, !kind.equals("user"));
+        java.nio.file.Path file;
+        try {
+            file = WorkflowFiles.resolve(root, kind, id);
+        } catch (IOException | IllegalArgumentException exception) {
+            throw new ApiException(404, "TARGET_INVALID", exception.getMessage());
+        }
+        return response(root, file);
     }
 
     @PUT
     @Path("/{id}")
     @Consumes(MediaType.APPLICATION_JSON)
-    @Description("Pushes a revision; requires If-Match or If-None-Match: *.")
-    public Response push(
+    public synchronized Response put(
             @PathParam("id") String id,
-            WorkflowDto.PushRequest body,
             @QueryParam("workspace") String workspace,
-            @HeaderParam(IF_MATCH) String ifMatch,
-            @HeaderParam(IF_NONE_MATCH) String ifNoneMatch) {
-        var path = body != null && body.workspace() != null ? body.workspace() : workspace;
-        var resolved = Workspaces.resolve(path);
-        var current = io(() -> store.findWorkflow(resolved.id(), id));
-        var expectedRevision = expectedRevision(current, ifMatch, ifNoneMatch);
+            @QueryParam("source") String source,
+            @HeaderParam("If-Match") String ifMatch,
+            @HeaderParam("If-None-Match") String ifNoneMatch,
+            WorkflowDto.PutRequest body) {
+        if (!"project".equals(source) && !"user".equals(source)) {
+            throw new ApiException(400, "USAGE", "source must be project or user.");
+        }
+        if (body == null || body.content() == null) {
+            throw new ApiException(400, "USAGE", "Workflow content is required.");
+        }
+        if (ifMatch == null && ifNoneMatch == null) {
+            throw new ApiException(428, "PRECONDITION_REQUIRED", "A precondition is required.");
+        }
+        if (ifMatch != null && ifNoneMatch != null
+                || ifNoneMatch != null && !ifNoneMatch.trim().equals("*")) {
+            throw new ApiException(400, "USAGE", "Invalid workflow precondition.");
+        }
+        var root = workspace(workspace, source.equals("project"));
         try {
-            var head =
-                    io(() ->
-                            store.push(
-                                    resolved,
-                                    id,
-                                    body == null ? null : body.name(),
-                                    body == null ? null : body.content(),
-                                    expectedRevision));
-            return ok(envelope(resolved, WorkflowDto.detail(head)), head.contentHash());
-        } catch (WorkflowConflictException exception) {
-            throw precondition(exception.current());
-        } catch (IllegalArgumentException exception) {
+            var file = WorkflowFiles.target(root, source, id);
+            if (Files.isSymbolicLink(file)) {
+                throw new ApiException(409, "TARGET_INVALID", "Cannot replace a symbolic link.");
+            }
+            var exists = Files.exists(file);
+            String current = exists ? Files.readString(file, StandardCharsets.UTF_8) : null;
+            var tag = current == null ? null : etag(current);
+            if (ifNoneMatch != null && exists
+                    || ifMatch != null && (!exists || !matches(ifMatch, tag))) {
+                throw new ApiException(
+                        412,
+                        "PRECONDITION_FAILED",
+                        "Workflow changed.",
+                        null,
+                        current == null ? null : ContentHash.sha256(current),
+                        tag);
+            }
+            PulseConfiguration.load(root, file, body.content()).plan();
+            Files.createDirectories(file.getParent());
+            if (!exists) {
+                Files.writeString(
+                        file,
+                        body.content(),
+                        StandardCharsets.UTF_8,
+                        StandardOpenOption.CREATE_NEW);
+            } else {
+                var temporary = Files.createTempFile(file.getParent(), ".devpulse-", ".tmp");
+                try {
+                    Files.writeString(temporary, body.content(), StandardCharsets.UTF_8);
+                    var permissions =
+                            Files.getFileAttributeView(file, PosixFileAttributeView.class);
+                    if (permissions != null) {
+                        Files.setPosixFilePermissions(
+                                temporary, permissions.readAttributes().permissions());
+                    }
+                    Files.move(
+                            temporary,
+                            file,
+                            StandardCopyOption.ATOMIC_MOVE,
+                            StandardCopyOption.REPLACE_EXISTING);
+                } finally {
+                    Files.deleteIfExists(temporary);
+                }
+            }
+            return response(root, file);
+        } catch (ConfigException exception) {
+            throw new ApiException(422, "CONFIG_INVALID", exception.getMessage());
+        } catch (FileAlreadyExistsException exception) {
+            throw new ApiException(412, "PRECONDITION_FAILED", "Workflow already exists.");
+        } catch (IOException | IllegalArgumentException exception) {
             throw new ApiException(422, "CONFIG_INVALID", exception.getMessage());
         }
     }
 
-    /**
-     * The revision a push may replace, derived from the HTTP preconditions.
-     *
-     * <p>{@code If-Match} names the current representation; {@code If-None-Match: *} allows
-     * creation only. A missing precondition is refused rather than defaulting to last-writer-wins.
-     */
-    private static int expectedRevision(
-            java.util.Optional<WorkflowRecord> current, String ifMatch, String ifNoneMatch) {
-        if (ifMatch != null) {
-            if (current.isEmpty() || !matches(ifMatch, current.get().contentHash())) {
-                throw precondition(current.orElse(null));
-            }
-            return current.get().revision();
+    private static void collect(
+            ArrayList<WorkflowDto.Summary> output, java.nio.file.Path directory, String source) {
+        if (!Files.isDirectory(directory)) {
+            return;
         }
-        if (ifNoneMatch != null) {
-            if (!ifNoneMatch.trim().equals("*")) {
-                throw new ApiException(400, "USAGE", "If-None-Match must be * for creation.");
-            }
-            if (current.isPresent()) {
-                throw precondition(current.get());
-            }
-            return 0;
+        try (var files = Files.list(directory)) {
+            files.filter(Files::isRegularFile)
+                    .filter(file -> file.getFileName().toString().endsWith(".yaml"))
+                    .sorted()
+                    .forEach(file ->
+                            output.add(
+                                    new WorkflowDto.Summary(
+                                            PulseConfiguration.id(file), source, file.toString())));
+        } catch (IOException exception) {
+            throw new ApiException(500, "INFRASTRUCTURE", exception.getMessage());
         }
-        throw new ApiException(
-                428,
-                "PRECONDITION_REQUIRED",
-                "PUT requires If-Match (update) or If-None-Match: * (create).");
     }
 
-    @GET
-    @Path("/{id}/revisions")
-    @Description("Lists recent revisions, newest first.")
-    public WorkflowDto.RevisionEnvelope revisions(
-            @PathParam("id") String id,
-            @QueryParam("workspace") String workspace,
-            @QueryParam("limit") String limit) {
-        var resolved = Workspaces.resolve(workspace);
-        var count = limit(limit);
-        List<WorkflowDto.Revision> revisions =
-                io(() -> store.listRevisions(resolved.id(), id, count)).stream()
-                        .map(WorkflowDto::revision)
-                        .toList();
-        return new WorkflowDto.RevisionEnvelope(
-                "workflowRevisions", WorkflowDto.workspace(resolved), id, revisions);
-    }
-
-    private Response revisionResponse(
-            WorkspaceRecord workspace, String id, int number, String rawRevision) {
-        var found =
-                io(() -> store.findRevision(workspace.id(), id, number))
-                        .orElseThrow(() ->
-                                new ApiException(
-                                        404,
-                                        "TARGET_INVALID",
-                                        "No revision " + rawRevision + " of " + id));
-        return ok(envelope(workspace, WorkflowDto.detail(found)), found.contentHash());
-    }
-
-    private static Response ok(Object entity, String contentHash) {
-        return Response.ok(entity).header(ETAG, etag(contentHash)).build();
-    }
-
-    private static String etag(String contentHash) {
-        return "\"" + contentHash + "\"";
-    }
-
-    /** Whether an {@code If-Match} value names the current representation. */
-    private static boolean matches(String ifMatch, String contentHash) {
-        if (ifMatch == null) {
-            return true;
+    private static Response response(java.nio.file.Path root, java.nio.file.Path file) {
+        try {
+            var content = Files.readString(file, StandardCharsets.UTF_8);
+            var detail =
+                    new WorkflowDto.Detail(
+                            PulseConfiguration.id(file),
+                            WorkflowFiles.source(root, file),
+                            file.toString(),
+                            ContentHash.sha256(content),
+                            content);
+            return Response.ok(new WorkflowDto.Envelope("workflow", detail))
+                    .header("ETag", etag(content))
+                    .build();
+        } catch (IOException exception) {
+            throw new ApiException(500, "INFRASTRUCTURE", exception.getMessage());
         }
-        if (contentHash == null) {
-            return false;
-        }
-        for (var candidate : ifMatch.split(",")) {
-            var token = candidate.trim();
-            if (token.startsWith("W/")) {
-                token = token.substring(2);
-            }
-            if (token.equals("*") || token.equals(etag(contentHash))) {
+    }
+
+    private static boolean matches(String value, String tag) {
+        for (var candidate : value.split(",")) {
+            if (candidate.trim().equals("*") || candidate.trim().equals(tag)) {
                 return true;
             }
         }
         return false;
     }
 
-    private static ApiException precondition(WorkflowRecord current) {
-        if (current == null) {
-            return new ApiException(
-                    412, "PRECONDITION_FAILED", "No workflow exists to match If-Match.");
-        }
-        return new ApiException(
-                412,
-                "PRECONDITION_FAILED",
-                "The workflow changed; If-Match does not match the current head.",
-                current.revision(),
-                current.contentHash(),
-                etag(current.contentHash()));
+    private static String etag(String content) {
+        return "\"" + ContentHash.sha256(content) + "\"";
     }
 
-    private static WorkflowDto.Envelope envelope(
-            WorkspaceRecord workspace, WorkflowDto.Detail detail) {
-        return new WorkflowDto.Envelope("workflow", WorkflowDto.workspace(workspace), detail);
-    }
-
-    private static int revisionNumber(String value) {
-        try {
-            return Integer.parseInt(value);
-        } catch (NumberFormatException exception) {
-            throw new ApiException(400, "USAGE", "revision must be an integer.");
-        }
-    }
-
-    private static int limit(String value) {
+    private static java.nio.file.Path workspace(String value, boolean required) {
         if (value == null || value.isBlank()) {
-            return DEFAULT_REVISIONS;
+            if (required) {
+                throw new ApiException(400, "USAGE", "An absolute workspace path is required.");
+            }
+            return java.nio.file.Path.of(System.getProperty("user.home"))
+                    .toAbsolutePath()
+                    .normalize();
         }
         try {
-            return Math.clamp(Integer.parseInt(value), 1, MAX_REVISIONS);
-        } catch (NumberFormatException exception) {
-            throw new ApiException(400, "USAGE", "limit must be an integer.");
-        }
-    }
-
-    @FunctionalInterface
-    private interface Io<T> {
-        T get() throws IOException;
-    }
-
-    private static <T> T io(Io<T> action) {
-        try {
-            return action.get();
+            var root = java.nio.file.Path.of(value);
+            if (!root.isAbsolute()) {
+                throw new ApiException(400, "USAGE", "Workspace path must be absolute.");
+            }
+            root = root.toRealPath();
+            if (!Files.isDirectory(root)) {
+                throw new ApiException(404, "TARGET_INVALID", "Workspace is not a directory.");
+            }
+            return root;
         } catch (IOException exception) {
-            throw new ApiException(500, "INFRASTRUCTURE", exception.getMessage());
+            throw new ApiException(404, "TARGET_INVALID", exception.getMessage());
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(400, "USAGE", exception.getMessage());
         }
     }
 }

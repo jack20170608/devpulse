@@ -48,8 +48,8 @@ devpulse run "$HOME/.devpulse/workflows/morning.yaml" --directory /path/to/proje
 | `init` | 默认仍创建项目级文件；使用 `--user` 创建用户级文件。文件已存在时沿用现有覆盖保护。 |
 | 查找失败提示 | 分别显示项目级与用户级候选，并标出同名项；显式路径不存在时报告该路径，不回退到同名文件。 |
 | `retry` | 使用原运行记录的实际文件路径和工作区，不按名称重新回退到另一来源；文件缺失或内容变化时按重试设计校验，不能静默切换同名流程。 |
-| `POST /api/runs` | 保持接收服务端本地的 `directory` 和 `workflow` 文件路径；用户级流程也传绝对路径。API 按 ID 发现文件不在本次范围。 |
-| `GET/PUT /api/workflows` | 现有接口管理数据库中的工作流版本，不等同于扫描文件目录，也不保证登记内容直接可运行；本设计不改变它。 |
+| `POST /api/runs` | 使用 `execution.directory` 指定服务端本机目录，使用 `workflow.source` 和 `workflow.name` 选择流程；提交时固定内容快照。 |
+| `GET/PUT /api/workflows` | 直接读取或写入项目、用户工作流文件；不维护独立编辑历史。 |
 
 用户级目录目前不可配置，只有显式初始化用户级工作流时才创建。已有的服务端 `workflows.dir` 配置不适用于 CLI；项目级查找位置固定为 `.workflow`。
 
@@ -112,8 +112,8 @@ The selected directory must exist. Run records retain both the workspace and the
 | `init` | Continue creating project files by default; use `--user` to create a user-level file. Keep existing overwrite protection. |
 | Lookup failure messages | Show project and user candidates separately, including collisions. If an explicit path does not exist, report that path without falling back to a same-named file. |
 | `retry` | Use the actual file path and workspace recorded by the original run; do not resolve the name again and fall back to another source. If the file is missing or changed, validate under the retry design rather than silently switching to a same-named workflow. |
-| `POST /api/runs` | Continue accepting server-local `directory` and `workflow` file paths; pass an absolute path for user-level workflows too. API discovery of files by ID is outside this scope. |
-| `GET/PUT /api/workflows` | Existing endpoints manage workflow revisions in the database; they are not file-directory scans and do not guarantee that registered content can be run directly. This design does not change them. |
+| `POST /api/runs` | Select a server-local execution directory with `execution.directory` and a workflow with `workflow.source` and `workflow.name`; submission freezes a content snapshot. |
+| `GET/PUT /api/workflows` | Read or write project and user workflow files directly; no separate edit history is maintained. |
 
 The user-level directory is not currently configurable and is created only when explicitly initializing a user-level workflow. The existing server `workflows.dir` setting does not apply to the CLI; the project lookup location is fixed at `.workflow`.
 

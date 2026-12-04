@@ -351,6 +351,12 @@ public final class RunHistory {
                                             : null,
                                     config.hasPath("workflow.hash")
                                             ? config.getString("workflow.hash")
+                                            : null,
+                                    config.hasPath("workflow.source")
+                                            ? config.getString("workflow.source")
+                                            : null,
+                                    config.hasPath("workflow.content")
+                                            ? config.getString("workflow.content")
                                             : null)
                             : null);
         } catch (ConfigException exception) {
@@ -634,6 +640,8 @@ public final class RunHistory {
             put(ref, "path", workflow.path());
             put(ref, "revision", workflow.revision());
             put(ref, "hash", workflow.hash());
+            put(ref, "source", workflow.source());
+            put(ref, "content", workflow.content());
             data.put("workflow", ref);
         }
         var nodes = new ArrayList<Map<String, Object>>();

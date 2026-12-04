@@ -46,11 +46,17 @@ final class YamlConfiguration {
 
     private YamlConfiguration() {}
 
-    static Config load(Path file) throws IOException {
+    static String read(Path file) throws IOException {
         if (Files.size(file) > SIZE_LIMIT) {
             throw new IOException(file + ": YAML must not exceed 1 MiB.");
         }
-        var source = Files.readString(file, StandardCharsets.UTF_8);
+        return Files.readString(file, StandardCharsets.UTF_8);
+    }
+
+    static Config load(Path file, String source) throws IOException {
+        if (source.getBytes(StandardCharsets.UTF_8).length > SIZE_LIMIT) {
+            throw new IOException(file + ": YAML must not exceed 1 MiB.");
+        }
         var settings =
                 LoadSettings.builder()
                         .setLabel(file.toString())

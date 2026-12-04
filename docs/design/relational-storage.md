@@ -111,7 +111,7 @@ schema_version(version, applied_at)
 
 设计要点：
 
-- **workflow 的 head 与 revision 分表**：`workflow` 只放当前版本，`workflow_revision` 存每次推送的不可变内容；run 记录引用 revision，因此重跑能精确回到当时执行的那一版，而 head 继续前移。
+- **旧 workflow 表**：`workflow` 和 `workflow_revision` 暂保留在 schema 中，但文件工作流接口不使用它们；实际执行内容记录在每次运行的 `plan.conf` 中。
 - **`workspace` 是一等实体**，路径（`toRealPath()`）唯一。字符串路径不是身份：软链与 Windows 大小写会把同一目录拆成两个工作区。
 - **`task_edge` 独立成表**，而不是把依赖序列化进 `task.needs`：web 端要按依赖关系查询与渲染，序列化字段查不了。列名写出方向（dependent 依赖 prerequisite），两侧都有外键——v2 只约束了依赖方。
 - **`task_result` 是跨运行复用索引**，键为 `(workspace_id, name, fingerprint, input_digest)`。工作区必须进主键：同名同指纹的任务在不同工作区里语义不同，跨工作区复用必须禁止。`input_digest` 是任务实际输入值的摘要（无输入时为空串），用来区分由不同上游输出产生的结果。
@@ -295,7 +295,7 @@ schema_version(version, applied_at)
 
 Design notes:
 
-- **Workflow heads and workflow revisions are separate tables**: `workflow` holds only the current version, while `workflow_revision` keeps every pushed payload immutable. A run references the revision it executed, so a rerun returns to that exact version while the head keeps moving.
+- **Legacy workflow tables**: `workflow` and `workflow_revision` remain in the schema for now, but the file workflow API does not use them; each run records its executed content in `plan.conf`.
 - **`workspace` is a first-class entity**, unique by path from `toRealPath()`. A path string is not an identity: symlinks and Windows case folding split one directory into two workspaces.
 - **`task_edge` is its own table** rather than a serialized column: a web client must query and render dependencies, and a serialized field cannot be queried. The column names carry the direction, and both sides have foreign keys — v2 constrained only the dependent.
 - **`task_result` is the cross-run reuse index**, keyed by `(workspace_id, name, fingerprint, input_digest)`. The workspace belongs in the key: the same task name and fingerprint mean different things in different workspaces, so reuse must never cross that boundary. `input_digest` is a digest of the task's actual input values (the empty string without inputs) and separates results produced from different upstream outputs.
