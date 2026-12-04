@@ -39,7 +39,7 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 | `.json` | `Json`：唯一的 Jackson mapper 与 JAX-RS provider |
 | `.logging` | `Logging`：程序化 logback 配置 |
 | `.http` | `Auth`、`AuthHandler`、`ApiException`、`ErrorEnvelope`：传输层 |
-| `.api` | `SystemResource`、`WorkflowResource`、`WorkflowDto`：JAX-RS 资源与 DTO |
+| `.api` | `SystemResource`、`RunResource`、`WorkflowResource`、`SessionResource`、`WorkflowDto`：JAX-RS 资源与 DTO |
 
 `Auth` 与 `ServerState` 不依赖 socket，可以在没有网络的测试里覆盖。`ServerContext` 参考 host-helper 的 `AppContext`：集中持有配置、存储与启动信息并管理生命周期；devpulse 用显式字段而不是 string-keyed bean map，因为依赖图只有一个 store，类型化访问更直接。
 
@@ -95,7 +95,7 @@ Project `.workflow/<id>.yaml` and user `~/.devpulse/workflows/<id>.yaml` files a
 | `.json` | `Json`: the single Jackson mapper and JAX-RS provider |
 | `.logging` | `Logging`: programmatic logback configuration |
 | `.http` | `Auth`, `AuthHandler`, `ApiException`, `ErrorEnvelope`: transport layer |
-| `.api` | `SystemResource`, `WorkflowResource`, `WorkflowDto`: JAX-RS resources and DTOs |
+| `.api` | `SystemResource`, `RunResource`, `WorkflowResource`, `SessionResource`, `WorkflowDto`: JAX-RS resources and DTOs |
 
 ### Relation to the reference implementation
 

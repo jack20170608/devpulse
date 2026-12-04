@@ -25,7 +25,12 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.util.ArrayList;
 
-/** Browses and edits the workflow files themselves; run snapshots are stored separately. */
+/**
+ * Browses and edits the workflow files themselves; run snapshots are stored separately.
+ *
+ * <p>{@code If-Match} serializes writes made through this API, not edits made by an external
+ * editor: the ETag check and the atomic move cannot lock a file another process is saving.
+ */
 @Path("/api/workflows")
 @Produces(MediaType.APPLICATION_JSON)
 @Description("Project and user workflow files.")

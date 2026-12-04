@@ -69,6 +69,19 @@ public final class AuthHandler implements MuHandler {
                                 + " disabled.");
                 return true;
             }
+            // An old browser can omit both Origin and Sec-Fetch-Site on a simple form POST.
+            // Keep reads open, but make unsafe requests prove they are a deliberate client.
+            if (!safeMethod(request.method()) && !Auth.clientHeader(clientHeader(request))) {
+                write(
+                        response,
+                        403,
+                        "CLIENT_HEADER_REQUIRED",
+                        "Send "
+                                + Auth.CLIENT_HEADER
+                                + " for unsafe requests when browser"
+                                + " authentication is disabled.");
+                return true;
+            }
             return false;
         }
         if (Auth.TOKEN_PATH.equals(requestPath)) {
@@ -160,6 +173,12 @@ public final class AuthHandler implements MuHandler {
         } catch (IllegalArgumentException exception) {
             return false;
         }
+    }
+
+    private static boolean safeMethod(io.muserver.Method method) {
+        return method == io.muserver.Method.GET
+                || method == io.muserver.Method.HEAD
+                || method == io.muserver.Method.OPTIONS;
     }
 
     private static String path(MuRequest request) {

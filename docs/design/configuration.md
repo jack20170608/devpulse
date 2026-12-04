@@ -10,7 +10,7 @@
 
 | 配置 | 形式 | 位置 | 读取方 |
 |---|---|---|---|
-| 任务定义 | YAML | 工作区根 `.devpulse.yaml` | `PulseConfiguration` |
+| 任务定义 | YAML | 工作区 `.workflow/<id>.yaml` | `PulseConfiguration` |
 | Jira 连接 | HOCON | `--config` / `./.jira/` / `~/.jira/` | `JiraConfiguration` |
 | 服务端参数 | 仅命令行 | `--port`、`--directory` | `ServerCommand` |
 | 日志 | XML | classpath `logback.xml` | logback |

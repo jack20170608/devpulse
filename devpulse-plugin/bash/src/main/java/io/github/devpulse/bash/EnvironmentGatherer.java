@@ -39,12 +39,12 @@ public final class EnvironmentGatherer {
                     "compose.yml",
                     "docker-compose.yaml",
                     "docker-compose.yml",
-                    "pyworkspace.toml",
+                    "pyproject.toml",
                     "requirements.txt",
                     "go.mod",
                     "Cargo.toml",
                     "Makefile",
-                    ".devpulse.yaml");
+                    ".workflow");
 
     public record Tool(String name, String location) {}
 

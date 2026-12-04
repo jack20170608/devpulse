@@ -53,6 +53,12 @@ final class TaskFields {
                 throw bad(value, "outputs", "Must match " + TaskOutputs.KEY.pattern());
             }
             var key = (String) value.unwrapped();
+            if (key.length() > TaskOutputs.MAX_KEY_LENGTH) {
+                throw bad(
+                        value,
+                        "outputs",
+                        "At most " + TaskOutputs.MAX_KEY_LENGTH + " characters per output key.");
+            }
             if (outputs.contains(key)) {
                 throw bad(value, "outputs", "Duplicate output: " + key);
             }

@@ -69,6 +69,10 @@ class TaskFieldsTest {
         var needs = "    needs: [scan]\n";
         return Stream.of(
                 arguments("output key pattern", use("    outputs: [Bad]\n"), "Must match"),
+                arguments(
+                        "output key too long",
+                        use("    outputs: [" + "a".repeat(65) + "]\n"),
+                        "At most 64"),
                 arguments("duplicate output", use("    outputs: [a, a]\n"), "Duplicate output: a"),
                 arguments("reserved variable", use("    env:\n      DEVPULSE_X: 1\n"), "Reserved"),
                 arguments("variable name", use("    env:\n      1X: a\n"), "Variable name"),

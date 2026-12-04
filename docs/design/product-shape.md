@@ -1,6 +1,6 @@
 # 产品形态：一个二进制，服务端 + 瘦客户端 / Product shape: one binary, a server and a thin client
 
-**状态 / Status**：已定，未实施 / Decided, not implemented
+**状态 / Status**：已定，部分实现 / Decided, partially implemented
 
 [项目首页](../../readme.MD) | [中文](#中文) | [English](#english)
 

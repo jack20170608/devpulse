@@ -27,7 +27,7 @@ devpulse 是**不需要容器、用原生 Bash 执行、带长驻进程管理的
 | 日志 | 混流或自行重定向 | 每任务独立文件，可按行读取 |
 | 错误分类 | 仅 `$?` | 分类退出码（配置／环境／任务／daemon／基础设施） |
 | 预演 | 无 | `review` / `--dry-run` 静态验证整张图 |
-| 团队共享 | 脚本散落 | `.devpulse.yaml` 进仓库 |
+| 团队共享 | 脚本散落 | `.workflow/<id>.yaml` 进仓库 |
 
 **不适用**：线性三步流程、需要 shell 循环与条件分支的复杂脚本、交互式操作。这些场景直接写 shell 更合适，套一层 YAML 只会增加噪声。
 
@@ -119,7 +119,7 @@ It does not replace the shell. It replaces the orchestration logic you hand-writ
 | Logs | Interleaved or manually redirected | One file per task, readable line by line |
 | Error classification | Only `$?` | Classified exit codes (config, environment, task, daemon, infrastructure) |
 | Dry run | None | `review` / `--dry-run` validates the whole graph statically |
-| Team sharing | Scripts scattered around | `.devpulse.yaml` lives in the repository |
+| Team sharing | Scripts scattered around | `.workflow/<id>.yaml` lives in the repository |
 
 **Not a fit**: linear three-step flows, scripts that need shell loops and branches, interactive work. A plain shell script is better there; wrapping it in YAML only adds noise.
 

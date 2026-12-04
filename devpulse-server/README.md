@@ -6,15 +6,15 @@
 
 ### 这个模块是什么
 
-本地常驻服务端的实现：一个只绑定回环地址的 HTTP 服务，负责执行任务、写中央数据库并向客户端广播事件。
+本地常驻服务端的实现：一个只绑定回环地址的 HTTP 服务，负责执行任务、写中央数据库并保存运行记录。
 
 它不注册 CLI 命令；`devpulse server run|status|stop` 由统一入口提供。
 
-### 已实现（阶段 3 第一刀）
+### 已实现
 
 | 项 | 内容 |
 |---|---|
-| 端点 | `GET /api/health`、`GET /api/doctor` |
+| 端点 | `/api/health`、`/api/doctor`、`/api/workflows`、`/api/runs`、`/api/runs/submissions`、`/api/session/token` |
 | 认证 | 默认由启动 token 换 HttpOnly Cookie（浏览器）；`X-Devpulse-Client` 头（CLI）；Host 校验防 DNS rebinding |
 | Host 校验 | 只接受 `127.0.0.1:<port>`、`localhost:<port>`、`[::1]:<port>` |
 | 端口 | 默认 **12580**；被占用时报错并提示 `--port` |
@@ -36,8 +36,9 @@
 所有页面均为只读，不支持从页面提交任务或修改工作流。
 
 默认情况下，浏览器需要启动 token。使用 `devpulse server start --no-browser-auth`
-可关闭随机 token 与浏览器认证，直接访问根 URL。此选项会让本机进程无需凭证即可调用
-所有服务端 API；仅建议在可信的单用户开发机上使用。服务仍只绑定回环地址，并拒绝
+可关闭随机 token 与浏览器认证，直接访问根 URL。此选项下读取 API 无需凭证；
+状态变更请求仍需 `X-Devpulse-Client` 头，作为旧浏览器跨站表单的 CSRF 边界。
+仅建议在可信的单用户开发机上使用。服务仍只绑定回环地址，并拒绝
 跨源浏览器请求。
 
 `POST /api/runs` 接受 JSON：`execution.directory` 为服务端本机工作区绝对路径，
@@ -69,7 +70,7 @@ CLI 先通过 `POST /api/runs/submissions` 保留提交标识，再通过
 
 ```bash
 devpulse server start        # 后台启动，就绪后返回（默认 12580）
-devpulse server start --no-browser-auth # 禁用浏览器 token（本机 API 无凭证访问）
+devpulse server start --no-browser-auth # 禁用浏览器 token（读 API 无凭证，写操作仍需客户端头）
 devpulse server run          # 前台运行（调试用）
 devpulse server run --no-browser-auth   # 前台运行并禁用浏览器 token
 devpulse server status       # 是否在运行、端口、版本
@@ -78,8 +79,8 @@ devpulse server stop         # 请求停止（SIGTERM）
 
 开发时可在 IDE 中使用测试类路径运行
 `devpulse-server/src/test/java/io/github/devpulse/server/ServerMainLocal.java`。它复用
-`ServerMain` 的配置、参数和前台生命周期，默认使用 `--no-browser-auth`，因此本机进程
-可无凭证访问全部 API；它使用正常的服务端状态文件和数据库，启动前请确认没有其他实例运行。
+`ServerMain` 的配置、参数和前台生命周期，默认使用 `--no-browser-auth`，因此读取 API 不需要凭证
+（状态变更仍需客户端头）；它使用正常的服务端状态文件和数据库，启动前请确认没有其他实例运行。
 
 ### 原生镜像
 
@@ -127,7 +128,7 @@ workflows.
 
 By default, browsers need the per-boot token. `devpulse server start --no-browser-auth`
 disables the random token and browser authentication, so the dashboard is available at the
-root URL. This also lets local processes call every server API without credentials; use it
+root URL. Reads then need no credentials; state-changing requests still need `X-Devpulse-Client`; use it
 only on a trusted single-user development machine. The server remains loopback-only and
 rejects cross-origin browser requests.
 
@@ -161,8 +162,8 @@ The reference project authenticates with zora-sso because it serves multiple use
 For development, run
 `devpulse-server/src/test/java/io/github/devpulse/server/ServerMainLocal.java` in the IDE
 with the test classpath. It uses `ServerMain`'s configuration, arguments, and foreground
-lifecycle. It enables `--no-browser-auth` by default, so local processes can access all APIs
-without credentials. It uses the normal server state file and database, so ensure no other
+lifecycle. It enables `--no-browser-auth` by default, so reads need no credentials;
+state-changing requests still require `X-Devpulse-Client`. It uses the normal server state file and database, so ensure no other
 instance is running.
 
 ### Native image

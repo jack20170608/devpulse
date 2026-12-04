@@ -40,7 +40,7 @@ devpulse server stop     请求优雅停止，超时后退出
 
 浏览器首次访问日志里的 `/?token=…`（每次启动重新生成）会得到 `devpulse_session` HttpOnly、SameSite=Strict 的 Cookie，并重定向到去掉 query 的同一路径；CLI 继续用 `X-Devpulse-Client` 头。Token 不落盘，服务端重启后旧 Cookie 失效。
 
-`devpulse server start --no-browser-auth` 可显式关闭随机 token 与 HTTP 认证。该模式下本机进程可无凭证访问全部 API；仅用于可信的单用户开发机。服务仍只绑定回环地址、校验 `Host`，并拒绝带非同源 `Origin` 或跨站 Fetch Metadata 的浏览器请求。
+`devpulse server start --no-browser-auth` 可显式关闭随机 token 与 HTTP 认证。该模式下本机进程可无凭证执行读取；状态变更请求仍要求 `X-Devpulse-Client`，用于挡住旧浏览器的跨站表单。仅用于可信的单用户开发机。服务仍只绑定回环地址、校验 `Host`，并拒绝带非同源 `Origin` 或跨站 Fetch Metadata 的浏览器请求。
 
 本机工具可以用 `GET /api/session/token` 自动取 token：它要求 `X-Devpulse-Client` 头且对端是回环地址，响应 `Cache-Control: no-store`。这不是新的认证方式——同机其他用户/进程仍可能拿到 token，只是把“从日志复制”变成可脚本化。
 
@@ -200,7 +200,7 @@ A stale lock is a lock whose pid is gone or whose health probe fails; `status` r
 
 ### 2. Transport and authentication
 
-Loopback HTTP/1.1 with JSON and SSE, bound to `127.0.0.1` only, on port 12580 by default; a busy port is an error rather than a silent fallback. There are no accounts: by default, a browser authenticates with the per-boot token printed in the server log, which sets an HttpOnly, SameSite=Strict `devpulse_session` cookie and redirects to the same path without the query; the CLI keeps using `X-Devpulse-Client`. The token is regenerated on every start and never persisted, so an old cookie stops working after a restart. `devpulse server start --no-browser-auth` explicitly disables the token and all HTTP credential checks; local processes can then call every API without credentials. Use this only on a trusted single-user development machine. Loopback binding and Host validation remain enabled, and cross-origin browser requests are rejected. `X-Devpulse-Version` must match exactly while the product is 0.x. Remote access, TLS and multi-user permissions are out of scope.
+Loopback HTTP/1.1 with JSON and SSE, bound to `127.0.0.1` only, on port 12580 by default; a busy port is an error rather than a silent fallback. There are no accounts: by default, a browser authenticates with the per-boot token printed in the server log, which sets an HttpOnly, SameSite=Strict `devpulse_session` cookie and redirects to the same path without the query; the CLI keeps using `X-Devpulse-Client`. The token is regenerated on every start and never persisted, so an old cookie stops working after a restart. `devpulse server start --no-browser-auth` explicitly disables the token and read authentication; state-changing requests still require `X-Devpulse-Client` to block old-browser cross-site forms. Use this only on a trusted single-user development machine. Loopback binding and Host validation remain enabled, and cross-origin browser requests are rejected. `X-Devpulse-Version` must match exactly while the product is 0.x. Remote access, TLS and multi-user permissions are out of scope.
 
 ### 3. Endpoints
 

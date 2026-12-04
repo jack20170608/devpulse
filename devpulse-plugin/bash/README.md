@@ -19,7 +19,7 @@
 
 工具清单为 `git`、`docker`、`kubectl`、`helm`、`node`、`npm`、`pnpm`、`yarn`、`java`、`mvn`、`gradle`、`python`、`python3`、`go`、`cargo`、`make`、`terraform`；通过 Bash 的 `command -v` 获取位置，缺失工具的 `location()` 为空字符串。
 
-项目标志为 `.git`、`package.json`、`pom.xml`、`build.gradle`、`build.gradle.kts`、`Dockerfile`、`compose.yaml`、`compose.yml`、`docker-compose.yaml`、`docker-compose.yml`、`pyproject.toml`、`requirements.txt`、`go.mod`、`Cargo.toml`、`Makefile`、`.devpulse.yaml`。
+项目标志为 `.git`、`package.json`、`pom.xml`、`build.gradle`、`build.gradle.kts`、`Dockerfile`、`compose.yaml`、`compose.yml`、`docker-compose.yaml`、`docker-compose.yml`、`pyproject.toml`、`requirements.txt`、`go.mod`、`Cargo.toml`、`Makefile`、`.workflow`。
 
 ```java
 import io.github.devpulse.bash.EnvironmentGatherer;
@@ -286,7 +286,7 @@ try (var history = new RunHistory(directory).begin("dev", graph, 4)) {
 
 The tool list is `git`, `docker`, `kubectl`, `helm`, `node`, `npm`, `pnpm`, `yarn`, `java`, `mvn`, `gradle`, `python`, `python3`, `go`, `cargo`, `make`, and `terraform`. Bash `command -v` supplies locations; missing tools have an empty `location()`.
 
-Project markers are `.git`, `package.json`, `pom.xml`, `build.gradle`, `build.gradle.kts`, `Dockerfile`, `compose.yaml`, `compose.yml`, `docker-compose.yaml`, `docker-compose.yml`, `pyproject.toml`, `requirements.txt`, `go.mod`, `Cargo.toml`, `Makefile`, and `.devpulse.yaml`.
+Project markers are `.git`, `package.json`, `pom.xml`, `build.gradle`, `build.gradle.kts`, `Dockerfile`, `compose.yaml`, `compose.yml`, `docker-compose.yaml`, `docker-compose.yml`, `pyproject.toml`, `requirements.txt`, `go.mod`, `Cargo.toml`, `Makefile`, and `.workflow`.
 
 ```java
 import io.github.devpulse.bash.EnvironmentGatherer;

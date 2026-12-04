@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 devpulse is a local DevOps toolbox built on Java 21 and Maven. It ships independent CLIs:
 
-- **Pulse** — runs tasks/pipelines defined in `.devpulse.yaml` through Bash, with a DAG scheduler, run history, and local daemons.
+- **Pulse** — runs workflows defined in `.workflow/<id>.yaml` through Bash, with a DAG scheduler, run history, and local daemons.
 - **Jira** — standalone Jira REST client (issue create/view/update/transition, comments, attachments).
 - **`devpulse`** — the unified CLI: `init`, `run`, `review`, `status`, `stop`, `doctor`. The `run` command executes Pulse's task graph.
 
@@ -58,7 +58,7 @@ Core does not read Pulse YAML, run processes, or touch persistence: it owns grap
 
 ### Pulse execution flow
 
-`.devpulse.yaml` (strict YAML 1.2, single mapping document) → `PulseConfiguration` parses with SnakeYAML Engine and converts the AST into Typesafe Config for typed reads/validation → `PulsePlan` resolves the target and delegates dependency closure, cycle detection, and validation to core's `DagGraph` (iterative Kahn) → `DagWorkflow` binds sealed `DagTask`/`DagDaemon` actions supplied by `BashTaskAdapter` → `DagRun` schedules virtual threads from a ready queue using dependency counters and cooperative cancellation → `WorkflowRun` consumes events, records history, and summarizes results.
+`.workflow/<id>.yaml` (strict YAML 1.2, single mapping document) → `PulseConfiguration` parses with SnakeYAML Engine and converts the AST into Typesafe Config for typed reads/validation → `PulsePlan` resolves the target and delegates dependency closure, cycle detection, and validation to core's `DagGraph` (iterative Kahn) → `DagWorkflow` binds sealed `DagTask`/`DagDaemon` actions supplied by `BashTaskAdapter` → `DagRun` schedules virtual threads from a ready queue using dependency counters and cooperative cancellation → `WorkflowRun` consumes events, records history, and summarizes results.
 
 Failure semantics: a failed batch task skips its descendants while independent branches continue; a daemon's readiness releases its startup slot, but later health loss cancels its active dependents and skips unstarted ones. Do not infer daemons from result types; the lifecycle is explicit. Pulse maps results to categorized exit codes (0, 2, 10–13, 20, 30–32, 40, 130) documented in `docs/devpulse-cli/pulse-commands.md`.
 
@@ -66,7 +66,7 @@ Failure semantics: a failed batch task skips its descendants while independent b
 
 Run state lives in `.devpulse/state.mv.db` (H2 via JDBI); `.devpulse/runs/<run-id>/` keeps the immutable `plan.conf`, the executor lock, task logs, and daemon scripts. `.devpulse/` is generated and gitignored. `--dry-run` creates no run record.
 
-`devpulse-storage` exposes `RunStore` plus record types, implemented by `JdbiRunStore`. Schema SQL lives under `devpulse-storage/src/main/resources/db/migration/` and is applied in order by `Schema.java`. The build ships one baseline, `V1__central-store.sql`, which is the whole schema rather than an upgrade step: a layout change edits it and old stores are deleted, and the file drops every table first so a leftover store is rebuilt rather than blended. `SchemaTest` fails when `VERSION` and the file count disagree. Once stores hold data worth keeping, add numbered files and bump `VERSION` instead of editing the baseline. A store whose version is newer than the build is refused and told to delete `.devpulse`. The DAO layer (`dao/*Dao`, `BaseDao`/`BaseDaoJdbiImpl`) derives snake_case columns from record components via `TableDescription`; a key record's component names must match the configured ID fields, and non-column components are excluded with `withoutField`.
+`devpulse-storage` exposes `RunStore` plus record types, implemented by `JdbiRunStore`. Schema SQL lives under `devpulse-storage/src/main/resources/db/migration/` and is applied in order by `schema/Schema.java`. The build ships one baseline, `V1__central-store.sql`, which is the whole schema rather than an upgrade step: a layout change edits it and old stores are deleted, and the file drops every table first so a leftover store is rebuilt rather than blended. `SchemaTest` fails when `VERSION` and the file count disagree. Once stores hold data worth keeping, add numbered files and bump `VERSION` instead of editing the baseline. A store whose version is newer than the build is refused and told to delete `.devpulse`. The DAO layer (`jdbi/dao/*Dao`, `BaseDao`/`BaseDaoJdbiImpl`) derives snake_case columns from record components via `TableDescription`; a key record's component names must match the configured ID fields, and non-column components are excluded with `withoutField`.
 
 ### Bash runtime boundaries
 

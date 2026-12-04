@@ -20,8 +20,9 @@ import java.util.regex.Pattern;
  * numbers only, because values come from external systems and are stored and displayed elsewhere.
  */
 public final class TaskOutputs {
-    public static final Pattern KEY = Pattern.compile("[a-z][a-z0-9_]{0,63}");
+    public static final Pattern KEY = Pattern.compile("[a-z][a-z0-9_]*");
     public static final int MAX_KEYS = 32;
+    public static final int MAX_KEY_LENGTH = 64;
     public static final int MAX_VALUE_BYTES = 4096;
     private static final long MAX_FILE_BYTES = 1024 * 1024;
 
@@ -69,6 +70,10 @@ public final class TaskOutputs {
             var key = line.substring(0, separator);
             if (!KEY.matcher(key).matches()) {
                 throw new Invalid(where + "key must match " + KEY.pattern() + ".");
+            }
+            if (key.length() > MAX_KEY_LENGTH) {
+                throw new Invalid(
+                        where + "key " + key + " exceeds " + MAX_KEY_LENGTH + " characters.");
             }
             if (!declared.contains(key)) {
                 throw new Invalid(where + "output is not declared: " + key);

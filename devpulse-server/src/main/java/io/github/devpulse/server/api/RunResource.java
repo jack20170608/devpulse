@@ -29,11 +29,14 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
 
 @Path("/api/runs")
 @Produces(MediaType.APPLICATION_JSON)
 public final class RunResource {
+    private static final Logger LOGGER = LoggerFactory.getLogger(RunResource.class);
     private static final int LOG_LIMIT = 65536;
     private final ServerContext context;
 
@@ -136,18 +139,27 @@ public final class RunResource {
         try {
             var result = new ArrayList<RunItem>();
             for (var run : context.store().runs(null, 100)) {
-                var workspace =
-                        context.store()
-                                .workspace(run.workspaceId())
-                                .orElseThrow(() -> new IOException("Missing run workspace."));
-                var history =
-                        new RunHistory(java.nio.file.Path.of(workspace.path()), context.store());
-                history.get(run.id());
-                var observed =
-                        context.store()
-                                .run(run.id())
-                                .orElseThrow(() -> new IOException("Missing run."));
-                result.add(new RunItem(observed, workspace.path()));
+                // One stale run (moved/deleted workspace) must not hide the whole dashboard.
+                try {
+                    var workspace = context.store().workspace(run.workspaceId()).orElse(null);
+                    if (workspace == null) {
+                        LOGGER.debug("Skipping run {}: missing workspace", run.id());
+                        continue;
+                    }
+                    var history =
+                            new RunHistory(
+                                    java.nio.file.Path.of(workspace.path()), context.store());
+                    // Recover a stale RUNNING record before reading it back from the store.
+                    history.get(run.id());
+                    var observed = context.store().run(run.id()).orElse(null);
+                    if (observed == null) {
+                        LOGGER.debug("Skipping run {}: disappeared while listing", run.id());
+                        continue;
+                    }
+                    result.add(new RunItem(observed, workspace.path()));
+                } catch (IOException | RuntimeException exception) {
+                    LOGGER.debug("Skipping run {}: {}", run.id(), exception.getMessage());
+                }
             }
             return new RunList(result);
         } catch (IOException exception) {
@@ -225,6 +237,9 @@ public final class RunResource {
             var history = history(id);
             var snapshot = history.get(id).snapshot();
             var file = history.runDirectory(snapshot).resolve("console.log");
+            if (!Files.isRegularFile(file)) {
+                return new ConsoleChunk("", offset);
+            }
             try (var channel = FileChannel.open(file, StandardOpenOption.READ)) {
                 var size = channel.size();
                 if (offset > size) {

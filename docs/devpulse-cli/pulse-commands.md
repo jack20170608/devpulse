@@ -139,7 +139,7 @@ java -jar devpulse-cli\target\devpulse.jar stop server --run "<run-id>" --instan
 java -jar devpulse-cli\target\devpulse.jar stop --directory "D:\your-project" --run "<run-id>"
 ```
 
-`stop [TASK]` 支持 `--directory` 和 `--run`，默认选择最新运行；任务级停止处理该任务全部记录实例，省略任务名按逆依赖顺序处理全部任务。`--instance <ID>` 必须与任务名一起使用，只停止属于该任务的指定实例。停止使用已保存配置，不依赖当前 `.devpulse.yaml`，不清理其他历史运行或删除日志、业务数据。PID 和启动时间用于核验身份，身份不确定时拒绝清理；单个实例清理失败仍继续处理其他实例并汇报失败。旧单实例记录仍可查询和停止。
+`stop [TASK]` 支持 `--directory` 和 `--run`，默认选择最新运行；任务级停止处理该任务全部记录实例，省略任务名按逆依赖顺序处理全部任务。`--instance <ID>` 必须与任务名一起使用，只停止属于该任务的指定实例。停止使用已保存配置，不依赖当前 `.workflow/` 文件，不清理其他历史运行或删除日志、业务数据。PID 和启动时间用于核验身份，身份不确定时拒绝清理；单个实例清理失败仍继续处理其他实例并汇报失败。旧单实例记录仍可查询和停止。
 
 已退出实例重复清理返回 `0`；不存在任何运行或所选运行没有长驻进程也返回 `0`。指定任务未记录进程、停止命令失败或无法确认清理结果返回 `1`；中断返回 `130`。手动停止仍被执行中的 DAG 使用的长驻进程，会触发受影响分支的取消与跳过。
 
@@ -280,50 +280,60 @@ tasks:
 
 ### 配置与执行工作流
 
-1. 运行 `init`，生成 `.devpulse.yaml` 模板。
-2. 按项目实际情况修改任务命令与依赖。
-3. 运行 `review` 或 `devpulse run --dry-run`，检查依赖闭包和完整命令。
-4. 确认后运行 `pulse`，再用 `status` 查询结果或日志。
+1. 运行 `devpulse init [ID]`，在项目的 `.workflow/<id>.yaml` 生成模板；也支持用户级 `~/.devpulse/workflows/<id>.yaml`。
+2. 编辑任务命令、依赖和可选的输出/输入/重试/超时。
+3. 运行 `devpulse review` 或 `devpulse run --dry-run`，检查依赖闭包和完整命令。
+4. 确认后运行 `devpulse run [ID]`；实际执行由本地服务端完成，须先 `devpulse server start`。
 
-devpulse 不内置 AI 调用；是否借助外部 AI 编写配置由你决定，但生成的内容必须先审阅，再执行。
+工作流文件的 id 是文件名 stem（`build.yaml` 的 id 是 `build`），`name` 仅用于展示。一个文件一张 DAG，不支持跨文件依赖；默认 workflow 是 `dev`。
 
-### 配置示例（`.devpulse.yaml`）
-
-任务配置仅采用 YAML。以下示例与 `init` 模板一致，可由 `pulse` 执行，但仅打印占位消息，并非已经发现的项目任务：
+### 配置示例（`.workflow/<id>.yaml`）
 
 ```yaml
-version: 1
-parallelism: 4
+name: dev
 
 tasks:
-  check:
-    cmd: "echo 'devpulse: replace with a project check'"
-  build:
-    cmd: "echo 'devpulse: replace with a project build'"
-    needs: [check]
+  - id: check
+    kind: bash
+    spec:
+      run: echo 'devpulse: replace with a workspace check'
 
-pipelines:
-  dev:
-    description: "示例检查与构建 / Example check and build"
-    tasks: [check, build]
+  - id: build
+    kind: bash
+    needs: [check]
+    outputs: [artifact]
+    env:
+      SOURCE: local
+    retry:
+      attempts: 3
+      delay: 2s
+    timeout: 5m
+    spec:
+      run: |
+        echo "building from $SOURCE"
+        echo "artifact=target/app.jar" >> "$DEVPULSE_OUTPUT"
 ```
 
-`tasks` 是以任务名为键的映射，每个任务包含必填 `cmd`、可选 `description` 和列表形式的 `needs`。`pipelines` 将目标任务组成流水线，自动补齐依赖；声明顺序不代表串行顺序。`parallelism` 描述并发上限，省略时为 `4`；`version` 省略时为 `1`，`pipelines` 可省略以直接执行单任务。配置命令的执行约定是非登录、非交互 Bash；Windows 使用 Git Bash，不依赖用户的 alias 或启动文件。实际执行前必须审核命令，devpulse 不是沙箱。
+任务字段：
 
-多行命令使用 `cmd: |`。字符串含 `: `、`#` 等 YAML 特殊内容时应加引号；Windows 路径优先使用 YAML 单引号并另行遵守 Bash 引号规则。时长使用 `500ms`、`30s` 等字符串，布尔值使用 `true` 或 `false`。
+| 字段 | 说明 |
+|---|---|
+| `id` | 文件内唯一，匹配 `[a-z][a-z0-9_-]*` |
+| `kind` | 执行器；当前只有 `bash` |
+| `needs` | 直接依赖的任务 id；缺省无依赖 |
+| `spec.run` | Bash 脚本；非登录、非交互执行 |
+| `outputs` | 本任务产出的 key 列表，最多 32 个，key 最多 64 字符 |
+| `env` | 输入：字面量或 `${needs.<task>.outputs.<key>}` 整值引用 |
+| `retry.attempts` / `retry.delay` | 总尝试次数（1–10）与间隔 |
+| `timeout` | 单次尝试上限 |
 
-只接受单个 UTF-8 YAML 映射文档，最大 1 MiB、集合嵌套最多 64 层。重复键、非字符串键、未知字段、未知依赖和循环依赖均报错；不支持 include、自定义标签、锚点、别名或合并键。除任务的 `env` 字段外不进行配置变量替换，`${...}` 保持原样交给命令中的 Bash 处理，不读取系统属性或环境变量来填充配置。
+输出通过 `$DEVPULSE_OUTPUT` 指向的文件传递，每行 `key=value`；未声明、缺失或超限都会让任务失败。不要用输出或字面量输入传递凭证，凭证应来自启动 devpulse 的进程环境变量。长驻进程任务不支持 `outputs`、`env`、`retry`、`timeout`。
 
-### 从 HOCON 迁移
+`parallelism`、`pipelines`、`target` 不再是 workflow 字段；并发用 `--jobs` 覆盖，命令目标就是 workflow 文件。
 
-旧 `.devpulse.conf` 不再读取，不会自动转换。仅存在旧文件时会提示迁移；两种文件并存时只读取 `.devpulse.yaml`，旧文件内容被忽略。不要只改扩展名：
+### 从旧配置迁移
 
-1. 将 `tools = [{ name = build, cmd = "..." }]` 改为 `tasks` 映射，以 `build` 为键，移除 `name` 字段；将 HOCON 的 `=`、花括号结构改为 YAML 冒号和缩进。
-2. 保留任务名称、命令、`needs`、`pipelines` 和长驻进程选项的含义；任务和流水线引用仍使用列表。HOCON 三引号脚本改为 `cmd: |`。
-3. 展开原有 include，移除根级辅助字段，并显式填写原来通过 HOCON 引用得到的值。配置不再解析 `${...}`；需要 Shell 变量时，在命令中按 Bash 规则使用。
-4. 保存为 `.devpulse.yaml`，先运行 `review --plain` 或 `devpulse run --dry-run`，核对完整命令与依赖后再执行。`init` 只生成新模板，不迁移旧文件。
-
-Jira 的 HOCON 配置、模板以及 `.devpulse` 下的历史与长驻进程元数据不变；历史查询和清理仍可使用既有记录。
+旧的 `.devpulse.yaml`（`tasks` 映射 + `pipelines`）不再被读取。请用 `devpulse init` 生成新的 `.workflow/<id>.yaml`，把原有任务改成 `tasks` 列表、`cmd` 改成 `spec.run`，并把 `pipelines.dev` 拆成独立的 workflow 文件。旧文件可以删除或保留作历史，不会被自动迁移。
 
 ## English
 
@@ -462,7 +472,7 @@ java -jar devpulse-cli\target\devpulse.jar stop server --run "<run-id>" --instan
 java -jar devpulse-cli\target\devpulse.jar stop --directory "D:\your-project" --run "<run-id>"
 ```
 
-`stop [TASK]` accepts `--directory` and `--run`, defaulting to the latest run. Task-level stopping handles every recorded instance of that task; omission processes all tasks in reverse dependency order. `--instance <ID>` requires a task name and targets only an instance belonging to that task. Recorded stop settings are used without requiring the current `.devpulse.yaml`, cleaning other runs, or deleting logs/business data. PID/start time confirm identity; uncertain identity is refused. A failed instance cleanup does not prevent processing other instances and returns diagnostics. Legacy single-instance records remain queryable and stoppable.
+`stop [TASK]` accepts `--directory` and `--run`, defaulting to the latest run. Task-level stopping handles every recorded instance of that task; omission processes all tasks in reverse dependency order. `--instance <ID>` requires a task name and targets only an instance belonging to that task. Recorded stop settings are used without requiring the current `.workflow/` files, cleaning other runs, or deleting logs/business data. PID/start time confirm identity; uncertain identity is refused. A failed instance cleanup does not prevent processing other instances and returns diagnostics. Legacy single-instance records remain queryable and stoppable.
 
 Repeated cleanup of exited instances returns `0`, as do empty history or a selected run without daemons. A requested task without a recorded process, failed stop command, or unconfirmed cleanup returns `1`; interruption returns `130`. Manually stopping a daemon still used by an executing DAG triggers affected-branch cancellation and skipping.
 
@@ -603,47 +613,57 @@ tasks:
 
 ### Configuration and execution workflow
 
-1. Run `init` to generate a `.devpulse.yaml` template.
-2. Edit the task commands and dependencies for your project.
-3. Run `review` or `devpulse run --dry-run` to inspect the dependency closure and complete commands.
-4. After approval, run `pulse`, then use `status` to query results or logs.
+1. Run `devpulse init [ID]` to create `.workflow/<id>.yaml` in the workspace; user-level files live under `~/.devpulse/workflows/<id>.yaml`.
+2. Edit task commands, dependencies, and optional outputs/inputs/retry/timeout.
+3. Run `devpulse review` or `devpulse run --dry-run` to inspect the dependency closure and complete commands.
+4. After approval run `devpulse run [ID]`; execution happens on the local server, so start it with `devpulse server start` first.
 
-devpulse makes no AI calls; whether you use an external AI to draft configuration is your decision, but review what it produces before executing it.
+The workflow id is the file stem (`build.yaml` has id `build`); `name` is display-only. One file is one DAG, so there are no cross-file dependencies. The default workflow is `dev`.
 
-### Configuration example (`.devpulse.yaml`)
-
-Task configuration uses YAML only. The following example matches the `init` template and can be executed by `pulse`, but only prints placeholder messages rather than running discovered project tasks:
+### Configuration example (`.workflow/<id>.yaml`)
 
 ```yaml
-version: 1
-parallelism: 4
+name: dev
 
 tasks:
-  check:
-    cmd: "echo 'devpulse: replace with a project check'"
-  build:
-    cmd: "echo 'devpulse: replace with a project build'"
-    needs: [check]
+  - id: check
+    kind: bash
+    spec:
+      run: echo 'devpulse: replace with a workspace check'
 
-pipelines:
-  dev:
-    description: "示例检查与构建 / Example check and build"
-    tasks: [check, build]
+  - id: build
+    kind: bash
+    needs: [check]
+    outputs: [artifact]
+    env:
+      SOURCE: local
+    retry:
+      attempts: 3
+      delay: 2s
+    timeout: 5m
+    spec:
+      run: |
+        echo "building from $SOURCE"
+        echo "artifact=target/app.jar" >> "$DEVPULSE_OUTPUT"
 ```
 
-`tasks` is a mapping keyed by task name; each task has required `cmd`, optional `description`, and a `needs` list. `pipelines` groups target tasks with automatic dependency completion; declaration order does not imply sequential execution. `parallelism` is the concurrency limit, defaulting to `4`; `version` defaults to `1`, and `pipelines` may be omitted to execute tasks directly. Commands run through non-login, non-interactive Bash; Windows uses Git Bash, without depending on user aliases or startup files. Review commands before actual execution; devpulse is not a sandbox.
+Task fields:
 
-Use `cmd: |` for multiline commands. Quote strings containing YAML-special content such as `: ` or `#`; prefer YAML single quotes for Windows paths and separately follow Bash quoting rules. Durations are strings such as `500ms` and `30s`; booleans use `true` or `false`.
+| Field | Meaning |
+|---|---|
+| `id` | Unique within the file; matches `[a-z][a-z0-9_-]*` |
+| `kind` | Executor; currently only `bash` |
+| `needs` | Direct dependency ids; omitted means no dependencies |
+| `spec.run` | Bash script; non-login, non-interactive |
+| `outputs` | Keys this task produces; at most 32, each at most 64 characters |
+| `env` | Inputs: literals or whole-value `${needs.<task>.outputs.<key>}` references |
+| `retry.attempts` / `retry.delay` | Total attempts (1–10) and delay between them |
+| `timeout` | Per-attempt limit |
 
-Only a single UTF-8 YAML mapping document is accepted, limited to 1 MiB and 64 collection nesting levels. Duplicate keys, non-string keys, unknown fields/dependencies, and cycles fail validation. Includes, custom tags, anchors, aliases, and merge keys are unsupported. Apart from a task's `env` field there is no configuration substitution: `${...}` remains literal for Bash inside commands, with no system properties or environment variables filling configuration values.
+Outputs travel through the file named by `$DEVPULSE_OUTPUT`, one `key=value` per line; undeclared, missing, or oversized values fail the task. Do not pass credentials through outputs or literal inputs; provide them through the environment of the process that starts devpulse. Daemon tasks do not support `outputs`, `env`, `retry`, or `timeout`.
 
-### Migrating from HOCON
+`parallelism`, `pipelines`, and `target` are no longer workflow fields; use `--jobs` to override concurrency, and the command target is the workflow file.
 
-Legacy `.devpulse.conf` files are no longer read or automatically converted. A legacy-only project receives migration guidance; when both files exist, only `.devpulse.yaml` is read and the legacy content is ignored. Do not just rename the extension:
+### Migrating from old configuration
 
-1. Replace `tools = [{ name = build, cmd = "..." }]` with a `tasks` mapping keyed by `build`, removing `name`; replace HOCON `=` and braces with YAML colons and indentation.
-2. Preserve task names, commands, `needs`, `pipelines`, and daemon option meanings; task and pipeline references remain lists. Replace HOCON triple-quoted scripts with `cmd: |`.
-3. Inline former includes, remove root-level helper fields, and explicitly supply values formerly obtained through HOCON substitutions. `${...}` is no longer resolved by configuration loading; use Bash variables inside commands when appropriate.
-4. Save as `.devpulse.yaml`, run `review --plain` or `devpulse run --dry-run`, and verify complete commands and dependencies before execution. `init` creates a new template rather than migrating existing files.
-
-Jira HOCON configuration/templates and history/daemon metadata under `.devpulse` remain unchanged; existing records remain available for history queries and cleanup.
+The old `.devpulse.yaml` (`tasks` mapping plus `pipelines`) is no longer read. Use `devpulse init` to create `.workflow/<id>.yaml`, convert tasks to the `tasks` list, rename `cmd` to `spec.run`, and split `pipelines.dev` into separate workflow files. Old files can be deleted or kept as history; they are not migrated automatically.

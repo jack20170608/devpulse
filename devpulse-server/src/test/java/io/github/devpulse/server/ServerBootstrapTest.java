@@ -155,6 +155,16 @@ class ServerBootstrapTest {
                             .build();
             assertThat(client.send(originOnly, HttpResponse.BodyHandlers.ofString()).statusCode())
                     .isEqualTo(403);
+
+            var unsafeWithoutHeader =
+                    HttpRequest.newBuilder(URI.create(base + "/api/runs"))
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                            .build();
+            var unsafeResponse =
+                    client.send(unsafeWithoutHeader, HttpResponse.BodyHandlers.ofString());
+            assertThat(unsafeResponse.statusCode()).isEqualTo(403);
+            assertThat(unsafeResponse.body()).contains("CLIENT_HEADER_REQUIRED");
         }
     }
 

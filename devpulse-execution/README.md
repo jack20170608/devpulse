@@ -6,7 +6,7 @@
 
 ### 这个模块是什么
 
-Pulse 的执行内核：把 `.devpulse.yaml` 变成可执行计划，并把一次执行完整记录下来。
+Pulse 的执行内核：把 `.workflow/<id>.yaml` 变成可执行计划，并把一次执行完整记录下来。
 
 它不注册命令，也不做终端渲染。`pulse` CLI 与将来的 `devpulse-server` 共用这一层，这样"执行一次运行"只有一个实现。
 
@@ -39,7 +39,7 @@ var outcome =
 
 ### What this module is
 
-The Pulse execution kernel: it turns `.devpulse.yaml` into an executable plan and records a run completely.
+The Pulse execution kernel: it turns `.workflow/<id>.yaml` into an executable plan and records a run completely.
 
 It registers no commands and renders nothing. The `pulse` CLI and the future `devpulse-server` share this layer, so "run once" has a single implementation.
 

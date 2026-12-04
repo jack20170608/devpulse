@@ -1,0 +1,8 @@
+name: dev
+
+tasks:
+  - id: greet
+    kind: bash
+    spec:
+      run: |
+        echo "devpulse dev workflow is ready"

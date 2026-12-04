@@ -173,7 +173,7 @@ public final class RunHistory {
     private final RunStore store;
 
     public RunHistory(Path directory, RunStore store) throws IOException {
-        workspace = directory.toAbsolutePath().normalize();
+        workspace = directory.toRealPath();
         if (!Files.isDirectory(workspace)) {
             throw new IOException("Workspace directory does not exist: " + workspace);
         }

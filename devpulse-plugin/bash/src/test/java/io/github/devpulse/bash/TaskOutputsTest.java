@@ -54,6 +54,11 @@ class TaskOutputsTest {
                 arguments("line without separator", "scan_id\n", List.of("scan_id"), "key=value"),
                 arguments("empty key", "=1\n", List.of("scan_id"), "Output line 1"),
                 arguments("key outside the pattern", "Scan=1\n", List.of("scan"), "must match"),
+                arguments(
+                        "key too long",
+                        "a".repeat(65) + "=1\n",
+                        List.of("a".repeat(65)),
+                        "exceeds 64"),
                 arguments("undeclared key", "other=1\n", List.of("scan_id"), "not declared: other"),
                 arguments("missing declared key", "a=1\n", List.of("a", "b"), "not produced: b"),
                 arguments(
