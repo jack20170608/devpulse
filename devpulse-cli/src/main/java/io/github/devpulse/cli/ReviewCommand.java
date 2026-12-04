@@ -38,9 +38,7 @@ public final class ReviewCommand implements Callable<Integer> {
     @Option(
             names = "--directory",
             defaultValue = ".",
-            description =
-                    "Workspace directory containing .devpulse.yaml "
-                            + "(default: ${DEFAULT-VALUE}).")
+            description = "Workspace directory for execution " + "(default: ${DEFAULT-VALUE}).")
     private Path directory;
 
     @Option(
@@ -119,12 +117,25 @@ public final class ReviewCommand implements Callable<Integer> {
         }
         var concurrency = jobs == null ? DEFAULT_PARALLELISM : jobs;
         if (json) {
-            out.println(PulseJson.plan(config.workflowId(), config.directory(), concurrency, plan));
+            out.println(
+                    PulseJson.plan(
+                            config.workflowId(),
+                            config.directory(),
+                            config.file(),
+                            WorkflowFiles.source(config.directory(), config.file()),
+                            concurrency,
+                            plan));
             out.flush();
             return ExitCodes.OK;
         }
         try {
-            if (!plain && ReviewTui.show(config.workflowId(), config, plan, concurrency)) {
+            if (!plain
+                    && ReviewTui.show(
+                            config.workflowId(),
+                            config,
+                            plan,
+                            concurrency,
+                            WorkflowFiles.source(config.directory(), config.file()))) {
                 return ExitCodes.OK;
             }
             out.println(
@@ -136,6 +147,12 @@ public final class ReviewCommand implements Callable<Integer> {
                             + concurrency
                             + ")");
             out.println("Workspace directory: " + config.directory());
+            out.println(
+                    "Workflow: "
+                            + config.file()
+                            + " ("
+                            + WorkflowFiles.source(config.directory(), config.file())
+                            + ")");
             out.println();
             out.println("Dependencies (task <- prerequisites):");
             for (var task : plan.tasks()) {

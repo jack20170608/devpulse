@@ -8,7 +8,7 @@
 
 ### 项目简介
 
-devpulse 是一个面向开发者和运维工程师的本地 DevOps 工具箱，目标是用 `.workflow/` 中的 YAML 配置描述用户自定义脚本、CLI 任务、依赖和流水线，无需搭建远程 CI/CD 平台。
+devpulse 是一个面向开发者和运维工程师的本地 DevOps 工具箱，使用项目或用户级 YAML 工作流描述脚本、CLI 任务及其依赖，无需搭建远程 CI/CD 平台。
 
 **当前状态**：`devpulse` 提供 `init`、`run`、`review`、`status`、`stop`、`doctor` 与 `server` 七个命令，支持普通任务、本地长驻进程和本地 Web 服务端。Jira 是独立工具。工具之间不相互依赖，也不内置 AI 调用；仅执行显式配置的长驻进程就绪检查，不自动探测 Docker 等工具的守护进程。
 
@@ -57,6 +57,21 @@ java -jar devpulse-cli\target\devpulse.jar
 java -jar devpulse-cli\target\devpulse.jar --version
 ```
 
+### 项目与个人工作流
+
+按名称运行时，先查找工作区 `.workflow/<名称>.yaml`，再查找用户主目录的 `.devpulse/workflows/<名称>.yaml`；同名时项目优先。带路径或 `.yaml`、`.yml` 后缀的参数直接按路径查找，不回退。若要执行被遮蔽的个人流程，请传其完整路径。
+
+```bash
+devpulse init morning --user
+devpulse review morning --plain
+devpulse run morning --directory /path/to/workspace
+devpulse run "$HOME/.devpulse/workflows/morning.yaml"
+```
+
+`init --user` 创建个人工作流；已有文件不会覆盖，除非指定 `--force`。任务默认在当前目录执行，`--directory` 指定工作区，和工作流文件所在目录无关。运行及审阅时显示文件路径和来源；JSON 使用 `workflowPath` 和 `workflowSource`。`retry --dry-run` 使用原运行记录的文件路径，不切换到同名文件。
+
+`POST /api/runs` 仍接收服务端本地文件路径，不按名称搜索；`/api/workflows` 管理数据库中的版本，与文件目录不是同一来源。设计见[用户级工作流目录](../docs/design/user-workflows.md)。
+
 ### 各命令使用说明
 
 工作流命令与 YAML 配置见 [Pulse 命令层](../docs/devpulse-cli/pulse-commands.md)。Jira 不在 CLI 中，请参阅 [Jira](../devpulse-tools/jira/README.md)。
@@ -69,7 +84,7 @@ java -jar devpulse-cli\target\devpulse.jar --version
 
 ### Overview
 
-devpulse is a local DevOps toolbox for developers and operations engineers. It aims to describe user-defined scripts, CLI tasks, dependencies, and pipelines using YAML in `.workflow/`, without requiring a remote CI/CD platform.
+devpulse is a local DevOps toolbox for developers and operations engineers. It describes scripts, CLI tasks, and their dependencies using project or user-level YAML workflows, without requiring a remote CI/CD platform.
 
 **Current status**: `devpulse` provides seven commands: `init`, `run`, `review`, `status`, `stop`, `doctor`, and `server`, supporting batch tasks, local long-running processes, and the local web server. Jira is an independent tool. The tools do not depend on one another and have no built-in AI calls. Pulse runs explicitly configured daemon readiness checks, not automatic health checks for tool daemons such as Docker.
 
@@ -117,6 +132,21 @@ Running without a subcommand displays the main command help. The main command an
 java -jar devpulse-cli\target\devpulse.jar
 java -jar devpulse-cli\target\devpulse.jar --version
 ```
+
+### Project and personal workflows
+
+When running by name, the CLI first looks for `.workflow/<name>.yaml` in the workspace, then `.devpulse/workflows/<name>.yaml` under the user's home; the project wins a collision. Arguments with a path or a `.yaml` or `.yml` suffix are treated as paths without fallback. Pass the full path to run a shadowed personal workflow.
+
+```bash
+devpulse init morning --user
+devpulse review morning --plain
+devpulse run morning --directory /path/to/workspace
+devpulse run "$HOME/.devpulse/workflows/morning.yaml"
+```
+
+`init --user` creates a personal workflow; an existing file is not overwritten unless `--force` is supplied. Tasks run in the current directory by default; `--directory` selects the workspace independently of the workflow file location. Runs and reviews show the file path and source; JSON uses `workflowPath` and `workflowSource`. `retry --dry-run` uses the original run's recorded file path and does not switch to a same-named file.
+
+`POST /api/runs` still accepts server-local file paths and does not search by name; `/api/workflows` manages database revisions and is not the file directory. See the [user-level workflow directory design](../docs/design/user-workflows.md).
 
 ### Command guides
 

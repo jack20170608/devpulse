@@ -1,0 +1,98 @@
+package io.github.devpulse.cli;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.google.gson.JsonParser;
+import io.github.devpulse.server.ServerBootstrap;
+import io.github.devpulse.server.ServerContext;
+import io.github.devpulse.server.config.ServerSettings;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
+import picocli.CommandLine;
+
+@ResourceLock(Resources.SYSTEM_PROPERTIES)
+class UserWorkflowCommandTest {
+    @Test
+    void initializesAndRunsPersonalWorkflowInSelectedWorkspace(@TempDir Path temp)
+            throws Exception {
+        var oldHome = System.getProperty("user.home");
+        try {
+            System.setProperty("user.home", temp.resolve("home").toString());
+            var workspace = Files.createDirectory(temp.resolve("workspace"));
+            var init = command(new InitCommand());
+            assertThat(init.line().execute("morning", "--user")).isZero();
+            var file = WorkflowFiles.userDirectory().resolve("morning.yaml");
+            assertThat(Files.isRegularFile(file)).isTrue();
+            assertThat(init.line().execute("morning", "--user")).isNotZero();
+            var templateReview = command(new ReviewCommand());
+            assertThat(
+                            templateReview
+                                    .line()
+                                    .execute(
+                                            "morning",
+                                            "--directory",
+                                            workspace.toString(),
+                                            "--format",
+                                            "json"))
+                    .as(templateReview.err().toString())
+                    .isZero();
+            Files.writeString(
+                    file, "tasks:\n  - id: check\n    spec:\n      run: 'pwd > location.txt'\n");
+
+            var review = command(new ReviewCommand());
+            assertThat(
+                            review.line()
+                                    .execute(
+                                            "morning",
+                                            "--directory",
+                                            workspace.toString(),
+                                            "--format",
+                                            "json"))
+                    .isZero();
+            var json = JsonParser.parseString(review.out().toString()).getAsJsonObject();
+            assertThat(json.get("workflowPath").getAsString()).isEqualTo(file.toString());
+            assertThat(json.get("workflowSource").getAsString()).isEqualTo("user");
+
+            var settings = new ServerSettings("127.0.0.1", 0, temp.resolve("server.json"), temp);
+            var context = ServerContext.open(settings);
+            try (var server = ServerBootstrap.start(context)) {
+                var run = command(new RunCommand(server.port()));
+                assertThat(
+                                run.line()
+                                        .execute(
+                                                "morning",
+                                                "--directory",
+                                                workspace.toString(),
+                                                "--format",
+                                                "json"))
+                        .as(run.err().toString())
+                        .isZero();
+                var result = JsonParser.parseString(run.out().toString()).getAsJsonObject();
+                assertThat(result.get("workflowSource").getAsString()).isEqualTo("user");
+                assertThat(Files.readString(workspace.resolve("location.txt")).trim())
+                        .isEqualTo(workspace.toRealPath().toString());
+                var record = context.store().runs(null, 10).getFirst();
+                assertThat(record.workflowPath()).isEqualTo(file.toString());
+            }
+        } finally {
+            System.setProperty("user.home", oldHome);
+        }
+    }
+
+    private static Capture command(Object target) {
+        var out = new StringWriter();
+        var err = new StringWriter();
+        var line = new CommandLine(target);
+        line.setOut(new PrintWriter(out, true));
+        line.setErr(new PrintWriter(err, true));
+        return new Capture(line, out, err);
+    }
+
+    private record Capture(CommandLine line, StringWriter out, StringWriter err) {}
+}

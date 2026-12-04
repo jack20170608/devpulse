@@ -1,8 +1,0 @@
-name: hello
-
-tasks:
-  - id: greet
-    kind: bash
-    spec:
-      run: |
-        echo "hello from devpulse"

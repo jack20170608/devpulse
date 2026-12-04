@@ -25,13 +25,14 @@ java -jar devpulse-cli\target\devpulse.jar --help
 
 **适用场景**：你知道项目的检查、构建等命令，希望先生成配置骨架，再自己填写。
 
-`init` 在指定目录创建 UTF-8 编码的 `.devpulse.yaml`，写入固定的 YAML 模板。它不扫描项目、不调用 AI、不安装工具，也不执行任务。
+`init [名称]` 在指定工作区创建 UTF-8 编码的 `.workflow/<名称>.yaml`，默认名称为 `workflow`；`--user` 改为创建 `~/.devpulse/workflows/<名称>.yaml`。它不扫描项目、不调用 AI、不安装工具，也不执行任务。
 
-模板包含 `version: 1`、`parallelism: 4`、`check` 和 `build` 两个任务，以及一个 `dev` 流水线。`build` 通过 `needs: [check]` 声明对 `check` 的依赖。**任务命令只是打印消息的 `echo` 占位符，不会进行实际检查或构建，需要替换为项目的真实命令。**
+模板包含 `check` 和 `build` 两个任务，`build` 通过 `needs: [check]` 声明依赖。**任务命令只是打印消息的 `echo` 占位符，不会进行实际检查或构建，需要替换为真实命令。**
 
 | 参数 | 作用 |
 |------|------|
 | `--directory <目录>` | 指定配置写入目录，默认为当前目录；目录必须已经存在 |
+| `--user` | 在用户级工作流目录创建文件 |
 | `--force` | 用默认模板覆盖已有的普通配置文件；不会覆盖目录或符号链接 |
 
 ```powershell
@@ -49,7 +50,7 @@ java -jar devpulse-cli\target\devpulse.jar init --directory "D:\your-project" --
 
 ### `pulse`：执行任务或流水线
 
-`devpulse run [TARGET]` 从工作区 `.workflow` 目录读取对应工作流，默认使用 `dev.yaml`。自动补齐传递依赖，共享依赖和重复目标只执行一次；普通依赖必须成功退出，长驻进程依赖必须通过就绪检查，下游才会启动。独立任务可在并发上限内同时执行。
+`devpulse run [WORKFLOW]` 按名称先查找工作区 `.workflow/<名称>.yaml`，再查找 `~/.devpulse/workflows/<名称>.yaml`；同名时项目优先。默认名称为 `dev`，也可传文件路径。任务在当前目录或 `--directory` 指定的工作区执行。自动补齐传递依赖，共享依赖只执行一次；普通依赖必须成功退出，长驻进程依赖必须通过就绪检查，下游才会启动。独立任务可在并发上限内同时执行。
 
 实际运行由本地服务端执行，须先运行 `devpulse server start`；未启动时 CLI 报错，不自动启动。`--dry-run` 不需要服务端。CLI 在等待期间按 Ctrl+C 会请求取消；若服务端无法响应取消，CLI 会报告该提交标识，不能保证运行已停止。
 
@@ -347,13 +348,14 @@ All build and JAR examples below run from the repository root. After installatio
 
 **When to use it**: You know your project's check, build, or other commands and want a configuration skeleton to fill in manually.
 
-`init` creates a UTF-8 `.devpulse.yaml` in the selected directory with a fixed YAML template. It does not scan the project, call AI, install tools, or execute tasks.
+`init [name]` creates a UTF-8 `.workflow/<name>.yaml` in the selected workspace, defaulting to `workflow`; `--user` instead creates `~/.devpulse/workflows/<name>.yaml`. It does not scan the project, call AI, install tools, or execute tasks.
 
-The template contains `version: 1`, `parallelism: 4`, two tasks named `check` and `build`, and a `dev` pipeline. `build` declares its dependency on `check` using `needs: [check]`. **The task commands are only message-printing `echo` placeholders, not real checks or builds; replace them with actual project commands.**
+The template contains two tasks named `check` and `build`; `build` declares its dependency on `check` using `needs: [check]`. **The task commands are only message-printing `echo` placeholders, not real checks or builds; replace them with actual commands.**
 
 | Option | Effect |
 |--------|--------|
 | `--directory <directory>` | Select the configuration destination; defaults to the current directory, which must already exist |
+| `--user` | Create the file in the user workflow directory |
 | `--force` | Replace an existing regular configuration file with the default template; directories and symbolic links are not overwritten |
 
 ```powershell
@@ -371,7 +373,7 @@ On success, the command prints the configuration path and returns exit code `0`.
 
 ### `pulse`: run tasks or pipelines
 
-`devpulse run [TARGET]` reads the named workflow from the workspace's `.workflow` directory, defaulting to `dev.yaml`. It includes transitive dependencies automatically and runs shared dependencies and duplicate targets only once. Batch dependencies must exit successfully and daemon dependencies must pass readiness before downstream tasks start. Independent tasks can run concurrently within the limit.
+`devpulse run [WORKFLOW]` looks up `.workflow/<name>.yaml` in the workspace first, then `~/.devpulse/workflows/<name>.yaml`; the project wins a collision. The default name is `dev`, and a file path may also be supplied. Tasks run in the current directory or the workspace selected by `--directory`. Transitive and shared dependencies are included automatically. Batch dependencies must exit successfully and daemon dependencies must pass readiness before downstream tasks start. Independent tasks can run concurrently within the limit.
 
 Actual runs execute on the local server: start it first with `devpulse server start`. The CLI reports an error rather than starting it automatically. `--dry-run` works without the server. Pressing Ctrl+C while waiting requests cancellation; if the server cannot respond, the CLI reports the submission ID and cannot guarantee the run stopped.
 

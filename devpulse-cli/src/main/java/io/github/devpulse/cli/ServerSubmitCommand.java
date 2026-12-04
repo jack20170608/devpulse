@@ -87,6 +87,9 @@ public final class ServerSubmitCommand implements Callable<Integer> {
                 spec.commandLine().getErr().println("Server returned no run ID.");
                 return ExitCodes.INFRASTRUCTURE;
             }
+            spec.commandLine()
+                    .getErr()
+                    .println("Workflow: " + file + " (" + WorkflowFiles.source(root, file) + ")");
             spec.commandLine().getOut().println("Run ID: " + result.runId());
             return ExitCodes.OK;
         } catch (IOException exception) {

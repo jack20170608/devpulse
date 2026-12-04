@@ -49,6 +49,7 @@ X-Devpulse-Client: {{client}}
 PUT {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}
 X-Devpulse-Client: {{client}}
 If-None-Match: *
+Content-Type: application/json
 
 {
   "workspace": "{{workspace}}",
@@ -70,6 +71,7 @@ If-None-Match: *
 PUT {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}
 X-Devpulse-Client: {{client}}
 If-Match: {{etag}}
+Content-Type: application/json
 
 {
   "workspace": "{{workspace}}",
@@ -90,6 +92,7 @@ If-Match: {{etag}}
 ### push without a precondition is 428
 PUT {{host}}/api/workflows/{{workflowId}}?workspace={{workspace}}
 X-Devpulse-Client: {{client}}
+Content-Type: application/json
 
 {
   "workspace": "{{workspace}}",

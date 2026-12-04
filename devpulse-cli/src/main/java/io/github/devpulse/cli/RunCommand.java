@@ -58,7 +58,7 @@ public final class RunCommand implements Callable<Integer> {
     @Option(
             names = "--directory",
             defaultValue = ".",
-            description = "Workspace directory containing .workflow/ (default: ${DEFAULT-VALUE}).")
+            description = "Workspace directory for execution (default: ${DEFAULT-VALUE}).")
     private Path directory;
 
     @Option(
@@ -146,7 +146,13 @@ public final class RunCommand implements Callable<Integer> {
         if (dryRun) {
             if (json) {
                 out.println(
-                        PulseJson.plan(config.workflowId(), config.directory(), concurrency, plan));
+                        PulseJson.plan(
+                                config.workflowId(),
+                                config.directory(),
+                                workflowFile,
+                                WorkflowFiles.source(config.directory(), workflowFile),
+                                concurrency,
+                                plan));
             } else {
                 out.println(
                         "Plan: "
@@ -155,6 +161,12 @@ public final class RunCommand implements Callable<Integer> {
                                 + plan.tasks().size()
                                 + " tasks, parallelism "
                                 + concurrency
+                                + ")");
+                out.println(
+                        "Workflow: "
+                                + workflowFile
+                                + " ("
+                                + WorkflowFiles.source(config.directory(), workflowFile)
                                 + ")");
                 for (var task : plan.tasks()) {
                     out.println("[" + task.name() + "] needs: " + task.needs());
@@ -182,6 +194,15 @@ public final class RunCommand implements Callable<Integer> {
         Thread hook = null;
         var finished = new AtomicBoolean();
         try {
+            if (!json) {
+                out.println(
+                        "Workflow: "
+                                + workflowFile
+                                + " ("
+                                + WorkflowFiles.source(config.directory(), workflowFile)
+                                + ")");
+                out.flush();
+            }
             server = new ServerHistory(config.directory(), serverPort);
             submission = server.reserve(workflowFile, concurrency, bash);
             var client = server;
@@ -261,6 +282,8 @@ public final class RunCommand implements Callable<Integer> {
                         PulseJson.run(
                                 config.workflowId(),
                                 config.directory(),
+                                workflowFile,
+                                WorkflowFiles.source(config.directory(), workflowFile),
                                 id,
                                 result.state().name(),
                                 result.succeeded(),

@@ -22,10 +22,18 @@ final class PulseJson {
     private PulseJson() {}
 
     /** The validated plan for {@code --dry-run}, including daemon readiness settings. */
-    static String plan(String target, Path directory, int parallelism, PulsePlan plan) {
+    static String plan(
+            String target,
+            Path directory,
+            Path file,
+            String source,
+            int parallelism,
+            PulsePlan plan) {
         var root = base("plan", true);
         root.addProperty("target", target);
         root.addProperty("directory", normalized(directory));
+        root.addProperty("workflowPath", normalized(file));
+        root.addProperty("workflowSource", source);
         root.addProperty("parallelism", parallelism);
         root.addProperty("taskCount", plan.tasks().size());
         var tasks = new JsonArray();
@@ -61,6 +69,8 @@ final class PulseJson {
     static String run(
             String target,
             Path directory,
+            Path file,
+            String source,
             String runId,
             String state,
             int succeeded,
@@ -71,6 +81,8 @@ final class PulseJson {
         var root = base("run", ok);
         root.addProperty("target", target);
         root.addProperty("directory", normalized(directory));
+        root.addProperty("workflowPath", normalized(file));
+        root.addProperty("workflowSource", source);
         root.addProperty("runId", runId);
         root.addProperty("state", state);
         root.addProperty("succeeded", succeeded);

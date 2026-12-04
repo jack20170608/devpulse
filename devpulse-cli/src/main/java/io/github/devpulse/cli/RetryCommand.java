@@ -109,10 +109,7 @@ public final class RetryCommand implements Callable<Integer> {
             }
             var manifest = history.plan(runId);
             var config =
-                    PulseConfiguration.load(
-                            directory,
-                            WorkflowFiles.resolve(
-                                    directory, Path.of(".workflow"), manifest.target()));
+                    PulseConfiguration.load(directory, WorkflowFiles.recorded(directory, manifest));
             var plan = config.plan();
             var fingerprints = TaskFingerprints.of(plan.tasks(), plan.daemonOptions());
             var needs = new LinkedHashMap<String, List<String>>();

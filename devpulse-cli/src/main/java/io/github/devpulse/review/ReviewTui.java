@@ -36,6 +36,7 @@ public final class ReviewTui {
     private final PulseConfiguration configuration;
     private final PulsePlan plan;
     private final int jobs;
+    private final String source;
     private final ListState selection = new ListState();
     private final DagWidget dag;
     private final String[] taskLabels;
@@ -45,11 +46,17 @@ public final class ReviewTui {
     private int pageSize = 1;
     private IOException renderingFailure;
 
-    private ReviewTui(String target, PulseConfiguration configuration, PulsePlan plan, int jobs) {
+    private ReviewTui(
+            String target,
+            PulseConfiguration configuration,
+            PulsePlan plan,
+            int jobs,
+            String source) {
         this.target = target;
         this.configuration = configuration;
         this.plan = plan;
         this.jobs = jobs;
+        this.source = source;
         dag = new DagWidget(plan);
         selection.selectFirst();
         taskLabels = new String[plan.tasks().size()];
@@ -62,7 +69,11 @@ public final class ReviewTui {
     }
 
     public static boolean show(
-            String target, PulseConfiguration configuration, PulsePlan plan, int jobs)
+            String target,
+            PulseConfiguration configuration,
+            PulsePlan plan,
+            int jobs,
+            String source)
             throws IOException, InterruptedException {
         try (var terminal =
                 TerminalBuilder.builder()
@@ -74,7 +85,7 @@ public final class ReviewTui {
             if (terminal.getType().startsWith(Terminal.TYPE_DUMB)) {
                 return false;
             }
-            new ReviewTui(target, configuration, plan, jobs).run(terminal);
+            new ReviewTui(target, configuration, plan, jobs, source).run(terminal);
             return true;
         }
     }
@@ -157,7 +168,7 @@ public final class ReviewTui {
         }
         var rows =
                 Layout.vertical()
-                        .constraints(Constraint.length(6), Constraint.fill(), Constraint.length(3))
+                        .constraints(Constraint.length(7), Constraint.fill(), Constraint.length(3))
                         .split(frame.area());
         frame.renderWidget(
                 Paragraph.builder()
@@ -178,6 +189,11 @@ public final class ReviewTui {
                                                                 configuration
                                                                         .directory()
                                                                         .toString())),
+                                        Line.from(
+                                                "Workflow ("
+                                                        + source
+                                                        + "): "
+                                                        + display(configuration.file().toString())),
                                         Line.from("L = dependency depth, not an execution batch"),
                                         Line.from(
                                                 "Yellow: selected  Green: prerequisites"

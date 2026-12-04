@@ -30,13 +30,13 @@ public final class InitCommand implements Callable<Integer> {
               - id: check
                 kind: bash
                 spec:
-                  run: echo 'devpulse: replace with a workspace check'
+                  run: "echo 'devpulse: replace with a workspace check'"
 
               - id: build
                 kind: bash
                 needs: [check]
                 spec:
-                  run: echo 'devpulse: replace with a workspace build'
+                  run: "echo 'devpulse: replace with a workspace build'"
             """;
 
     @Spec private CommandSpec spec;
@@ -57,13 +57,22 @@ public final class InitCommand implements Callable<Integer> {
     @Option(names = "--force", description = "Overwrite an existing workflow file.")
     private boolean force;
 
+    @Option(names = "--user", description = "Create a workflow in the user workflow directory.")
+    private boolean user;
+
     @Override
     public Integer call() {
         var root = directory.toAbsolutePath().normalize();
         var id = workflow == null ? "workflow" : workflow;
-        var target = root.resolve(".workflow").resolve(id + ".yaml");
+        var target =
+                (user ? WorkflowFiles.userDirectory() : root.resolve(".workflow"))
+                        .resolve(id + ".yaml");
         var err = spec.commandLine().getErr();
-        if (!Files.isDirectory(root)) {
+        if (user && !id.matches("[a-z][a-z0-9_-]*")) {
+            err.println("init: workflow id must match [a-z][a-z0-9_-]*.");
+            return 1;
+        }
+        if (!user && !Files.isDirectory(root)) {
             err.println("init: workspace directory does not exist: " + root);
             return 1;
         }
@@ -89,7 +98,7 @@ public final class InitCommand implements Callable<Integer> {
                             "Initialized "
                                     + target
                                     + ". Edit the example tasks, then run: devpulse run "
-                                    + id);
+                                    + (user ? "\"" + target + "\"" : id));
             return 0;
         } catch (FileAlreadyExistsException exception) {
             err.println("init: workflow already exists: " + target + ". Use --force to overwrite.");
