@@ -31,9 +31,10 @@
 或切换到任务列表查看尚未启动的任务。选择任务可查看依赖、退出信息和输出；
 启用“Follow”时，日志更新后自动滚动到底部。
 
-工作台还提供工作流与环境页面：在工作流页面输入工作区路径，可浏览项目和用户工作流
-源文件；环境页面展示服务端信息与工具盘点。工作流和环境数据可手动刷新，
-所有页面均为只读，不支持从页面提交任务或修改工作流。
+左侧工作区列表会显示近期运行涉及的目录。可搜索、添加服务端的绝对目录，或从列表移除；
+移除不会删除目录、工作流或运行历史。选择工作区会同时切换近期运行与工作流的查看范围；
+“All workspaces”显示全部近期运行，工作流页面则只显示个人工作流。列表与选择保存在当前
+浏览器，不修改服务端配置。环境页面展示服务端信息与工具盘点。看板不支持提交任务或修改工作流。
 
 默认情况下，浏览器需要启动 token。使用 `devpulse server start --no-browser-auth`
 可关闭随机 token 与浏览器认证，直接访问根 URL。此选项下读取 API 无需凭证；
@@ -136,11 +137,12 @@ on its timeline, or switch to the task list to see tasks that have not started y
 Select a task to inspect its dependencies, exit information, and output. Enable Follow
 to scroll to the bottom when the log updates.
 
-The workbench also includes workflow and environment pages. Enter a workspace path on the
-workflow page to browse project and user workflow files. The
-environment page shows server information and tool inventory. Workflow and environment
-data can be refreshed manually. All pages are read-only; they cannot submit runs or edit
-workflows.
+The workspace sidebar lists directories from recent runs. Search, add an absolute directory on
+the server, or remove one from the list without deleting files, workflows, or run history.
+Selecting a workspace scopes both recent runs and workflows. “All workspaces” shows all recent
+runs and only personal workflows on the Workflows page. The list and selection stay in the
+current browser without changing the server configuration. The Environment page shows server
+information and tool inventory. The dashboard cannot submit runs or edit workflows.
 
 By default, browsers need the per-boot token. `devpulse server start --no-browser-auth`
 disables the random token and browser authentication, so the dashboard is available at the

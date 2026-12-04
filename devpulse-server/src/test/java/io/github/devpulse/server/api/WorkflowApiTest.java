@@ -50,8 +50,11 @@ class WorkflowApiTest {
             if (permissions != null) {
                 assertThat(Files.getPosixFilePermissions(file)).isEqualTo(originalPermissions);
             }
-            var list = get(base + "?source=project&workspace=" + encode(directory));
-            assertThat(Json.parse(list.body()).get("workflows").size()).isEqualTo(1);
+            var list = get(base + "?source=project&workspace=" + encode(directory.resolve(".")));
+            var contents = Json.parse(list.body());
+            assertThat(contents.get("workspace").asText())
+                    .isEqualTo(directory.toRealPath().toString());
+            assertThat(contents.get("workflows").size()).isEqualTo(1);
         }
     }
 

@@ -1,7 +1,7 @@
 # Use paths as seen by the server's JVM: E:/workflow on Windows, /mnt/e/workflow in WSL.
 @workflowDirectory = E:/workflow
 # This is the clean Git Maven project to check, not the directory containing the YAML files.
-@readinessWorkspace = /absolute/path/to/clean/maven/project
+@readinessWorkspace = D:/project/symphony-java-impl
 
 ### submit the Maven release-readiness workflow
 POST {{host}}/api/runs
@@ -21,7 +21,7 @@ Content-Type: application/json
   });
 %}
 
-# Run completion requests manually until they return 200. A 202 means the run is still active.
+### Run completion requests manually until they return 200. A 202 means the run is still active.
 ### check Maven readiness completion
 GET {{host}}/api/runs/{{readinessRunId}}/completion
 X-Devpulse-Client: {{client}}

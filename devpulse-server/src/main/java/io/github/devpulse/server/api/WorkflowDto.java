@@ -9,7 +9,7 @@ public final class WorkflowDto {
 
     public record Detail(String id, String source, String path, String hash, String content) {}
 
-    public record ListEnvelope(String view, List<Summary> workflows) {}
+    public record ListEnvelope(String view, String workspace, List<Summary> workflows) {}
 
     public record Envelope(String view, Detail workflow) {}
 

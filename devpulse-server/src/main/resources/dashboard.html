@@ -214,7 +214,7 @@
     }
     body { background: #fff; }
     .app { display: flex; min-height: 100vh; }
-    .sidebar { display: flex; width: 238px; flex: 0 0 238px; flex-direction: column; padding: 21px 14px; border-right: 1px solid #e8e9ed; background: #f7f8fa; }
+    .sidebar { display: flex; position: sticky; top: 0; align-self: flex-start; width: 260px; flex: 0 0 260px; min-height: 100vh; max-height: 100vh; overflow-y: auto; flex-direction: column; padding: 21px 14px; border-right: 1px solid #e8e9ed; background: #f7f8fa; }
     .sidebar .brand { padding: 0 8px; font-size: 16px; }
     .sidebar .brand-mark { width: 30px; height: 30px; border: 0; background: #526ddc; color: #fff; }
     .sidebar-caption { margin: 35px 9px 10px; color: #949aa4; font-size: 10px; font-weight: 700; letter-spacing: .1em; }
@@ -224,6 +224,28 @@
     .nav-button.selected { background: #e7eaf3; color: #283a8a; }
     .nav-icon { display: grid; width: 19px; height: 19px; flex: 0 0 auto; place-items: center; font-size: 16px; }
     .sidebar-footer { margin-top: auto; padding: 18px 9px 0; color: #8c939e; font-size: 11px; line-height: 1.6; }
+    .workspace-sidebar { margin: 24px 0 12px; padding-top: 16px; border-top: 1px solid #e8e9ed; }
+    .workspace-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 8px; }
+    .workspace-toolbar h2 { color: #596577; font-size: 12px; }
+    .workspace-icon { width: 27px; height: 27px; flex: 0 0 27px; border: 0; border-radius: 6px; background: transparent; color: #56647a; font-size: 17px; }
+    .workspace-icon:hover { background: #e7ebf3; color: #354c9b; }
+    .workspace-sidebar input { width: 100%; padding: 8px; border: 1px solid #dfe3ea; border-radius: 7px; background: #fff; color: #394252; font-size: 12px; }
+    .workspace-sidebar form { display: grid; gap: 7px; margin: 8px 0; }
+    .workspace-sidebar form[hidden] { display: none; }
+    .workspace-sidebar .error { margin: 0; padding: 7px 8px; }
+    .workspace-list { display: grid; gap: 3px; margin-top: 7px; }
+    .workspace-row { display: flex; align-items: center; min-width: 0; border-radius: 7px; }
+    .workspace-row:hover { background: #eef0f4; }
+    .workspace-row.selected { background: #e9edfb; }
+    .workspace-select { display: flex; flex: 1; align-items: center; min-width: 0; gap: 8px; padding: 8px; border: 0; border-radius: inherit; background: transparent; color: #424e60; text-align: left; }
+    .workspace-row.selected .workspace-select { color: #354c9b; }
+    .workspace-folder { width: 15px; height: 15px; flex: 0 0 15px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+    .workspace-entry { min-width: 0; }
+    .workspace-name, .workspace-path { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .workspace-name { font-size: 12px; font-weight: 650; }
+    .workspace-path, .workspace-note { color: #657185; font-size: 11px; }
+    .workspace-note { margin: 8px 4px; }
+    .workspace-scope { display: block; max-width: min(36vw, 320px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .shell { min-width: 0; flex: 1; }
     .topbar { min-height: 66px; padding: 0 30px; border-bottom: 1px solid #eceef1; background: #fff; }
     .topbar-title { display: flex; align-items: center; gap: 9px; color: #555d6b; font-size: 12px; }
@@ -265,8 +287,6 @@
     pre { border-color: #e7e9ef; background: #f6f7f9; color: #46505e; }
     .warning { border-color: #f0dfb8; background: #fffaed; color: #936c25; }
     .error { border-color: #f4d8dc; background: #fff3f4; color: #b24653; }
-    .workspace-form { display: flex; align-items: center; gap: 8px; margin: 25px 0 20px; }
-    .workspace-input { min-width: 0; flex: 1; max-width: 620px; padding: 10px 12px; border: 1px solid #e1e4ea; border-radius: 8px; background: #fff; color: #394252; font-size: 12px; }
     .workspace-button { padding: 10px 13px; border: 1px solid #e1e4ea; border-radius: 8px; background: #fff; color: #4f5867; font-size: 12px; white-space: nowrap; }
     .workspace-button:hover { border-color: #abb9de; background: #f8f9fd; }
     .workspace-label { margin: 0; color: #798391; font-size: 11px; font-weight: 600; }
@@ -286,11 +306,13 @@
     .tool-name { color: #343b48; font-size: 12px; font-weight: 600; }
     .tool-location { margin-top: 4px; color: #8f97a3; font-size: 11px; overflow-wrap: anywhere; }
     @media (max-width: 800px) {
-      .sidebar { width: 65px; flex-basis: 65px; padding: 18px 8px; }
-      .sidebar .brand { justify-content: center; padding: 0; }
-      .sidebar .brand-name, .sidebar-caption, .nav-label, .sidebar-footer { display: none; }
-      .nav { margin-top: 30px; }
-      .nav-button { justify-content: center; padding: 11px; }
+      .app { display: block; }
+      .sidebar { position: static; width: 100%; min-height: 0; max-height: none; padding: 13px 16px; border-right: 0; border-bottom: 1px solid #e8e9ed; }
+      .sidebar-caption, .sidebar-footer { display: none; }
+      .sidebar .nav { display: flex; flex-wrap: wrap; margin-top: 10px; }
+      .workspace-sidebar { margin: 10px 0 0; padding-top: 10px; }
+      .workspace-list { max-height: 155px; overflow-y: auto; }
+      .nav-button { width: auto; justify-content: center; gap: 5px; padding: 7px; }
       .topbar { padding: 0 20px; }
       main { padding: 26px 20px 35px; }
     }
@@ -298,8 +320,6 @@
       .workbench-grid { grid-template-columns: 1fr; }
       .workflow-list { max-height: 280px; }
       .environment-grid { grid-template-columns: 1fr; }
-      .workspace-form { flex-wrap: wrap; }
-      .workspace-label { width: 100%; }
       .topbar .local-state span:last-child { display: none; }
     }
     .run-workbench { display: grid; grid-template-columns: minmax(208px, .75fr) minmax(285px, 1.65fr) minmax(245px, 1fr); gap: 14px; align-items: start; }
@@ -351,17 +371,33 @@
 <div class="app">
 <aside class="sidebar" aria-label="Workbench navigation">
   <div class="brand"><span class="brand-mark" aria-hidden="true">D</span><span class="brand-name">devpulse</span></div>
-  <p class="sidebar-caption">WORKSPACE</p>
+  <p class="sidebar-caption">NAVIGATION</p>
   <nav class="nav" aria-label="Pages">
     <button class="nav-button selected" type="button" data-page="runs" aria-current="page" title="Runs"><span class="nav-icon" aria-hidden="true">◫</span><span class="nav-label">Runs</span></button>
     <button class="nav-button" type="button" data-page="workflows" title="Workflows"><span class="nav-icon" aria-hidden="true">◇</span><span class="nav-label">Workflows</span></button>
     <button class="nav-button" type="button" data-page="environment" title="Environment"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Environment</span></button>
   </nav>
+  <section class="workspace-sidebar" aria-labelledby="workspace-title">
+    <div class="workspace-toolbar">
+      <h2 id="workspace-title">Workspaces</h2>
+      <button id="add-workspace" class="workspace-icon" type="button" aria-label="Add workspace" title="Add workspace" aria-controls="workspace-form" aria-expanded="false">+</button>
+    </div>
+    <form id="workspace-form" hidden>
+      <label class="sr-only" for="workspace-path">Absolute directory on the server</label>
+      <input id="workspace-path" placeholder="Absolute server path" autocomplete="off" required>
+      <button id="save-workspace" class="workspace-button" type="submit">Add workspace</button>
+      <p id="workspace-error" class="error" role="alert" hidden></p>
+    </form>
+    <label class="sr-only" for="search-workspaces">Search workspaces</label>
+    <input id="search-workspaces" type="search" placeholder="Search workspaces…" autocomplete="off">
+    <div id="workspace-list" class="workspace-list" role="group" aria-label="Workspace selection"></div>
+    <p id="workspace-note" class="workspace-note" role="status" hidden></p>
+  </section>
   <div class="sidebar-footer">LOCAL WORKBENCH<br>Read-only dashboard</div>
 </aside>
 <div class="shell">
 <header class="topbar">
-  <div class="topbar-title"><span>Workspace</span><span aria-hidden="true">/</span><strong id="page-label">Runs</strong></div>
+  <div class="topbar-title"><span id="workspace-scope" class="workspace-scope">All workspaces</span><span aria-hidden="true">/</span><strong id="page-label">Runs</strong></div>
   <div class="local-state"><span class="local-dot" aria-hidden="true"></span><span>devpulse server · local dashboard</span></div>
 </header>
 <main>
@@ -443,16 +479,11 @@
       <div><p class="eyebrow">Workspace library</p><h1>Workflows</h1><p class="subtitle">Browse project and user workflow files.</p></div>
       <button id="refresh-workflows" class="refresh-button" type="button"><span class="refresh-icon" aria-hidden="true">&#8635;</span> Refresh</button>
     </section>
-    <form id="workspace-form" class="workspace-form">
-      <label class="workspace-label" for="workspace-path">WORKSPACE</label>
-      <input id="workspace-path" class="workspace-input" placeholder="Absolute workspace path" autocomplete="off" required>
-      <button class="workspace-button" type="submit">Open workspace</button>
-    </form>
     <div id="workflow-error" class="error" role="alert" hidden></div>
     <div class="workbench-grid">
       <section class="panel" aria-labelledby="workflow-list-title">
         <div class="panel-heading"><h2 id="workflow-list-title">Workflow files</h2><span id="workflow-count" class="updated"></span></div>
-        <div id="workflows" class="workflow-list"><div class="empty"><strong>Choose a workspace</strong>Enter its path to browse workflows.</div></div>
+        <div id="workflows" class="workflow-list"><div class="empty"><strong>Choose a workspace</strong>Use the sidebar to browse project workflows.</div></div>
       </section>
       <section class="panel" aria-labelledby="workflow-detail-title">
         <div class="panel-heading"><h2 id="workflow-detail-title">Workflow details</h2></div>
@@ -508,9 +539,13 @@
     return response.json();
   }
 
+  function workspaceRuns() {
+    return workspace ? latestRuns.filter(item => item.workspace === workspace) : latestRuns;
+  }
+
   function filteredRuns() {
     const query = $("search").value.trim().toLowerCase();
-    return latestRuns.filter(item => {
+    return workspaceRuns().filter(item => {
       const state = item.run.state;
       const matchesFilter = activeFilter === "all"
         || (activeFilter === "active" && isActive(state))
@@ -522,16 +557,18 @@
   }
 
   function renderSummary() {
-    $("summary-total").textContent = latestRuns.length;
-    $("summary-active").textContent = latestRuns.filter(item => isActive(item.run.state)).length;
-    $("summary-success").textContent = latestRuns.filter(item => item.run.state === "SUCCESS").length;
-    $("summary-failed").textContent = latestRuns.filter(item => isFailed(item.run.state)).length;
+    const runs = workspaceRuns();
+    $("summary-total").textContent = runs.length;
+    $("summary-active").textContent = runs.filter(item => isActive(item.run.state)).length;
+    $("summary-success").textContent = runs.filter(item => item.run.state === "SUCCESS").length;
+    $("summary-failed").textContent = runs.filter(item => isFailed(item.run.state)).length;
   }
 
   function renderList() {
     const items = filteredRuns();
     const list = $("runs");
-    const nextListKey = JSON.stringify([items, selectedRun, activeFilter, $("search").value]);
+    const hasRuns = workspaceRuns().length > 0;
+    const nextListKey = JSON.stringify([items, hasRuns, selectedRun, activeFilter, $("search").value]);
     const listScroll = list.scrollTop;
     if (nextListKey === listKey) return;
     const focused = list.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
@@ -539,8 +576,8 @@
     if (!items.length) {
       const empty = el("div", null, "empty");
       empty.append(
-        el("strong", latestRuns.length ? "No matching runs" : "No runs yet"),
-        el("span", latestRuns.length
+        el("strong", hasRuns ? "No matching runs" : "No recent runs"),
+        el("span", hasRuns
           ? "Try another filter or search term."
           : "Start a workflow and its runs will appear here."));
       list.append(empty);
@@ -549,7 +586,7 @@
     for (const item of items) {
       if (!groups.has(item.workspace)) {
         const group = el("section", null, "run-group");
-        const name = el("h3", item.workspace.split(/[\\/]/).filter(Boolean).at(-1) || item.workspace);
+        const name = el("h3", workspaceName(item.workspace));
         name.title = item.workspace;
         group.append(name);
         list.append(group);
@@ -629,6 +666,7 @@
     const browse = el("button", "Browse workflows", "workspace-button");
     browse.type = "button";
     browse.onclick = () => {
+      if (hiddenWorkspaces.delete(run.workspace)) saveWorkspaces();
       openWorkspace(run.workspace);
       showPage("workflows");
     };
@@ -813,6 +851,7 @@
     try {
       const data = await get("/api/runs");
       latestRuns = data.runs || [];
+      renderWorkspaces();
       renderSummary();
       updateVisibleRuns();
       await renderRun();
@@ -866,8 +905,99 @@
     if (event.target.checked) $("task-log").scrollTop = $("task-log").scrollHeight;
   });
 
-  let page = "runs", workspace = "", workflowId = null, workflowSource = null;
+  const workspaceKey = "devpulse.workspace-list.v1";
+  function readWorkspaces() {
+    try { return JSON.parse(localStorage.getItem(workspaceKey)) || {}; }
+    catch { return {}; }
+  }
+
+  const preferences = readWorkspaces();
+  const paths = values => new Set(Array.isArray(values) ? values.filter(value => typeof value === "string" && value) : []);
+  const savedWorkspaces = paths(preferences.saved), hiddenWorkspaces = paths(preferences.hidden);
+  let page = "runs", workspace = typeof preferences.selected === "string" ? preferences.selected : "";
+  let workflowId = null, workflowSource = null, workspaceListKey = "";
   let workflowRequest = 0, workflowDetailRequest = 0, environmentRequest = 0;
+
+  function saveWorkspaces() {
+    try {
+      localStorage.setItem(workspaceKey, JSON.stringify({
+        selected: workspace, saved: [...savedWorkspaces], hidden: [...hiddenWorkspaces]
+      }));
+      return true;
+    } catch { return false; }
+  }
+
+  function workspaceName(path) {
+    return path.split(/[\\/]/).filter(Boolean).at(-1) || path;
+  }
+
+  function announceWorkspace(message) {
+    $("workspace-note").textContent = message;
+    $("workspace-note").hidden = false;
+  }
+
+  function renderWorkspaces() {
+    const list = $("workspace-list");
+    const query = $("search-workspaces").value.trim().toLowerCase();
+    const available = new Set([...savedWorkspaces, ...latestRuns.map(item => item.workspace)]);
+    if (workspace) available.add(workspace);
+    const visible = [...available].filter(path => !hiddenWorkspaces.has(path) && path.toLowerCase().includes(query));
+    const key = JSON.stringify([workspace, visible, query]);
+    if (key === workspaceListKey) return;
+    workspaceListKey = key;
+    const focused = list.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+    list.replaceChildren();
+    const scope = $("workspace-scope");
+    scope.textContent = workspace ? workspaceName(workspace) : "All workspaces";
+    scope.title = workspace;
+    for (const path of ["", ...visible]) {
+      const selected = path === workspace;
+      const row = el("div", null, "workspace-row" + (selected ? " selected" : ""));
+      const button = el("button", null, "workspace-select");
+      button.type = "button";
+      button.dataset.focus = "select:" + path;
+      button.setAttribute("aria-pressed", String(selected));
+      button.title = path || "All workspaces";
+      const entry = el("span", null, "workspace-entry");
+      entry.append(el("span", path ? workspaceName(path) : "All workspaces", "workspace-name"));
+      if (path) {
+        entry.append(el("span", path, "workspace-path"));
+        const ns = "http://www.w3.org/2000/svg";
+        const icon = document.createElementNS(ns, "svg");
+        icon.setAttribute("viewBox", "0 0 16 16");
+        icon.setAttribute("class", "workspace-folder");
+        icon.setAttribute("aria-hidden", "true");
+        const shape = document.createElementNS(ns, "path");
+        shape.setAttribute("d", "M1.5 4a1 1 0 0 1 1-1H6l1.5 2h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1Z");
+        icon.append(shape);
+        button.append(icon);
+      }
+      button.append(entry);
+      button.onclick = () => openWorkspace(path);
+      row.append(button);
+      if (path) {
+        const remove = el("button", "×", "workspace-icon");
+        remove.type = "button";
+        remove.dataset.focus = "remove:" + path;
+        remove.title = "Remove from list";
+        remove.setAttribute("aria-label", "Remove workspace " + path + " from list");
+        remove.onclick = () => {
+          savedWorkspaces.delete(path);
+          hiddenWorkspaces.add(path);
+          if (selected) openWorkspace("");
+          const persisted = saveWorkspaces();
+          renderWorkspaces();
+          list.querySelector("button")?.focus({preventScroll: true});
+          announceWorkspace(persisted ? "Removed from this list. Files and runs are unchanged."
+            : "Removed for this session. Browser storage is unavailable.");
+        };
+        row.append(remove);
+      }
+      list.append(row);
+    }
+    if (!visible.length) list.append(el("p", query ? "No matching workspaces." : "Add a folder or run a workflow to get started.", "workspace-note"));
+    if (focused) [...list.querySelectorAll("[data-focus]")].find(node => node.dataset.focus === focused)?.focus({preventScroll: true});
+  }
 
   function pageError(id, error) {
     $(id).textContent = error.message || String(error);
@@ -905,8 +1035,12 @@
       workspace = value;
       workflowId = null;
       workflowSource = null;
+      saveWorkspaces();
+      renderSummary();
+      if (updateVisibleRuns() && page === "runs") renderRun().catch(showError);
+      if (page === "workflows") loadWorkflows();
     }
-    $("workspace-path").value = value;
+    renderWorkspaces();
   }
 
   function clearWorkflowDetail(title, description) {
@@ -935,6 +1069,9 @@
       $("workflow-count").textContent = workflows.length + (workflows.length === 1 ? " workflow" : " workflows");
       const list = $("workflows");
       list.replaceChildren();
+      if (!requestedWorkspace) {
+        list.append(el("p", "Showing personal workflows. Select a workspace to see its project workflows.", "workspace-note"));
+      }
       if (!workflows.length) list.append(placeholder("No workflow files", "Create a project or user workflow to see it here."));
       for (const item of workflows) {
         const selected = item.id === workflowId && item.source === workflowSource;
@@ -1042,21 +1179,42 @@
   for (const button of document.querySelectorAll("[data-page]")) {
     button.addEventListener("click", () => showPage(button.dataset.page));
   }
-  $("workspace-form").addEventListener("submit", event => {
+  $("search-workspaces").addEventListener("input", renderWorkspaces);
+  $("add-workspace").addEventListener("click", () => {
+    const form = $("workspace-form");
+    form.hidden = !form.hidden;
+    $("add-workspace").setAttribute("aria-expanded", String(!form.hidden));
+    if (!form.hidden) $("workspace-path").focus();
+  });
+  $("workspace-form").addEventListener("submit", async event => {
     event.preventDefault();
-    const value = $("workspace-path").value.trim();
-    openWorkspace(value);
-    loadWorkflows();
+    const input = $("workspace-path"), save = $("save-workspace");
+    if (!input.value.trim() || save.disabled) return;
+    $("workspace-error").hidden = true;
+    save.disabled = true;
+    try {
+      const data = await get("/api/workflows?source=project&workspace=" + encodeURIComponent(input.value.trim()));
+      const path = data.workspace;
+      if (!path) throw new Error("The server did not return a workspace path.");
+      savedWorkspaces.add(path);
+      hiddenWorkspaces.delete(path);
+      $("search-workspaces").value = "";
+      openWorkspace(path);
+      announceWorkspace(saveWorkspaces() ? "Workspace saved in this browser."
+        : "Workspace added for this session. Browser storage is unavailable.");
+      input.value = "";
+      $("workspace-form").hidden = true;
+      $("add-workspace").setAttribute("aria-expanded", "false");
+      $("add-workspace").focus();
+    } catch (error) {
+      pageError("workspace-error", error);
+    } finally {
+      save.disabled = false;
+    }
   });
   $("refresh-workflows").addEventListener("click", loadWorkflows);
   $("refresh-environment").addEventListener("click", loadEnvironment);
-  get("/api/health").then(health => {
-    if (!workspace && !$("workspace-path").value && health.directory) {
-      workspace = health.directory;
-      $("workspace-path").value = workspace;
-      if (page === "workflows") loadWorkflows();
-    }
-  }).catch(() => {});
+  renderWorkspaces();
   refresh();
   setInterval(() => {
     if (page === "runs" && !document.hidden) refresh();

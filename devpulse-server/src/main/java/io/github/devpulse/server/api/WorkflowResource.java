@@ -50,7 +50,10 @@ public final class WorkflowResource {
         if (kind.equals("auto") || kind.equals("user")) {
             collect(result, WorkflowFiles.userDirectory(), "user");
         }
-        return new WorkflowDto.ListEnvelope("workflows", result);
+        return new WorkflowDto.ListEnvelope(
+                "workflows",
+                workspace == null || workspace.isBlank() ? null : root.toString(),
+                result);
     }
 
     @GET
