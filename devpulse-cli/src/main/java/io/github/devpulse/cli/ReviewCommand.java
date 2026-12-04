@@ -6,40 +6,37 @@ import io.github.devpulse.execution.PulsePlan;
 import io.github.devpulse.review.ReviewTui;
 import io.github.devpulse.review.TaskDetails;
 import java.io.IOException;
-import java.nio.file.Path;
+import java.nio.file.InvalidPathException;
 import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
+import picocli.CommandLine.ParentCommand;
 import picocli.CommandLine.Spec;
 
 @Command(
-        name = "review",
+        name = "validate",
         mixinStandardHelpOptions = true,
         versionProvider = VersionProvider.class,
-        description =
-                "Validate and review a task or pipeline plan " + "without executing commands.")
+        description = "Validate and review a workflow plan without executing tasks.")
 public final class ReviewCommand implements Callable<Integer> {
     /** Default concurrency until the application configuration exposes it. */
     private static final int DEFAULT_PARALLELISM = 4;
 
     @Spec private CommandSpec spec;
 
-    @Parameters(
-            index = "0",
-            arity = "0..1",
-            defaultValue = "dev",
-            paramLabel = "WORKFLOW",
-            description = "Task or pipeline to review " + "(default: ${DEFAULT-VALUE}).")
+    @ParentCommand private WorkflowCommand command;
+
+    @Parameters(index = "0", paramLabel = "WORKFLOW", description = "Workflow name or file path.")
     private String workflow;
 
     @Option(
-            names = "--directory",
-            defaultValue = ".",
-            description = "Workspace directory for execution " + "(default: ${DEFAULT-VALUE}).")
-    private Path directory;
+            names = "--source",
+            defaultValue = "auto",
+            description = "Workflow source: auto, project, user, or path.")
+    private WorkflowFiles.Source source;
 
     @Option(
             names = "--jobs",
@@ -54,10 +51,7 @@ public final class ReviewCommand implements Callable<Integer> {
             names = "--format",
             paramLabel = "FORMAT",
             defaultValue = "text",
-            description =
-                    "Result format: text (default) or json. "
-                            + "JSON emits the same plan document as "
-                            + "pulse --dry-run --format json and never opens the TUI.")
+            description = "Result format: text (default) or json. JSON never opens the TUI.")
     private OutputFormat format;
 
     @Override
@@ -70,7 +64,7 @@ public final class ReviewCommand implements Callable<Integer> {
                     json,
                     out,
                     err,
-                    "review",
+                    "workflow validate",
                     ExitCodes.USAGE,
                     "USAGE",
                     "--jobs must be a positive integer.",
@@ -78,14 +72,15 @@ public final class ReviewCommand implements Callable<Integer> {
         }
         PulseConfiguration config;
         try {
-            var workflowFile = WorkflowFiles.resolve(directory, Path.of(".workflow"), workflow);
+            var directory = command.workspace();
+            var workflowFile = WorkflowFiles.resolve(directory, source, workflow);
             config = PulseConfiguration.load(directory, workflowFile);
-        } catch (ConfigException | IOException exception) {
+        } catch (ConfigException | IOException | InvalidPathException exception) {
             return CommandOutput.fail(
                     json,
                     out,
                     err,
-                    "review",
+                    "workflow validate",
                     ExitCodes.CONFIG_INVALID,
                     "CONFIG_INVALID",
                     exception.getMessage(),
@@ -99,7 +94,7 @@ public final class ReviewCommand implements Callable<Integer> {
                     json,
                     out,
                     err,
-                    "review",
+                    "workflow validate",
                     ExitCodes.CONFIG_GRAPH,
                     "CONFIG_GRAPH",
                     exception.getMessage(),
@@ -109,7 +104,7 @@ public final class ReviewCommand implements Callable<Integer> {
                     json,
                     out,
                     err,
-                    "review",
+                    "workflow validate",
                     ExitCodes.TARGET_INVALID,
                     "TARGET_INVALID",
                     exception.getMessage(),
@@ -185,13 +180,13 @@ public final class ReviewCommand implements Callable<Integer> {
                     json,
                     out,
                     err,
-                    "review",
+                    "workflow validate",
                     ExitCodes.INFRASTRUCTURE,
                     "INFRASTRUCTURE",
                     exception.getMessage(),
                     exception);
         } catch (InterruptedException exception) {
-            return CommandOutput.interrupted(json, out, err, "review", "interrupted.");
+            return CommandOutput.interrupted(json, out, err, "workflow validate", "interrupted.");
         }
     }
 }

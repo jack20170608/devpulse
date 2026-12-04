@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
 
-class ServerSubmitCommandTest {
+class DetachedRunSubmissionTest {
     @Test
     void submitsAWorkflowToTheServer(@TempDir Path directory) throws Exception {
         var workflows = Files.createDirectory(directory.resolve(".workflow"));
@@ -36,18 +36,14 @@ class ServerSubmitCommandTest {
         try (var running = ServerBootstrap.start(ServerContext.open(settings))) {
             var output = new StringWriter();
             var errors = new StringWriter();
-            var command = new CommandLine(new ServerSubmitCommand());
+            var command = new CommandLine(new RunStartCommand(running.port()));
             command.setOut(new PrintWriter(output, true));
             command.setErr(new PrintWriter(errors, true));
-            assertThat(
-                            command.execute(
-                                    "--directory",
-                                    directory.toString(),
-                                    "--port",
-                                    Integer.toString(running.port())))
+            assertThat(command.execute("--workspace", directory.toString(), "--detach", "dev"))
                     .as(errors.toString())
                     .isEqualTo(0);
-            var id = output.toString().trim().substring("Run ID: ".length());
+            var id = output.toString().strip();
+            assertThat(id).isNotBlank();
             var request =
                     HttpRequest.newBuilder(
                                     URI.create("http://127.0.0.1:" + running.port() + "/api/runs"))
@@ -63,10 +59,10 @@ class ServerSubmitCommandTest {
     @Test
     void failsIfTheWorkflowIsMissing(@TempDir Path directory) {
         var errors = new StringWriter();
-        var command = new CommandLine(new ServerSubmitCommand());
+        var command = new CommandLine(new RunStartCommand(1));
         command.setErr(new PrintWriter(errors, true));
-        assertThat(command.execute("--directory", directory.toString(), "--port", "1"))
-                .isEqualTo(ExitCodes.INFRASTRUCTURE);
+        assertThat(command.execute("--workspace", directory.toString(), "--detach", "missing"))
+                .isEqualTo(ExitCodes.CONFIG_INVALID);
         assertThat(errors.toString()).contains("Workflow not found");
     }
 }

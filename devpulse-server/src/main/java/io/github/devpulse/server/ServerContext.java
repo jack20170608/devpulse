@@ -5,6 +5,7 @@ import io.github.devpulse.storage.jdbi.JdbiRunStore;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * The server's composition root: opens the central store, fixes the boot identity, and hands both
@@ -21,6 +22,7 @@ public final class ServerContext implements AutoCloseable {
     private final Instant startedAt;
     private final JdbiRunStore store;
     private final RunCoordinator runs;
+    private final CountDownLatch shutdown = new CountDownLatch(1);
 
     private ServerContext(
             ServerSettings settings, String bootId, Instant startedAt, JdbiRunStore store) {
@@ -28,7 +30,7 @@ public final class ServerContext implements AutoCloseable {
         this.bootId = bootId;
         this.startedAt = startedAt;
         this.store = store;
-        this.runs = new RunCoordinator(store);
+        this.runs = new RunCoordinator(store, settings);
     }
 
     /**
@@ -70,6 +72,14 @@ public final class ServerContext implements AutoCloseable {
 
     public RunCoordinator runs() {
         return runs;
+    }
+
+    void signalShutdown() {
+        shutdown.countDown();
+    }
+
+    void awaitShutdown() throws InterruptedException {
+        shutdown.await();
     }
 
     @Override

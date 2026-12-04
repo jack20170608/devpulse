@@ -4,6 +4,9 @@
 
 ## 中文
 
+这是早期设计提案，命令和配置项以[现行 CLI 命令](../devpulse-cli/pulse-commands.md)
+和[服务端配置](../../devpulse-server/README.md)为准。
+
 ### 1. 问题
 
 当前配置没有体系，四件事各走各的：
@@ -245,6 +248,9 @@ POST /api/runs
 ---
 
 ## English
+
+This is the original design proposal. See the [current CLI commands](../devpulse-cli/pulse-commands.md)
+and [server configuration](../../devpulse-server/README.md) for the implemented interface.
 
 ### 1. Problem
 

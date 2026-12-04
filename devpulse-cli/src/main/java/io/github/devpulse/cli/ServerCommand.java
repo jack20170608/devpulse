@@ -1,12 +1,20 @@
 package io.github.devpulse.cli;
 
 import io.github.devpulse.server.ServerMain;
+import io.github.devpulse.server.api.SystemResource;
 import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.config.ServerPaths;
+import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.json.Json;
 import io.github.devpulse.server.state.ServerState;
 import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.regex.Pattern;
@@ -29,7 +37,8 @@ import picocli.CommandLine.Spec;
         subcommands = {
             ServerCommand.Start.class,
             ServerCommand.Run.class,
-            ServerSubmitCommand.class,
+            ServerConfigCommand.class,
+            ServerCommand.Doctor.class,
             ServerCommand.Status.class,
             ServerCommand.Stop.class
         })
@@ -39,6 +48,137 @@ public final class ServerCommand implements Runnable {
     @Override
     public void run() {
         spec.commandLine().usage(spec.commandLine().getOut());
+    }
+
+    static Optional<ServerState> runningState() {
+        return ServerState.read(ServerPaths.defaults().state())
+                .filter(state ->
+                        ProcessHandle.of(state.pid()).map(ProcessHandle::isAlive).orElse(false));
+    }
+
+    static HttpResponse<String> request(ServerState state, String path, boolean post)
+            throws IOException, InterruptedException {
+        var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+        var builder =
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + state.port() + path))
+                        .header("X-Devpulse-Client", "devpulse-cli")
+                        .header(SystemResource.BOOT_HEADER, state.bootId())
+                        .timeout(Duration.ofSeconds(10));
+        if (post) {
+            builder.POST(HttpRequest.BodyPublishers.noBody());
+        }
+        return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    static <T> T read(ServerState state, String path, Class<T> type)
+            throws IOException, InterruptedException {
+        var response = request(state, path, false);
+        if (response.statusCode() != 200) {
+            throw new IOException(
+                    "Server returned HTTP " + response.statusCode() + ": " + response.body());
+        }
+        return Json.fromJson(response.body(), type);
+    }
+
+    @Command(
+            name = "doctor",
+            mixinStandardHelpOptions = true,
+            description = "Check server Bash, workspace, and storage readiness.")
+    public static final class Doctor implements Callable<Integer> {
+        @Spec private CommandSpec spec;
+
+        @Option(
+                names = "--config",
+                description = "Configuration file to inspect instead of the running server.")
+        private Path configFile;
+
+        @Option(
+                names = "--format",
+                defaultValue = "text",
+                description = "Output format: ${COMPLETION-CANDIDATES}.")
+        private OutputFormat format;
+
+        @Override
+        public Integer call() {
+            var out = spec.commandLine().getOut();
+            try {
+                var running = configFile == null ? runningState() : Optional.<ServerState>empty();
+                SystemResource.Doctor report;
+                String heading;
+                if (running.isPresent()) {
+                    var state = running.orElseThrow();
+                    report = read(state, "/api/doctor", SystemResource.Doctor.class);
+                    if (!state.bootId().equals(report.bootId())) {
+                        throw new IOException("The server boot ID does not match.");
+                    }
+                    heading = "Running server diagnostics (boot " + state.bootId() + "):";
+                } else {
+                    var config = AppConfig.load(configFile, null, null);
+                    report = SystemResource.inspect(ServerSettings.from(config));
+                    heading = "Next-start diagnostics in the current process: " + config.file();
+                }
+                if (format == OutputFormat.json) {
+                    out.println(Json.toJson(report));
+                } else {
+                    printReport(out, heading, report);
+                }
+                if (Thread.currentThread().isInterrupted()) {
+                    return ExitCodes.INTERRUPTED;
+                }
+                return report.error() == null
+                                && report.checks().stream().allMatch(SystemResource.Check::ok)
+                        ? ExitCodes.OK
+                        : ExitCodes.ENVIRONMENT;
+            } catch (IOException | RuntimeException exception) {
+                if (format == OutputFormat.json) {
+                    out.println(
+                            Json.toJson(
+                                    new SystemResource.Doctor(
+                                            "doctor",
+                                            null,
+                                            null,
+                                            exception.getMessage(),
+                                            java.util.List.of(),
+                                            null)));
+                } else {
+                    spec.commandLine().getErr().println("server doctor: " + exception.getMessage());
+                }
+                return ExitCodes.ENVIRONMENT;
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                return ExitCodes.INTERRUPTED;
+            }
+        }
+
+        private static void printReport(
+                java.io.PrintWriter out, String heading, SystemResource.Doctor report) {
+            out.println(heading);
+            if (report.environment() != null) {
+                out.println("OK Bash: " + report.environment().bash());
+                out.println(
+                        "Java: "
+                                + report.environment().java()
+                                + " ("
+                                + report.environment().os()
+                                + ")");
+            }
+            if (report.error() != null) {
+                out.println("FAIL environment: " + report.error());
+            }
+            for (var check : report.checks()) {
+                out.println((check.ok() ? "OK " : "FAIL ") + check.name() + ": " + check.detail());
+            }
+            if (report.tools() != null) {
+                out.println("Tools:");
+                for (var tool : report.tools()) {
+                    out.println(
+                            "  "
+                                    + tool.name()
+                                    + ": "
+                                    + (tool.available() ? tool.location() : "not found"));
+                }
+            }
+        }
     }
 
     /** Shared by the two forms that actually bind the port. */
@@ -81,6 +221,7 @@ public final class ServerCommand implements Runnable {
             var command = new java.util.ArrayList<String>();
             if (self.size() >= 3 && "-jar".equals(self.get(1))) {
                 command.add(self.get(0));
+                command.add("-Duser.home=" + System.getProperty("user.home"));
                 command.add("-cp");
                 command.add(self.get(2));
                 command.add(ServerMain.class.getName());
@@ -89,15 +230,16 @@ public final class ServerCommand implements Runnable {
                 command.add("server");
                 command.add("run");
             }
-            command.add("--port");
-            command.add(Integer.toString(config.port()));
-            command.add("--directory");
-            command.add(config.runDirectory().toAbsolutePath().toString());
+            if (port != null) {
+                command.add("--port");
+                command.add(Integer.toString(port));
+            }
+            if (directory != null) {
+                command.add("--directory");
+                command.add(directory.toAbsolutePath().toString());
+            }
             command.add("--config");
-            command.add(
-                    (configFile == null ? AppConfig.defaultFile() : configFile)
-                            .toAbsolutePath()
-                            .toString());
+            command.add(config.file().toString());
             if (noBrowserAuth) {
                 command.add("--no-browser-auth");
             }
@@ -144,13 +286,19 @@ public final class ServerCommand implements Runnable {
      */
     private static java.util.Optional<java.util.List<String>> selfCommand() {
         var command = ProcessHandle.current().info().command();
-        if (command.isPresent() && !command.get().endsWith("java")) {
+        if (command.isPresent() && !isJavaLauncher(command.get())) {
             return java.util.Optional.of(java.util.List.of(command.get()));
         }
         try {
             var location = ServerCommand.class.getProtectionDomain().getCodeSource().getLocation();
             var jar = java.nio.file.Path.of(location.toURI());
-            var javaBin = java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java");
+            var javaBin =
+                    command.map(Path::of)
+                            .orElseGet(() -> {
+                                var bin = Path.of(System.getProperty("java.home"), "bin");
+                                var java = bin.resolve("java");
+                                return Files.isRegularFile(java) ? java : bin.resolve("java.exe");
+                            });
             if (java.nio.file.Files.isRegularFile(javaBin)
                     && java.nio.file.Files.isRegularFile(jar)) {
                 return java.util.Optional.of(
@@ -160,6 +308,11 @@ public final class ServerCommand implements Runnable {
             // Fall through: the caller reports that start needs the foreground form.
         }
         return java.util.Optional.empty();
+    }
+
+    private static boolean isJavaLauncher(String executable) {
+        var name = Path.of(executable).getFileName().toString();
+        return "java".equalsIgnoreCase(name) || "java.exe".equalsIgnoreCase(name);
     }
 
     /** Start in the background and return once the server answers. */
@@ -321,7 +474,7 @@ public final class ServerCommand implements Runnable {
         }
     }
 
-    /** Ask a recorded server to stop; the process gets a normal termination request. */
+    /** Ask the server itself to check liveness and stop accepting new submissions. */
     @Command(
             name = "stop",
             mixinStandardHelpOptions = true,
@@ -345,18 +498,20 @@ public final class ServerCommand implements Runnable {
             if (handle.isEmpty() || !handle.get().isAlive()) {
                 out.println("Server is not running; clearing stale state.");
                 try {
-                    recorded.delete(paths.state());
+                    ServerState.clear(paths.state(), recorded.bootId());
                 } catch (IOException exception) {
                     err.println("devpulse: " + exception.getMessage());
                     return ExitCodes.INFRASTRUCTURE;
                 }
                 return ExitCodes.OK;
             }
-            var process = handle.get();
-            process.destroy();
             try {
-                process.onExit().get(5, java.util.concurrent.TimeUnit.SECONDS);
-                recorded.delete(paths.state());
+                var response = request(recorded, SystemResource.STOP_PATH, true);
+                if (response.statusCode() != 202) {
+                    err.println("Server refused to stop: " + response.body());
+                    return ExitCodes.INFRASTRUCTURE;
+                }
+                handle.orElseThrow().onExit().get(5, java.util.concurrent.TimeUnit.SECONDS);
                 out.println("Stopped server " + recorded.pid() + ".");
             } catch (java.util.concurrent.TimeoutException exception) {
                 out.println(

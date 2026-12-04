@@ -12,22 +12,23 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
 
-/** Guards {@code review --format json}: same plan document as {@code run --dry-run}, no TUI. */
+/** Guards {@code workflow validate --format json}, which never opens the TUI. */
 class ReviewCommandJsonTest {
     @TempDir Path directory;
 
     private record Outcome(int exitCode, String out, String err) {}
 
     private Outcome execute(String... args) {
-        var command = new CommandLine(new ReviewCommand());
+        var command = new CommandLine(new WorkflowCommand());
         var out = new StringWriter();
         var err = new StringWriter();
         command.setOut(new PrintWriter(out, true));
         command.setErr(new PrintWriter(err, true));
-        var all = new String[args.length + 2];
-        all[0] = "--directory";
-        all[1] = directory.toString();
-        System.arraycopy(args, 0, all, 2, args.length);
+        var all = new String[args.length + 3];
+        all[0] = "validate";
+        all[1] = "--workspace";
+        all[2] = directory.toString();
+        System.arraycopy(args, 0, all, 3, args.length);
         return new Outcome(command.execute(all), out.toString(), err.toString());
     }
 
@@ -78,5 +79,26 @@ class ReviewCommandJsonTest {
         var error = JsonParser.parseString(result.out()).getAsJsonObject().getAsJsonObject("error");
         assertThat(error.get("code").getAsString()).isEqualTo("CONFIG_INVALID");
         assertThat(error.get("message").getAsString()).contains("Workflow not found");
+    }
+
+    @Test
+    void rejectsDependencyCyclesInExplicitFilesWithoutExecutingTasks() throws IOException {
+        Files.writeString(
+                directory.resolve("invalid.yml"),
+                """
+                tasks:
+                  - id: first
+                    needs: [second]
+                    spec:
+                      run: 'touch must-not-exist'
+                  - id: second
+                    needs: [first]
+                    spec:
+                      run: 'touch must-not-exist'
+                """);
+        var result = execute("invalid.yml", "--format", "json", "--source", "path");
+
+        assertThat(result.exitCode()).isEqualTo(ExitCodes.CONFIG_GRAPH);
+        assertThat(directory.resolve("must-not-exist")).doesNotExist();
     }
 }

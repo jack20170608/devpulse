@@ -1,15 +1,6 @@
 package io.github.devpulse.cli;
 
-import com.typesafe.config.ConfigException;
-import io.github.devpulse.execution.PulseConfiguration;
-import io.github.devpulse.execution.RetryPlan;
-import io.github.devpulse.execution.RunHistory;
-import io.github.devpulse.execution.TaskFingerprints;
 import java.io.IOException;
-import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -21,21 +12,22 @@ import picocli.CommandLine.Spec;
         name = "retry",
         mixinStandardHelpOptions = true,
         versionProvider = VersionProvider.class,
-        description =
-                "Show what a retry of a recorded run would rerun and reuse. "
-                        + "Execution arrives in a later stage; this stage reports only.")
+        description = "Retry a recorded run on the server.")
 public final class RetryCommand implements Callable<Integer> {
+    private final Integer serverPort;
+
+    public RetryCommand() {
+        this(null);
+    }
+
+    RetryCommand(Integer serverPort) {
+        this.serverPort = serverPort;
+    }
+
     @Spec private CommandSpec spec;
 
-    @Parameters(index = "0", arity = "1", paramLabel = "RUN_ID", description = "Run to retry.")
+    @Parameters(index = "0", paramLabel = "RUN_ID", description = "Run to retry.")
     private String runId;
-
-    @Option(
-            names = "--directory",
-            defaultValue = ".",
-            description =
-                    "Workspace directory containing .workflow/ " + "(default: ${DEFAULT-VALUE}).")
-    private Path directory;
 
     @Option(names = "--jobs", paramLabel = "N", description = "Concurrency limit for the retry.")
     private Integer jobs;
@@ -44,9 +36,6 @@ public final class RetryCommand implements Callable<Integer> {
             names = "--dry-run",
             description = "Report the rerun and reuse sets without executing anything.")
     private boolean dryRun;
-
-    @Option(names = "--force", description = "Allow retrying a run that is still executing.")
-    private boolean force;
 
     @Option(names = "--from-scratch", description = "Ignore every reuse and rerun all nodes.")
     private boolean fromScratch;
@@ -68,129 +57,55 @@ public final class RetryCommand implements Callable<Integer> {
                     json,
                     out,
                     err,
-                    "retry",
+                    "run retry",
                     ExitCodes.USAGE,
                     "USAGE",
                     "--jobs must be a positive integer.",
                     null);
         }
-        if (!dryRun) {
-            return CommandOutput.fail(
-                    json,
-                    out,
-                    err,
-                    "retry",
-                    ExitCodes.RETRY_REFUSED,
-                    "RETRY_UNAVAILABLE",
-                    "Retry execution is not implemented yet; "
-                            + "rerun with --dry-run to inspect the retry plan.",
-                    null);
-        }
         try {
-            var history = new ServerHistory(directory, null);
-            var parent = history.get(runId);
-            if (!force
-                    && (parent.snapshot().state() == RunHistory.State.RUNNING
-                            || parent.snapshot().state() == RunHistory.State.PENDING)) {
-                return CommandOutput.fail(
-                        json,
-                        out,
-                        err,
-                        "retry",
-                        ExitCodes.RETRY_REFUSED,
-                        "RETRY_REFUSED",
-                        "Run "
-                                + runId
-                                + " is still "
-                                + parent.snapshot().state()
-                                + "; wait for it or pass --force.",
-                        null);
-            }
-            var manifest = history.plan(runId);
-            var config =
-                    PulseConfiguration.load(directory, WorkflowFiles.recorded(directory, manifest));
-            var plan = config.plan();
-            var fingerprints = TaskFingerprints.of(plan.tasks(), plan.daemonOptions());
-            var needs = new LinkedHashMap<String, List<String>>();
-            var daemons = new LinkedHashSet<String>();
-            for (var task : plan.tasks()) {
-                needs.put(task.name(), task.needs());
-                if (task.daemon() != null) {
-                    daemons.add(task.name());
-                }
-            }
-            var states = new LinkedHashMap<String, RunHistory.State>();
-            for (var task : parent.snapshot().tasks()) {
-                states.put(task.name(), task.state());
-            }
-            var retry =
-                    RetryPlan.compute(manifest, states, fingerprints, needs, daemons, fromScratch);
-            if (json) {
-                out.println(
-                        PulseJson.retry(
-                                runId, true, retry.rerun(), retry.reuse(), retry.reasons()));
+            var history = new ServerHistory(null, serverPort);
+            if (!dryRun) {
+                var id = history.retry(runId, fromScratch, jobs);
+                out.println(json ? ServerHistory.runIdJson(id) : "Run ID: " + id);
                 out.flush();
                 return ExitCodes.OK;
             }
-            out.println(
-                    "Retry plan for "
-                            + runId
-                            + " (target "
-                            + manifest.target()
-                            + ", "
-                            + retry.rerun().size()
-                            + " to rerun, "
-                            + retry.reuse().size()
-                            + " to reuse)");
-            if (!retry.rerun().isEmpty()) {
-                out.println("Rerun:");
-                for (var name : retry.rerun()) {
-                    out.println("  [" + name + "] " + retry.reasons().get(name));
+            var plan = history.retryPlan(runId, fromScratch, jobs);
+            if (json) {
+                out.println(
+                        PulseJson.retry(runId, true, plan.rerun(), plan.reuse(), plan.reasons()));
+            } else {
+                out.println(
+                        "Retry plan for "
+                                + runId
+                                + " ("
+                                + plan.rerun().size()
+                                + " to rerun, "
+                                + plan.reuse().size()
+                                + " to reuse)");
+                if (!plan.rerun().isEmpty()) {
+                    out.println("Rerun:");
+                    plan.rerun()
+                            .forEach(name ->
+                                    out.println("  [" + name + "] " + plan.reasons().get(name)));
                 }
-            }
-            if (!retry.reuse().isEmpty()) {
-                out.println("Reuse:");
-                retry.reuse().forEach(name -> out.println("  [" + name + "]"));
-            }
-            if (!retry.reuse().isEmpty()) {
-                err.println(
-                        "retry: reused nodes keep their parent results; changes to working-tree "
-                                + "files are not detected. Use --from-scratch to rerun everything.");
+                if (!plan.reuse().isEmpty()) {
+                    out.println("Reuse:");
+                    plan.reuse().forEach(name -> out.println("  [" + name + "]"));
+                    err.println(
+                            "run retry: reused nodes keep their parent results; changes to "
+                                    + "working-tree files are not detected. Use --from-scratch to "
+                                    + "rerun everything.");
+                }
             }
             out.flush();
             return ExitCodes.OK;
-        } catch (ConfigException.BadValue exception) {
-            return CommandOutput.fail(
-                    json,
-                    out,
-                    err,
-                    "retry",
-                    ExitCodes.CONFIG_GRAPH,
-                    "CONFIG_GRAPH",
-                    exception.getMessage(),
-                    exception);
         } catch (InterruptedException exception) {
-            return CommandOutput.interrupted(json, out, err, "retry", "interrupted.");
+            return CommandOutput.interrupted(json, out, err, "run retry", "interrupted.");
         } catch (IOException exception) {
-            var message = exception.getMessage() == null ? "" : exception.getMessage();
-            var targetProblem =
-                    message.startsWith("Run not found: ")
-                            || message.startsWith("Invalid run ID: ")
-                            || message.startsWith("Unknown task or pipeline: ");
-            var manifestProblem = message.contains("plan manifest");
-            int code;
-            String name;
-            if (manifestProblem) {
-                code = ExitCodes.RETRY_REFUSED;
-                name = "RETRY_REFUSED";
-            } else if (targetProblem) {
-                code = ExitCodes.TARGET_INVALID;
-                name = "TARGET_INVALID";
-            } else {
-                code = ExitCodes.INFRASTRUCTURE;
-                name = "INFRASTRUCTURE";
-            }
-            return CommandOutput.fail(json, out, err, "retry", code, name, message, exception);
+            return RunStartCommand.remoteFailure(
+                    json, out, err, ServerHistory.errorCode(exception), exception.getMessage());
         }
     }
 }

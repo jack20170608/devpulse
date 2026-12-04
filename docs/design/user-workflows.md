@@ -4,7 +4,7 @@
 
 ## 中文
 
-**状态：已实施。** 本文描述个人工作流的文件发现方式，不改变工作流语法或运行引擎。产品方向见[个人工作台提案](workbench-proposal.md)。
+**状态：文件发现规则已实施。** 本文保留最初的命令设计作为历史记录。现行命令、选项及配置见 [CLI 使用指南](../../devpulse-cli/README.md)和[服务端使用指南](../../devpulse-server/README.md)。产品方向见[个人工作台提案](workbench-proposal.md)。
 
 ### 目标与边界
 
@@ -68,7 +68,7 @@ devpulse run "$HOME/.devpulse/workflows/morning.yaml" --directory /path/to/proje
 
 ## English
 
-**Status: implemented.** This document describes discovery of personal workflow files; it does not change workflow syntax or the execution engine. See the [personal workbench proposal](workbench-proposal.md) for product direction.
+**Status: file discovery rules are implemented.** This document preserves the original command design as a historical record. For current commands, options, and settings, see the [CLI guide](../../devpulse-cli/README.md) and [server guide](../../devpulse-server/README.md). See the [personal workbench proposal](workbench-proposal.md) for product direction.
 
 ### Goals and boundaries
 

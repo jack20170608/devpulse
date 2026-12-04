@@ -1,13 +1,11 @@
 package io.github.devpulse.server;
 
 import io.github.devpulse.server.config.AppConfig;
-import io.github.devpulse.server.config.ServerPaths;
 import io.github.devpulse.server.config.ServerSettings;
 import io.github.devpulse.server.logging.Logging;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
-import java.util.concurrent.CountDownLatch;
 
 /**
  * The server's process entry point, independent of the CLI's command tree.
@@ -89,8 +87,8 @@ public final class ServerMain {
         Logging.configure(config.logLevel());
         ServerContext context;
         try {
-            context = ServerContext.open(settings(config));
-        } catch (IOException exception) {
+            context = ServerContext.open(ServerSettings.from(config));
+        } catch (IOException | RuntimeException exception) {
             System.err.println(
                     "devpulse-server: cannot open the server context: " + exception.getMessage());
             return 1;
@@ -103,12 +101,11 @@ public final class ServerMain {
                     "devpulse-server: cannot start the server: " + exception.getMessage());
             return 1;
         }
-        var latch = new CountDownLatch(1);
         var shutdown =
                 Thread.ofPlatform()
                         .unstarted(() -> {
                             running.close();
-                            latch.countDown();
+                            context.signalShutdown();
                         });
         Runtime.getRuntime().addShutdownHook(shutdown);
         System.out.println(
@@ -127,21 +124,18 @@ public final class ServerMain {
         }
         System.out.flush();
         try {
-            latch.await();
+            context.awaitShutdown();
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
+        } finally {
+            running.close();
+            try {
+                Runtime.getRuntime().removeShutdownHook(shutdown);
+            } catch (IllegalStateException ignored) {
+                // The JVM is already running shutdown hooks.
+            }
         }
         return 0;
-    }
-
-    private static ServerSettings settings(AppConfig config) {
-        var paths = ServerPaths.defaults();
-        return new ServerSettings(
-                config.host(),
-                config.port(),
-                paths.state(),
-                config.runDirectory().toAbsolutePath(),
-                paths.database());
     }
 
     private static int usage(String message) {

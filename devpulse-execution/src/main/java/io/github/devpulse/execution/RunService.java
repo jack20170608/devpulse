@@ -1,5 +1,6 @@
 package io.github.devpulse.execution;
 
+import io.github.devpulse.bash.BashResult;
 import io.github.devpulse.bash.BashShell;
 import io.github.devpulse.bash.BashTaskAdapter;
 import io.github.devpulse.storage.RunStore;
@@ -26,6 +27,17 @@ public final class RunService {
     /** A finished run: the id it was recorded under, and the result the caller classifies. */
     public record Outcome(String runId, WorkflowRun.Result result) {}
 
+    public record Reuse(String parentRunId, Map<String, BashResult> results) {
+        public static final Reuse NONE = new Reuse(null, Map.of());
+
+        public Reuse {
+            results = Map.copyOf(results);
+            if (!results.isEmpty()) {
+                Objects.requireNonNull(parentRunId, "parentRunId");
+            }
+        }
+    }
+
     private RunService() {}
 
     /**
@@ -45,7 +57,9 @@ public final class RunService {
             int concurrency,
             PrintWriter console,
             Consumer<String> onStarted,
-            RunStore store)
+            Path runs,
+            RunStore store,
+            Reuse reuse)
             throws IOException, InterruptedException {
         Objects.requireNonNull(shell, "shell");
         Objects.requireNonNull(directory, "directory");
@@ -53,10 +67,11 @@ public final class RunService {
         Objects.requireNonNull(console, "console");
         Objects.requireNonNull(onStarted, "onStarted");
         Objects.requireNonNull(store, "store");
+        Objects.requireNonNull(reuse, "reuse");
 
         var fingerprints = TaskFingerprints.of(plan.tasks(), plan.daemonOptions());
         try (var history =
-                new RunHistory(directory, store)
+                new RunHistory(directory, runs, store)
                         .begin(
                                 target,
                                 plan.graph(),
@@ -68,7 +83,9 @@ public final class RunService {
                                         plan,
                                         concurrency,
                                         shell,
-                                        fingerprints))) {
+                                        fingerprints,
+                                        reuse.parentRunId()),
+                                reuse.results().keySet())) {
             try {
                 onStarted.accept(history.id());
             } catch (RuntimeException | Error failure) {
@@ -80,12 +97,15 @@ public final class RunService {
                 throw failure;
             }
             var adapter = new BashTaskAdapter(shell, directory, console, history);
-            var run = new WorkflowRun(plan.workflow(adapter), history, concurrency);
+            var run =
+                    new WorkflowRun(plan.workflow(adapter, reuse.results()), history, concurrency);
             var hook = Thread.ofPlatform().unstarted(run::cancel);
             Runtime.getRuntime().addShutdownHook(hook);
             try {
                 var result = run.execute();
-                recordReuse(history, fingerprints);
+                var executed = new LinkedHashMap<>(fingerprints);
+                executed.keySet().removeAll(reuse.results().keySet());
+                recordReuse(history, executed);
                 return new Outcome(history.id(), result);
             } finally {
                 try {
@@ -109,7 +129,8 @@ public final class RunService {
             PulsePlan plan,
             int concurrency,
             BashShell shell,
-            Map<String, String> fingerprints) {
+            Map<String, String> fingerprints,
+            String parentRunId) {
         var nodes = new LinkedHashMap<String, PlanManifest.Node>();
         for (var task : plan.tasks()) {
             nodes.put(
@@ -123,7 +144,7 @@ public final class RunService {
                 concurrency,
                 shell.executable().toString(),
                 RunService.class.getPackage().getImplementationVersion(),
-                null,
+                parentRunId,
                 nodes,
                 workflow);
     }

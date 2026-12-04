@@ -5,26 +5,26 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
-import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
+import picocli.CommandLine.ParentCommand;
 import picocli.CommandLine.Spec;
 
 @Command(
-        name = "init",
+        name = "create",
         mixinStandardHelpOptions = true,
         versionProvider = VersionProvider.class,
-        description = "Write a workflow template under .workflow/.")
+        description = "Write a project or user workflow template.")
 public final class InitCommand implements Callable<Integer> {
     private static final String TEMPLATE =
             """
             # 一个文件定义一个 workflow；文件名即 workflow id。
             # One file defines one workflow; the file name is its id.
-            name: %s
+            name: "%s"
 
             tasks:
               - id: check
@@ -41,71 +41,65 @@ public final class InitCommand implements Callable<Integer> {
 
     @Spec private CommandSpec spec;
 
-    @Parameters(
-            index = "0",
-            arity = "0..1",
-            paramLabel = "WORKFLOW",
-            description = "Workflow id to create (default: workflow).")
+    @ParentCommand private WorkflowCommand command;
+
+    @Parameters(index = "0", paramLabel = "NAME", description = "Workflow name to create.")
     private String workflow;
 
     @Option(
-            names = "--directory",
-            defaultValue = ".",
-            description = "Workspace directory to initialize " + "(default: ${DEFAULT-VALUE}).")
-    private Path directory;
+            names = "--source",
+            defaultValue = "project",
+            description = "Destination: project (default) or user.")
+    private WorkflowFiles.Source source;
 
     @Option(names = "--force", description = "Overwrite an existing workflow file.")
     private boolean force;
 
-    @Option(names = "--user", description = "Create a workflow in the user workflow directory.")
-    private boolean user;
-
     @Override
     public Integer call() {
-        var root = directory.toAbsolutePath().normalize();
-        var id = workflow == null ? "workflow" : workflow;
-        var target =
-                (user ? WorkflowFiles.userDirectory() : root.resolve(".workflow"))
-                        .resolve(id + ".yaml");
+        var root = command.workspace();
         var err = spec.commandLine().getErr();
-        if (user && !id.matches("[a-z][a-z0-9_-]*")) {
-            err.println("init: workflow id must match [a-z][a-z0-9_-]*.");
-            return 1;
+        if (source != WorkflowFiles.Source.project && source != WorkflowFiles.Source.user) {
+            err.println("workflow create: source must be project or user.");
+            return ExitCodes.USAGE;
         }
-        if (!user && !Files.isDirectory(root)) {
-            err.println("init: workspace directory does not exist: " + root);
-            return 1;
+        if (!workflow.matches("[a-z][a-z0-9_-]*")) {
+            err.println("workflow create: workflow name must match [a-z][a-z0-9_-]*.");
+            return ExitCodes.USAGE;
+        }
+        if (source == WorkflowFiles.Source.project && !Files.isDirectory(root)) {
+            err.println("workflow create: workspace directory does not exist: " + root);
+            return ExitCodes.TARGET_INVALID;
         }
         try {
+            var target = WorkflowFiles.target(root, source, workflow);
             Files.createDirectories(target.getParent());
             if (force
                     && Files.exists(target, LinkOption.NOFOLLOW_LINKS)
                     && !Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
-                err.println("init: workflow is not a regular file: " + target);
-                return 1;
+                err.println("workflow create: workflow is not a regular file: " + target);
+                return ExitCodes.CONFIG_INVALID;
             }
             Files.writeString(
                     target,
-                    TEMPLATE.formatted(id),
+                    TEMPLATE.formatted(workflow),
                     StandardCharsets.UTF_8,
                     force ? StandardOpenOption.CREATE : StandardOpenOption.CREATE_NEW,
                     StandardOpenOption.WRITE,
                     StandardOpenOption.TRUNCATE_EXISTING,
                     LinkOption.NOFOLLOW_LINKS);
-            spec.commandLine()
-                    .getOut()
-                    .println(
-                            "Initialized "
-                                    + target
-                                    + ". Edit the example tasks, then run: devpulse run "
-                                    + (user ? "\"" + target + "\"" : id));
-            return 0;
+            spec.commandLine().getOut().println("Created " + target);
+            return ExitCodes.OK;
         } catch (FileAlreadyExistsException exception) {
-            err.println("init: workflow already exists: " + target + ". Use --force to overwrite.");
-            return 1;
+            err.println(
+                    "workflow create: file already exists: "
+                            + exception.getFile()
+                            + ". Use --force to overwrite a workflow.");
+            return ExitCodes.CONFIG_INVALID;
         } catch (IOException exception) {
-            err.println("init: could not write " + target + ": " + exception.getMessage());
-            return 1;
+            err.println(
+                    "workflow create: could not write " + workflow + ": " + exception.getMessage());
+            return ExitCodes.INFRASTRUCTURE;
         }
     }
 }

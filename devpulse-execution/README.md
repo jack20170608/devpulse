@@ -24,7 +24,8 @@ Pulse 的执行内核：把 `.workflow/<id>.yaml` 变成可执行计划，并把
 
 ```java
 var outcome =
-        RunService.execute(shell, directory, target, plan, concurrency, console, id -> {});
+        RunService.execute(shell, directory, target, workflowRef, plan, concurrency,
+                console, id -> {}, runsDirectory, store, RunService.Reuse.NONE);
 ```
 
 调用方保留三件事，模块不替它决定：
@@ -57,7 +58,8 @@ It registers no commands and renders nothing. The `pulse` CLI and the future `de
 
 ```java
 var outcome =
-        RunService.execute(shell, directory, target, plan, concurrency, console, id -> {});
+        RunService.execute(shell, directory, target, workflowRef, plan, concurrency,
+                console, id -> {}, runsDirectory, store, RunService.Reuse.NONE);
 ```
 
 The caller keeps three decisions:

@@ -6,6 +6,14 @@
 
 ## 中文
 
+**当前实现**：使用 `devpulse run retry <RUN_ID> [--dry-run] [--from-scratch]`。
+服务端根据原运行记录的文件路径读取当前工作流，按任务指纹和原状态计算重跑与复用集合。
+实际重试创建新运行，保留父运行关系和复用节点的输出；日志不会复制。父运行仍在运行，
+或仍有未停止的长驻进程时，不允许实际重试。Bash 路径变更时不复用节点。
+复用不校验外部文件或环境，也不恢复构建产物；不确定时用 `--from-scratch`。
+下文记录原设计提案，旧命令、存储格式和 daemon 接管计划不是当前接口。
+参见[现行命令](../devpulse-cli/pulse-commands.md)与[服务端接口](../../devpulse-server/README.md)。
+
 ### 1. 问题与目标
 
 `pulse` 目前只有"整条流水线重跑"这一种失败处理。**目标**：只重跑受影响的节点，复用已成功节点，复用仍在运行且已就绪的 daemon。**非目标**：跨机器恢复、任意断点续跑、产物级缓存——那是 Temporal 与 Nextflow 的领域。
@@ -157,6 +165,16 @@ daemon 接管属于阶段 3，需要真实进程验证。
 - `retry --dry-run --format json` 可被程序直接消费，无需读日志。
 
 ## English
+
+**Current implementation**: use `devpulse run retry <RUN_ID> [--dry-run] [--from-scratch]`.
+The server reads the current workflow at the original run's recorded path and uses task
+fingerprints and previous states to decide what to rerun or reuse. A real retry creates a new run,
+records its parent, and saves reused outputs without copying logs. Real retries are refused while the
+parent or its daemons are still running. A change to the Bash path prevents reuse.
+Reuse does not check external files or environment changes or restore build artifacts; use
+`--from-scratch` when uncertain. The original proposal below is historical; its old command,
+storage format, and daemon adoption plan are not the current interface.
+See the [current commands](../devpulse-cli/pulse-commands.md) and [server API](../../devpulse-server/README.md).
 
 ### 1. Problem and goal
 

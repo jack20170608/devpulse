@@ -61,12 +61,7 @@ class RunConsoleApiTest {
             assertThat(Json.fromJson(console.body(), RunResource.ConsoleChunk.class).text())
                     .contains("hello");
 
-            var path =
-                    directory
-                            .resolve(".devpulse")
-                            .resolve("runs")
-                            .resolve(id)
-                            .resolve("console.log");
+            var path = settings.runs().resolve(id).resolve("console.log");
             var text = "a".repeat(65535) + "界" + "tail";
             Files.writeString(path, text, StandardCharsets.UTF_8);
             var first =

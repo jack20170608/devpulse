@@ -21,7 +21,7 @@ import picocli.CommandLine;
  * End-to-end coverage for the run-detail view.
  *
  * <p>The run is produced by the real {@link RunHistory} writer and then rendered by the real {@code
- * status} command, so this test covers serialization, reading, and rendering as one path. A
+ * run} subcommands, so this test covers serialization, reading, and rendering as one path. A
  * hand-built {@code Snapshot} cannot catch a writer and reader that disagree about the record.
  */
 class RunDetailEndToEndTest {
@@ -46,24 +46,20 @@ class RunDetailEndToEndTest {
 
     private record Outcome(int exitCode, String out, String err) {}
 
-    private Outcome status(String... args) {
-        var command = new CommandLine(new StatusCommand(server.port()));
+    private Outcome inspect(StatusCommand view, String... args) {
+        var command = new CommandLine(view);
         var out = new StringWriter();
         var err = new StringWriter();
         command.setOut(new PrintWriter(out, true));
         command.setErr(new PrintWriter(err, true));
-        var all = new String[args.length + 2];
-        all[0] = "--directory";
-        all[1] = directory.toString();
-        System.arraycopy(args, 0, all, 2, args.length);
-        return new Outcome(command.execute(all), out.toString(), err.toString());
+        return new Outcome(command.execute(args), out.toString(), err.toString());
     }
 
     @Test
     void rendersARunRecordedByTheRealWriter() throws IOException {
         var id = RunDetailFixture.recordRun(directory, context.store());
 
-        var result = status("--run", id, "--format", "json");
+        var result = inspect(new StatusCommand.Show(server.port()), id, "--format", "json");
 
         assertThat(result.exitCode()).isEqualTo(ExitCodes.OK);
         var json = JsonParser.parseString(result.out()).getAsJsonObject();
@@ -92,7 +88,7 @@ class RunDetailEndToEndTest {
     void listsTheRunWithItsRecordedState() throws IOException {
         var id = RunDetailFixture.recordRun(directory, context.store());
 
-        var result = status("--list", "--format", "json");
+        var result = inspect(new StatusCommand.ListRuns(server.port()), "--format", "json");
 
         assertThat(result.exitCode()).isEqualTo(ExitCodes.OK);
         var runs = JsonParser.parseString(result.out()).getAsJsonObject().getAsJsonArray("runs");
@@ -105,9 +101,16 @@ class RunDetailEndToEndTest {
 
     @Test
     void readsTheTaskLogRecordedInsideTheRun() throws IOException {
-        RunDetailFixture.recordRun(directory, context.store());
+        var id = RunDetailFixture.recordRun(directory, context.store());
 
-        var result = status("--log", "build", "--format", "json");
+        var result =
+                inspect(
+                        new StatusCommand.Logs(server.port()),
+                        id,
+                        "--task",
+                        "build",
+                        "--format",
+                        "json");
 
         assertThat(result.exitCode()).isEqualTo(ExitCodes.OK);
         var json = JsonParser.parseString(result.out()).getAsJsonObject();
@@ -118,10 +121,36 @@ class RunDetailEndToEndTest {
     }
 
     @Test
+    void streamsLogsLargerThanTheDashboardLimit() throws IOException {
+        var id = RunDetailFixture.recordRun(directory, context.store());
+        var task = context.store().tasks(id).getFirst();
+        var text = "a".repeat(70000) + "\nlast line\n";
+        java.nio.file.Files.writeString(
+                context.settings().runs().resolve(id).resolve(task.logPath()), text);
+
+        var result =
+                inspect(
+                        new StatusCommand.Logs(server.port()),
+                        id,
+                        "--task",
+                        "build",
+                        "--tail",
+                        "0",
+                        "--format",
+                        "json");
+
+        assertThat(result.exitCode()).isEqualTo(ExitCodes.OK);
+        var lines = JsonParser.parseString(result.out()).getAsJsonObject().getAsJsonArray("lines");
+        assertThat(lines.size()).isEqualTo(2);
+        assertThat(lines.get(0).getAsString()).hasSize(70000);
+        assertThat(lines.get(1).getAsString()).isEqualTo("last line");
+    }
+
+    @Test
     void rendersTheSameRunAsText() throws IOException {
         var id = RunDetailFixture.recordRun(directory, context.store());
 
-        var result = status("--run", id);
+        var result = inspect(new StatusCommand.Show(server.port()), id);
 
         assertThat(result.exitCode()).isEqualTo(ExitCodes.OK);
         assertThat(result.out()).contains("Run ID: " + id);

@@ -18,7 +18,8 @@ class AppConfigTest {
 
         assertThat(config.host()).isEqualTo("127.0.0.1");
         assertThat(config.port()).isEqualTo(12580);
-        assertThat(config.workflowDir()).hasToString(".workflow");
+        assertThat(config.values()).doesNotContainKey("workflows.dir");
+        assertThat(config.sources()).doesNotContainKey("workflows.dir");
         assertThat(config.runDirectory()).hasToString(".");
         assertThat(config.logLevel()).isEqualTo("info");
         assertThat(config.sources().get("server.port")).isEqualTo("default");
@@ -35,7 +36,7 @@ class AppConfigTest {
         assertThat(config.logLevel()).isEqualTo("debug");
         assertThat(config.host()).isEqualTo("127.0.0.1");
         assertThat(config.sources().get("server.port")).isEqualTo(file.toString());
-        assertThat(config.sources().get("server.host")).isEqualTo(file.toString());
+        assertThat(config.sources().get("server.host")).isEqualTo("default");
     }
 
     @Test

@@ -28,7 +28,8 @@ final class RunDetailFixture {
         var manifest =
                 new PlanManifest("dev", directory.toString(), 2, "bash", "test", null, nodes);
         try (var writer =
-                new RunHistory(directory, store).begin("dev", graph.build(), 2, manifest)) {
+                new RunHistory(directory, directory.resolve("runs"), store)
+                        .begin("dev", graph.build(), 2, manifest)) {
             writer.started("build");
             try (var log = writer.openLog("build")) {
                 log.transcript().write("build finished\n");

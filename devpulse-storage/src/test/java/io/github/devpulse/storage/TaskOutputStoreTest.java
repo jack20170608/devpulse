@@ -44,7 +44,9 @@ class TaskOutputStoreTest {
                         "/bin/bash",
                         "1.0",
                         null),
-                List.of(task("scan", "PENDING", null, null), task("use", "PENDING", null, null)));
+                List.of(
+                        task("scan", "PENDING", null, null, null),
+                        task("use", "PENDING", null, null, "parent")));
     }
 
     @AfterEach
@@ -52,7 +54,8 @@ class TaskOutputStoreTest {
         store.close();
     }
 
-    private static TaskRecord task(String name, String state, Integer attempts, String digest) {
+    private static TaskRecord task(
+            String name, String state, Integer attempts, String digest, String reusedFrom) {
         return new TaskRecord(
                 "r1",
                 name,
@@ -66,7 +69,7 @@ class TaskOutputStoreTest {
                 BASE,
                 null,
                 "log",
-                null,
+                reusedFrom,
                 attempts,
                 digest,
                 List.of());
@@ -88,11 +91,12 @@ class TaskOutputStoreTest {
 
     @Test
     void storesAttemptsAndInputDigestWithTheTaskState() throws IOException {
-        store.updateTaskState(task("use", "SUCCESS", 3, "digest-a"));
+        store.updateTaskState(task("use", "SUCCESS", 3, "digest-a", null));
 
         var use = store.tasks("r1").stream().filter(t -> t.name().equals("use")).findFirst();
         assertThat(use).get().extracting(TaskRecord::attempts).isEqualTo(3);
         assertThat(use).get().extracting(TaskRecord::inputDigest).isEqualTo("digest-a");
+        assertThat(use).get().extracting(TaskRecord::reusedFrom).isEqualTo("parent");
     }
 
     @Test

@@ -35,16 +35,25 @@ public final class DaemonManager {
 
     private record Owner(long pid, Instant startedAt) {
         Identity identity() {
-            var process = ProcessHandle.of(pid);
-            if (process.isEmpty() || !process.get().isAlive()) {
-                return Identity.GONE;
-            }
-            var current = process.get().info().startInstant();
-            if (current.isEmpty()) {
+            try {
+                var process = ProcessHandle.of(pid);
+                if (process.isEmpty() || !process.get().isAlive()) {
+                    return Identity.GONE;
+                }
+                var current = process.get().info().startInstant();
+                if (current.isEmpty() || startedAt == null) {
+                    return Identity.UNKNOWN;
+                }
+                return current.get().equals(startedAt) ? Identity.MATCH : Identity.GONE;
+            } catch (SecurityException exception) {
                 return Identity.UNKNOWN;
             }
-            return current.get().equals(startedAt) ? Identity.MATCH : Identity.GONE;
         }
+    }
+
+    /** A process whose identity is unavailable is not safe to treat as gone. */
+    public static boolean mayBeRunning(DaemonRecord record) {
+        return new Owner(record.pid(), record.processStartedAt()).identity() != Identity.GONE;
     }
 
     private record Record(
@@ -222,25 +231,24 @@ public final class DaemonManager {
 
     public static boolean recorded(RunStore store, Path directory, String taskId)
             throws IOException {
-        return !records(store, directory, taskId).isEmpty();
+        return !store.daemons(directory.getFileName().toString(), taskId).isEmpty();
     }
 
-    /**
-     * Every recorded daemon instance of one run, grouped by task id.
-     *
-     * <p>A per-task lookup opens and migrates the run store each time, so asking for several tasks
-     * meant paying that cost repeatedly. This reads the store once, which keeps the cost of {@code
-     * status} from growing with the number of daemon tasks.
-     */
+    /** Every recorded daemon instance of the selected tasks, in task order. */
     public static Map<String, List<Instance>> instances(
             RunStore store, Path directory, Collection<String> taskIds)
             throws IOException, InterruptedException {
         var runId = directory.getFileName().toString();
+        var records = store.daemons(runId);
+        if (records.isEmpty()) {
+            return Map.of();
+        }
+        var workspace = workspace(store, runId);
         var grouped = new LinkedHashMap<String, List<Instance>>();
         for (var taskId : taskIds) {
             var found = new ArrayList<Instance>();
-            for (var record : store.daemons(runId, taskId)) {
-                var converted = toRecord(directory, record);
+            for (var record : records.getOrDefault(taskId, List.of())) {
+                var converted = toRecord(workspace, directory, record);
                 found.add(
                         new Instance(
                                 converted.instanceId(), converted.attempt(), observe(converted)));
@@ -470,7 +478,7 @@ public final class DaemonManager {
         }
         var builder =
                 new BashShell(record.bash())
-                        .script(workspaceOf(record.directory()))
+                        .script(record.workspace())
                         .redirectInput(script.toFile())
                         .redirectErrorStream(true);
         builder.environment().put("DEVPULSE_DAEMON_PID", Long.toString(record.owner().pid()));
@@ -519,11 +527,6 @@ public final class DaemonManager {
         return directory.resolve("daemons").resolve(taskId);
     }
 
-    /** A run directory is {@code <workspace>/.devpulse/runs/<runId>}. */
-    private static Path workspaceOf(Path runDirectory) {
-        return runDirectory.getParent().getParent().getParent();
-    }
-
     private static void validateId(String id) {
         if (!UUID.fromString(id).toString().equals(id)) {
             throw new IllegalArgumentException("Invalid daemon ID: " + id);
@@ -533,9 +536,14 @@ public final class DaemonManager {
     private static List<Record> records(RunStore store, Path directory, String taskId)
             throws IOException {
         var runId = directory.getFileName().toString();
+        var selected = store.daemons(runId, taskId);
+        if (selected.isEmpty()) {
+            return List.of();
+        }
+        var workspace = workspace(store, runId);
         var result = new ArrayList<Record>();
-        for (var record : store.daemons(runId, taskId)) {
-            result.add(toRecord(directory, record));
+        for (var record : selected) {
+            result.add(toRecord(workspace, directory, record));
         }
         return result;
     }
@@ -564,7 +572,15 @@ public final class DaemonManager {
                 null);
     }
 
-    private static Record toRecord(Path directory, DaemonRecord record) {
+    private static Path workspace(RunStore store, String runId) throws IOException {
+        var run = store.run(runId).orElseThrow(() -> new IOException("Missing daemon run."));
+        var workspace =
+                store.workspace(run.workspaceId())
+                        .orElseThrow(() -> new IOException("Missing daemon workspace."));
+        return Path.of(workspace.path());
+    }
+
+    private static Record toRecord(Path workspace, Path directory, DaemonRecord record) {
         return new Record(
                 directory,
                 record.runId(),
@@ -572,7 +588,7 @@ public final class DaemonManager {
                 record.instanceId(),
                 record.attempt(),
                 record.name(),
-                workspaceOf(directory),
+                workspace,
                 Path.of(record.bash()),
                 new Owner(record.pid(), record.processStartedAt()),
                 new BashTaskDefinition.Daemon(

@@ -14,13 +14,10 @@ import picocli.CommandLine.Spec;
         versionProvider = DevPulseCLI.VersionProvider.class,
         description = "A local DevOps orchestration toolbox.",
         subcommands = {
-            DoctorCommand.class,
-            InitCommand.class,
+            WorkflowCommand.class,
             RunCommand.class,
-            ServerCommand.class,
-            ReviewCommand.class,
-            StatusCommand.class,
-            StopCommand.class
+            DaemonCommand.class,
+            ServerCommand.class
         })
 public final class DevPulseCLI implements Runnable {
     @Spec private CommandSpec spec;

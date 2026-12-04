@@ -69,12 +69,17 @@ public record PulsePlan(
     }
 
     public DagWorkflow workflow(BashTaskAdapter adapter) {
+        return workflow(adapter, Map.of());
+    }
+
+    DagWorkflow workflow(BashTaskAdapter adapter, Map<String, BashResult> reused) {
         var workflow = DagWorkflow.builder(graph);
         for (var task : tasks) {
             if (task.daemon() == null) {
+                var previous = reused.get(task.name());
                 workflow.task(
                         TaskKey.of(task.name(), BashResult.class),
-                        adapter.task(task),
+                        previous == null ? adapter.task(task) : context -> previous,
                         task.options());
             } else {
                 workflow.daemon(

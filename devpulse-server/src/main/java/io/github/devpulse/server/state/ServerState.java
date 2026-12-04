@@ -2,9 +2,11 @@ package io.github.devpulse.server.state;
 
 import io.github.devpulse.server.json.Json;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -18,10 +20,6 @@ import java.util.Optional;
 public record ServerState(long pid, int port, String bootId, String version, Instant startedAt) {
 
     public void write(Path file) throws IOException {
-        var parent = file.getParent();
-        if (parent != null) {
-            Files.createDirectories(parent);
-        }
         var json =
                 "{\"pid\":"
                         + pid
@@ -34,7 +32,8 @@ public record ServerState(long pid, int port, String bootId, String version, Ins
                         + ",\"startedAt\":"
                         + quote(startedAt.toString())
                         + "}";
-        Files.writeString(file, json, StandardCharsets.UTF_8);
+        Files.createDirectories(file.toAbsolutePath().getParent());
+        update(file, () -> Files.writeString(file, json, StandardCharsets.UTF_8));
     }
 
     /** The recorded state, or empty when no server ever wrote one. */
@@ -56,8 +55,32 @@ public record ServerState(long pid, int port, String bootId, String version, Ins
         }
     }
 
-    public void delete(Path file) throws IOException {
-        Files.deleteIfExists(file);
+    public static void clear(Path file, String bootId) throws IOException {
+        if (Files.notExists(file)) {
+            return;
+        }
+        update(
+                file,
+                () -> {
+                    if (read(file).filter(state -> state.bootId().equals(bootId)).isPresent()) {
+                        Files.deleteIfExists(file);
+                    }
+                });
+    }
+
+    private static synchronized void update(Path file, StateUpdate action) throws IOException {
+        var lockFile = file.resolveSibling(file.getFileName() + ".lock");
+        try (var channel =
+                        FileChannel.open(
+                                lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                var lock = channel.lock()) {
+            action.run();
+        }
+    }
+
+    @FunctionalInterface
+    private interface StateUpdate {
+        void run() throws IOException;
     }
 
     private static String quote(String value) {

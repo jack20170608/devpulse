@@ -62,7 +62,9 @@ public record PulseConfiguration(
         }
         if (!Files.isRegularFile(workflow)) {
             throw new IOException(
-                    "Workflow not found: " + workflow + ". Run devpulse init <name> first.");
+                    "Workflow not found: "
+                            + workflow
+                            + ". Run devpulse workflow create <name> first.");
         }
         return load(root, workflow, YamlConfiguration.read(workflow));
     }

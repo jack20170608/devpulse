@@ -18,8 +18,8 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 | 层 | 类 | 职责 |
 |---|---|---|
 | 入口 | `ServerMain` | 独立进程入口：参数解析、打开 context、前台运行（仍随同一个 JAR 发布） |
-| 设置 | `ServerSettings` | 绑定地址、端口、状态文件、doctor 目录、中央库路径 |
-| 路径 | `ServerPaths` | `~/.devpulse` 下 `server.json` 与 `server.mv.db` 的位置 |
+| 设置 | `ServerSettings` | 绑定地址、端口、状态文件、doctor 目录、中央库和运行数据路径 |
+| 路径 | `ServerPaths` | `~/.devpulse` 下固定状态文件的位置 |
 | 认证 | `AuthHandler`、`Auth`、`SessionTokens` | Host 校验；启动 token 换 HttpOnly Cookie；CLI 头兜底 |
 | 状态 | `ServerState` | `{pid, port, bootId, version, startedAt}` 的读写 |
 | 存储 | `JdbiRunStore` | 中央库连接池与运行记录 |
@@ -54,6 +54,8 @@ HTTP 层直接用 MuServer 自带的 JAX-RS（`RestHandlerBuilder`）：资源�
 - `If-Match` 检查不与外部编辑器协调，不能保证阻止检查后发生的外部并发写入；不存在独立编辑历史。
 
 运行清单保存来源、路径、内容和 SHA-256；预留提交时即固定快照。
+数据库默认位于 `~/.devpulse/server-data.mv.db`，运行清单、锁和节点日志默认位于
+`~/.devpulse/runs/<run-id>/`；两者可由服务端配置更改，旧位置的数据不会自动迁移。
 
 ### 与参考实现的关系
 
@@ -84,6 +86,10 @@ The server owns execution and persistence. Clients speak HTTP only: they never o
 ### Workflow files and run snapshots
 
 Project `.workflow/<id>.yaml` and user `~/.devpulse/workflows/<id>.yaml` files are authoritative. The central database records runs; submission reads a file once and uses the same content for the plan, hash, and snapshot. `GET /api/workflows` and `GET /api/workflows/{id}` read files with `source=project`, `user`, or `auto`. `PUT /api/workflows/{id}` writes a specified source, using `If-Match` for updates and `If-None-Match: *` for creation. The check is not coordinated with external editors and cannot prevent an external write after the check. There is no separate edit history. The run manifest records the source, path, content, and SHA-256; a reservation freezes the snapshot immediately.
+
+The database defaults to `~/.devpulse/server-data.mv.db`; manifests, locks, and task logs
+default to `~/.devpulse/runs/<run-id>/`. Both paths are server-configurable; data in old
+locations is not migrated automatically.
 
 ### Package layout
 

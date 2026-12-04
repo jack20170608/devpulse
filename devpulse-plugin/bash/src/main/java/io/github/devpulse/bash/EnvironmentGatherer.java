@@ -64,11 +64,15 @@ public final class EnvironmentGatherer {
 
     public Facts gather(Path directory, Path bashOverride)
             throws IOException, InterruptedException {
+        return inventory(directory, BashShell.discover(bashOverride));
+    }
+
+    public Facts inventory(Path directory, BashShell bash)
+            throws IOException, InterruptedException {
         var root = directory.toAbsolutePath().normalize();
         if (!Files.isDirectory(root)) {
             throw new IOException("Workspace directory does not exist: " + root);
         }
-        var bash = BashShell.discover(bashOverride);
         var scan =
                 """
                 for tool in %s; do

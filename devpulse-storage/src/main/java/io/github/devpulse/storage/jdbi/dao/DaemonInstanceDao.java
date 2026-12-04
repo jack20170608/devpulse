@@ -136,6 +136,17 @@ public final class DaemonInstanceDao extends BaseDaoJdbiImpl<DaemonRecord, Daemo
                         .list());
     }
 
+    public boolean anyUnstopped(java.util.function.Predicate<DaemonRecord> predicate) {
+        return jdbi.withHandle(handle -> {
+            try (var query =
+                            handle.createQuery(
+                                    "SELECT * FROM daemon_instance WHERE stopped_at IS NULL");
+                    var records = query.mapTo(DaemonRecord.class).stream()) {
+                return records.anyMatch(predicate);
+            }
+        });
+    }
+
     @Override
     protected void registerRowMappers(Jdbi jdbi) {
         jdbi.registerRowMapper(DaemonRecord.class, (result, context) -> map(result));

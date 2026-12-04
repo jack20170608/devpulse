@@ -1,5 +1,6 @@
 package io.github.devpulse.cli;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -32,27 +33,31 @@ final class LogTail {
      * @param filter line filter, or {@code null} to keep every line
      */
     static Result read(Path file, int limit, Pattern filter) throws IOException {
+        try (var reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            return read(reader, limit, filter);
+        }
+    }
+
+    static Result read(BufferedReader reader, int limit, Pattern filter) throws IOException {
         var unlimited = limit <= 0;
         var tail = unlimited ? null : new ArrayDeque<String>(Math.min(limit, 1024));
         var kept = unlimited ? new ArrayList<String>() : null;
         long total = 0;
         long matched = 0;
-        try (var reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                total++;
-                if (filter != null && !filter.matcher(line).find()) {
-                    continue;
+        String line;
+        while ((line = reader.readLine()) != null) {
+            total++;
+            if (filter != null && !filter.matcher(line).find()) {
+                continue;
+            }
+            matched++;
+            if (unlimited) {
+                kept.add(line);
+            } else {
+                if (tail.size() == limit) {
+                    tail.removeFirst();
                 }
-                matched++;
-                if (unlimited) {
-                    kept.add(line);
-                } else {
-                    if (tail.size() == limit) {
-                        tail.removeFirst();
-                    }
-                    tail.addLast(line);
-                }
+                tail.addLast(line);
             }
         }
         if (unlimited) {

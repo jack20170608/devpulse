@@ -14,7 +14,7 @@ import picocli.CommandLine;
 
 class RemoteRunShutdownHookTest {
     @Test
-    void jvmShutdownCancelsTheServerRun(@TempDir Path directory) throws Exception {
+    void followerJvmShutdownDoesNotCancelTheServerRun(@TempDir Path directory) throws Exception {
         var workflows = Files.createDirectory(directory.resolve(".workflow"));
         Files.writeString(
                 workflows.resolve("dev.yaml"),
@@ -53,6 +53,10 @@ class RemoteRunShutdownHookTest {
                 process.getOutputStream().flush();
                 assertThat(process.waitFor(15, TimeUnit.SECONDS)).isTrue();
                 assertThat(process.exitValue()).isEqualTo(130);
+                var run = context.store().runs(null, 10).getFirst();
+                assertThat(run.state()).isEqualTo("RUNNING");
+                assertThat(new CommandLine(new RunCommand.Cancel(server.port())).execute(run.id()))
+                        .isEqualTo(ExitCodes.OK);
                 String state;
                 do {
                     state = context.store().runs(null, 10).getFirst().state();
@@ -74,8 +78,8 @@ class RemoteRunShutdownHookTest {
         public static void main(String[] args) throws Exception {
             Thread.ofPlatform()
                     .start(() ->
-                            new CommandLine(new RunCommand(Integer.parseInt(args[1])))
-                                    .execute("--directory", args[0]));
+                            new CommandLine(new RunStartCommand(Integer.parseInt(args[1])))
+                                    .execute("dev", "--workspace", args[0]));
             System.in.read();
             System.exit(130);
         }

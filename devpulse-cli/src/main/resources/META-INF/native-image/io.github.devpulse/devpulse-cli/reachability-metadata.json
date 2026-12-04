@@ -24,29 +24,6 @@
       ]
     },
     {
-      "type": "io.github.devpulse.cli.DoctorCommand",
-      "fields": [
-        {
-          "name": "bash"
-        },
-        {
-          "name": "directory"
-        },
-        {
-          "name": "format"
-        },
-        {
-          "name": "spec"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
       "type": "io.github.devpulse.cli.InitCommand",
       "fields": [
         {

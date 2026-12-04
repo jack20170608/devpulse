@@ -1,15 +1,15 @@
 package io.github.devpulse.cli;
 
+import io.github.devpulse.bash.DaemonManager;
 import io.github.devpulse.execution.RunHistory;
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -17,17 +17,13 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.ParameterException;
+import picocli.CommandLine.Parameters;
 import picocli.CommandLine.Spec;
 
-@Command(
-        name = "status",
-        mixinStandardHelpOptions = true,
-        versionProvider = VersionProvider.class,
-        description = "Show recorded execution status.")
-public final class StatusCommand implements Callable<Integer> {
+abstract class StatusCommand implements Callable<Integer> {
     private final Integer serverPort;
 
-    public StatusCommand() {
+    StatusCommand() {
         this(null);
     }
 
@@ -35,28 +31,7 @@ public final class StatusCommand implements Callable<Integer> {
         this.serverPort = serverPort;
     }
 
-    @Spec private CommandSpec spec;
-
-    @Option(
-            names = "--directory",
-            defaultValue = ".",
-            description = "Workspace directory (default: ${DEFAULT-VALUE}).")
-    private Path directory;
-
-    @Option(
-            names = "--run",
-            paramLabel = "ID",
-            description = "Show a specific recorded run " + "instead of the latest.")
-    private String run;
-
-    @Option(names = "--list", description = "List all recorded runs, newest first.")
-    private boolean list;
-
-    @Option(
-            names = "--log",
-            paramLabel = "TASK",
-            description = "Print a task log from the selected run.")
-    private String log;
+    @Spec CommandSpec spec;
 
     @Option(
             names = "--format",
@@ -65,151 +40,196 @@ public final class StatusCommand implements Callable<Integer> {
             description = "Result format: text (default) or json.")
     private OutputFormat format;
 
-    @Option(
-            names = "--tail",
-            paramLabel = "N",
-            description =
-                    "With --log, keep only the last N lines; 0 keeps all. "
-                            + "Defaults to all in text mode and 200 with --format json.")
-    private Integer tail;
-
-    @Option(
-            names = "--grep",
-            paramLabel = "REGEX",
-            description =
-                    "With --log, keep lines matching this case-sensitive regular expression; "
-                            + "use (?i) for case-insensitive matching.")
-    private String grep;
-
-    private static final int DEFAULT_JSON_LOG_LINES = 200;
-
     @Override
-    public Integer call() {
+    public final Integer call() {
         var out = spec.commandLine().getOut();
         var err = spec.commandLine().getErr();
-        if (list && (run != null || log != null)) {
-            throw new ParameterException(
-                    spec.commandLine(), "Use --list alone, or --run with optional --log.");
-        }
         var json = format == OutputFormat.json;
-        if (log == null && (tail != null || grep != null)) {
-            throw new ParameterException(spec.commandLine(), "--tail and --grep require --log.");
+        validate();
+        try {
+            return display(server(), json);
+        } catch (IOException exception) {
+            var code = ServerHistory.errorCode(exception);
+            return CommandOutput.fail(
+                    json,
+                    out,
+                    err,
+                    commandName(),
+                    "TARGET_INVALID".equals(code)
+                            ? ExitCodes.TARGET_INVALID
+                            : ExitCodes.INFRASTRUCTURE,
+                    code,
+                    exception.getMessage(),
+                    exception);
+        } catch (InterruptedException exception) {
+            return CommandOutput.interrupted(json, out, err, commandName(), "interrupted.");
         }
-        if (tail != null && tail < 0) {
-            throw new ParameterException(spec.commandLine(), "--tail must not be negative.");
+    }
+
+    String commandName() {
+        return "run " + spec.name();
+    }
+
+    void validate() {}
+
+    Path workspace() {
+        return null;
+    }
+
+    private ServerHistory server() throws IOException {
+        return new ServerHistory(workspace(), serverPort);
+    }
+
+    abstract int display(ServerHistory remote, boolean json)
+            throws IOException, InterruptedException;
+
+    int noRuns(boolean json) {
+        var out = spec.commandLine().getOut();
+        if (json) {
+            out.println(StatusJson.list(List.of(), Instant.now()));
+            out.flush();
+        } else {
+            out.println("No workflow runs recorded.");
         }
-        Pattern filter = null;
-        if (grep != null) {
+        return ExitCodes.OK;
+    }
+
+    @Command(name = "list", mixinStandardHelpOptions = true, description = "List recorded runs.")
+    static final class ListRuns extends StatusCommand {
+        @Option(names = "--workspace", description = "Filter by workspace directory.")
+        private Path workspace;
+
+        ListRuns() {}
+
+        ListRuns(Integer port) {
+            super(port);
+        }
+
+        @Override
+        Path workspace() {
+            return workspace;
+        }
+
+        @Override
+        int display(ServerHistory remote, boolean json) throws IOException, InterruptedException {
+            var records = remote.list();
+            if (records.isEmpty()) {
+                return noRuns(json);
+            }
+            var now = Instant.now();
+            var out = spec.commandLine().getOut();
+            if (json) {
+                out.println(StatusJson.list(records, now));
+                out.flush();
+                return ExitCodes.OK;
+            }
+            out.printf(
+                    "%-36s %-12s %-20s %-20s %-20s %s%n",
+                    "RUN_ID", "STATE", "TARGET", "STARTED", "FINISHED", "DURATION");
+            for (var item : records) {
+                var snapshot = item.snapshot();
+                out.printf(
+                        "%-36s %-12s %-20s %-20s %-20s %s%n",
+                        snapshot.id(),
+                        snapshot.state(),
+                        snapshot.target(),
+                        time(snapshot.startedAt()),
+                        time(snapshot.finishedAt()),
+                        duration(
+                                snapshot.startedAt(),
+                                snapshot.finishedAt(),
+                                snapshot.state(),
+                                now));
+                if (item.warning() != null) {
+                    spec.commandLine().getErr().println(snapshot.id() + ": " + item.warning());
+                }
+            }
+            if (records.stream().anyMatch(item -> estimated(item.snapshot().state()))) {
+                timingNote(spec);
+            }
+            return ExitCodes.OK;
+        }
+    }
+
+    abstract static class Selected extends StatusCommand {
+        Selected() {}
+
+        Selected(Integer port) {
+            super(port);
+        }
+
+        abstract String runId();
+
+        @Override
+        final int display(ServerHistory remote, boolean json)
+                throws IOException, InterruptedException {
+            var item = remote.get(runId());
+            if (item.warning() != null && !json) {
+                spec.commandLine().getErr().println(item.warning());
+            }
+            return display(remote, item, json);
+        }
+
+        abstract int display(ServerHistory remote, RunHistory.Observation item, boolean json)
+                throws IOException, InterruptedException;
+    }
+
+    @Command(name = "logs", mixinStandardHelpOptions = true, description = "Print a task log.")
+    static final class Logs extends Selected {
+        @Parameters(index = "0", paramLabel = "RUN_ID", description = "Select a run by ID.")
+        private String id;
+
+        @Option(
+                names = "--task",
+                paramLabel = "TASK",
+                required = true,
+                description = "Task to read.")
+        private String log;
+
+        @Option(
+                names = "--tail",
+                paramLabel = "N",
+                description = "Keep the last N lines; 0 keeps all (JSON defaults to 200).")
+        private Integer tail;
+
+        @Option(
+                names = "--grep",
+                paramLabel = "REGEX",
+                description = "Keep matching lines (use (?i) for case-insensitive matching).")
+        private String grep;
+
+        private Pattern filter;
+
+        Logs() {}
+
+        Logs(Integer port) {
+            super(port);
+        }
+
+        @Override
+        String runId() {
+            return id;
+        }
+
+        @Override
+        void validate() {
+            if (tail != null && tail < 0) {
+                throw new ParameterException(spec.commandLine(), "--tail must not be negative.");
+            }
             try {
-                filter = Pattern.compile(grep);
+                filter = grep == null ? null : Pattern.compile(grep);
             } catch (PatternSyntaxException exception) {
                 throw new ParameterException(
                         spec.commandLine(),
                         "Invalid --grep regular expression: " + exception.getDescription());
             }
         }
-        try {
-            var remote = new ServerHistory(directory, serverPort);
-            if (run != null) {
-                return display(remote, remote.get(run), json, filter);
-            }
-            if (list) {
-                var records = remote.list();
-                if (records.isEmpty()) {
-                    return noRuns(json, out, err, log);
-                }
-                var now = Instant.now();
-                if (json) {
-                    out.println(StatusJson.list(records, now));
-                    out.flush();
-                    return ExitCodes.OK;
-                }
-                out.printf(
-                        "%-36s %-12s %-20s %-20s %-20s %s%n",
-                        "RUN_ID", "STATE", "TARGET", "STARTED", "FINISHED", "DURATION");
-                for (var item : records) {
-                    var snapshot = item.snapshot();
-                    out.printf(
-                            "%-36s %-12s %-20s %-20s %-20s %s%n",
-                            snapshot.id(),
-                            snapshot.state(),
-                            snapshot.target(),
-                            time(snapshot.startedAt()),
-                            time(snapshot.finishedAt()),
-                            duration(
-                                    snapshot.startedAt(),
-                                    snapshot.finishedAt(),
-                                    snapshot.state(),
-                                    now));
-                    if (item.warning() != null) {
-                        err.println(snapshot.id() + ": " + item.warning());
-                    }
-                }
-                if (records.stream().anyMatch(item -> estimated(item.snapshot().state()))) {
-                    timingNote();
-                }
-                return ExitCodes.OK;
-            }
-            var latest = remote.latest();
-            if (latest.isEmpty()) {
-                return noRuns(json, out, err, log);
-            }
-            return display(remote, latest.get(), json, filter);
-        } catch (IOException exception) {
-            // RunHistory reports an unusable --run with these two messages; everything else is a
-            // failure to read local infrastructure.
-            var message = exception.getMessage() == null ? "" : exception.getMessage();
-            var targetProblem =
-                    message.startsWith("Run not found: ") || message.startsWith("Invalid run ID: ");
-            return CommandOutput.fail(
-                    json,
-                    out,
-                    err,
-                    "status",
-                    targetProblem ? ExitCodes.TARGET_INVALID : ExitCodes.INFRASTRUCTURE,
-                    targetProblem ? "TARGET_INVALID" : "INFRASTRUCTURE",
-                    message,
-                    exception);
-        } catch (InterruptedException exception) {
-            return CommandOutput.interrupted(json, out, err, "status", "interrupted.");
-        }
-    }
 
-    /**
-     * Report that the workspace has no recorded run. Asking for a log implies a run exists, so that
-     * case fails instead of describing an empty history.
-     */
-    private static int noRuns(boolean json, PrintWriter out, PrintWriter err, String log)
-            throws IOException {
-        if (log != null) {
-            return CommandOutput.fail(
-                    json,
-                    out,
-                    err,
-                    "status",
-                    ExitCodes.TARGET_INVALID,
-                    "TARGET_INVALID",
-                    "No pulse executions recorded; nothing to read a log from.",
-                    null);
-        }
-        if (json) {
-            out.println(StatusJson.list(List.of(), Instant.now()));
-            out.flush();
-            return ExitCodes.OK;
-        }
-        out.println("No pulse executions recorded. Run pulse first.");
-        return ExitCodes.OK;
-    }
-
-    private int display(
-            ServerHistory remote, RunHistory.Observation item, boolean json, Pattern filter)
-            throws IOException, InterruptedException {
-        var snapshot = item.snapshot();
-        var out = spec.commandLine().getOut();
-        if (item.warning() != null && !json) {
-            spec.commandLine().getErr().println(item.warning());
-        }
-        if (log != null) {
+        @Override
+        int display(ServerHistory remote, RunHistory.Observation item, boolean json)
+                throws IOException, InterruptedException {
+            var out = spec.commandLine().getOut();
+            var snapshot = item.snapshot();
             var task =
                     snapshot.tasks().stream()
                             .filter(value -> value.name().equals(log))
@@ -220,50 +240,40 @@ public final class StatusCommand implements Callable<Integer> {
                         json,
                         out,
                         spec.commandLine().getErr(),
-                        "status",
+                        commandName(),
                         ExitCodes.TARGET_INVALID,
                         "TARGET_INVALID",
                         "Task not found in this run: " + log,
                         null);
             }
-            var file =
-                    directory
-                            .toRealPath()
-                            .resolve(".devpulse")
-                            .resolve("runs")
-                            .resolve(snapshot.id())
-                            .resolve("logs")
-                            .resolve(task.id() + ".log");
-            if (!Files.exists(file)) {
+            var path = task.logPath();
+            var input = remote.log(snapshot.id(), log);
+            if (input == null) {
                 var note = "No log was created for " + log + " (state: " + task.state() + ").";
                 if (json) {
                     out.println(
                             StatusJson.log(
-                                    log,
-                                    task.state().name(),
-                                    file.toString(),
-                                    List.of(),
-                                    0,
-                                    0,
-                                    false,
-                                    note));
+                                    log, task.state().name(), path, List.of(), 0, 0, false, note));
                     out.flush();
                 } else {
                     out.println(note);
                 }
                 return ExitCodes.OK;
             }
-            var limit =
-                    json
-                            ? (tail == null ? DEFAULT_JSON_LOG_LINES : tail)
-                            : (tail == null ? 0 : tail);
-            var result = LogTail.read(file, limit, filter);
+            var limit = tail == null ? (json ? 200 : 0) : tail;
+            LogTail.Result result;
+            try (var reader =
+                    new java.io.BufferedReader(
+                            new java.io.InputStreamReader(
+                                    input, java.nio.charset.StandardCharsets.UTF_8))) {
+                result = LogTail.read(reader, limit, filter);
+            }
             if (json) {
                 out.println(
                         StatusJson.log(
                                 log,
                                 task.state().name(),
-                                file.toString(),
+                                path,
                                 result.lines(),
                                 result.matched(),
                                 result.total(),
@@ -277,7 +287,7 @@ public final class StatusCommand implements Callable<Integer> {
                 spec.commandLine()
                         .getErr()
                         .println(
-                                "status: showing the last "
+                                "run logs: showing the last "
                                         + result.lines().size()
                                         + " of "
                                         + result.matched()
@@ -285,87 +295,115 @@ public final class StatusCommand implements Callable<Integer> {
             }
             return ExitCodes.OK;
         }
-        var daemons = remote.daemons(snapshot.id());
-        var now = Instant.now();
-        if (json) {
-            out.println(StatusJson.run(snapshot, daemons, item.warning(), now));
-            out.flush();
-            return ExitCodes.OK;
+    }
+
+    @Command(name = "show", mixinStandardHelpOptions = true, description = "Show a recorded run.")
+    static final class Show extends Selected {
+        @Parameters(index = "0", paramLabel = "RUN_ID")
+        private String id;
+
+        Show() {}
+
+        Show(Integer port) {
+            super(port);
         }
-        out.println("Run ID: " + snapshot.id());
-        out.println("Target: " + snapshot.target());
-        out.println("State: " + snapshot.state());
-        out.println("Started: " + time(snapshot.startedAt()));
-        out.println("Finished: " + time(snapshot.finishedAt()));
-        out.println(
-                "Duration: "
-                        + duration(
-                                snapshot.startedAt(),
-                                snapshot.finishedAt(),
-                                snapshot.state(),
-                                now));
-        out.println("Parallelism: " + snapshot.parallelism());
-        out.printf(
-                "%-24s %-12s %-5s %-20s %-20s %s%n",
-                "TASK", "STATE", "EXIT", "STARTED", "FINISHED", "DURATION");
-        for (var task : snapshot.tasks()) {
+
+        @Override
+        String runId() {
+            return id;
+        }
+
+        @Override
+        int display(ServerHistory remote, RunHistory.Observation item, boolean json)
+                throws IOException, InterruptedException {
+            var out = spec.commandLine().getOut();
+            var snapshot = item.snapshot();
+            var daemons = remote.daemons(snapshot.id());
+            var now = Instant.now();
+            if (json) {
+                out.println(StatusJson.run(snapshot, daemons, item.warning(), now));
+                out.flush();
+                return ExitCodes.OK;
+            }
+            out.println("Run ID: " + snapshot.id());
+            out.println("Target: " + snapshot.target());
+            out.println("State: " + snapshot.state());
+            out.println("Started: " + time(snapshot.startedAt()));
+            out.println("Finished: " + time(snapshot.finishedAt()));
+            out.println(
+                    "Duration: "
+                            + duration(
+                                    snapshot.startedAt(),
+                                    snapshot.finishedAt(),
+                                    snapshot.state(),
+                                    now));
+            out.println("Parallelism: " + snapshot.parallelism());
             out.printf(
                     "%-24s %-12s %-5s %-20s %-20s %s%n",
-                    task.name(),
-                    task.state(),
-                    task.exitCode() == null ? "-" : task.exitCode(),
-                    time(task.startedAt()),
-                    time(task.startedAt() == null ? null : task.finishedAt()),
-                    duration(task.startedAt(), task.finishedAt(), task.state(), now));
-            if (task.error() != null) {
-                out.println("  " + task.error());
-            }
-            if (task.attempts() > 1) {
-                out.println("  Attempts: " + task.attempts());
-            }
-            task.outputs().forEach((key, value) -> out.println("  Output " + key + "=" + value));
-            if (task.daemonHealth() != null) {
-                out.println(
-                        "  Recorded daemon health: "
-                                + task.daemonHealth()
-                                + "; observed: "
-                                + time(task.daemonCheckedAt()));
-                if (task.daemonError() != null) {
-                    out.println("  " + task.daemonError());
-                }
-            }
-        }
-        if (!daemons.isEmpty()) {
-            out.println();
-            out.println(
-                    "Daemon processes (live checks; " + "run state records the pipeline outcome):");
-            out.printf(
-                    "%-24s %-36s %-7s %-12s %s%n", "TASK", "INSTANCE", "ATTEMPT", "STATE", "PID");
+                    "TASK", "STATE", "EXIT", "STARTED", "FINISHED", "DURATION");
             for (var task : snapshot.tasks()) {
-                var instances = daemons.get(task.id());
-                if (instances == null) {
-                    continue;
+                out.printf(
+                        "%-24s %-12s %-5s %-20s %-20s %s%n",
+                        task.name(),
+                        task.state(),
+                        task.exitCode() == null ? "-" : task.exitCode(),
+                        time(task.startedAt()),
+                        time(task.startedAt() == null ? null : task.finishedAt()),
+                        duration(task.startedAt(), task.finishedAt(), task.state(), now));
+                if (task.error() != null) {
+                    out.println("  " + task.error());
                 }
-                for (var instance : instances) {
-                    var observation = instance.observation();
-                    out.printf(
-                            "%-24s %-36s %-7s %-12s %s%n",
-                            task.name(),
-                            instance.id(),
-                            instance.attempt(),
-                            observation.state(),
-                            observation.pid());
-                    if (observation.detail() != null) {
-                        out.println("  " + observation.detail());
+                if (task.attempts() > 1) {
+                    out.println("  Attempts: " + task.attempts());
+                }
+                task.outputs()
+                        .forEach((key, value) -> out.println("  Output " + key + "=" + value));
+                if (task.daemonHealth() != null) {
+                    out.println(
+                            "  Recorded daemon health: "
+                                    + task.daemonHealth()
+                                    + "; observed: "
+                                    + time(task.daemonCheckedAt()));
+                    if (task.daemonError() != null) {
+                        out.println("  " + task.daemonError());
                     }
                 }
             }
+            printDaemons(spec, snapshot, daemons);
+            if (estimated(snapshot.state())
+                    || snapshot.tasks().stream().anyMatch(task -> estimated(task.state()))) {
+                timingNote(spec);
+            }
+            return ExitCodes.OK;
         }
-        if (estimated(snapshot.state())
-                || snapshot.tasks().stream().anyMatch(task -> estimated(task.state()))) {
-            timingNote();
+    }
+
+    static void printDaemons(
+            CommandSpec spec,
+            RunHistory.Snapshot snapshot,
+            Map<String, List<DaemonManager.Instance>> daemons) {
+        if (daemons.isEmpty()) {
+            return;
         }
-        return ExitCodes.OK;
+        var out = spec.commandLine().getOut();
+        out.println();
+        out.println("Daemon processes (live checks; run state records the pipeline outcome):");
+        out.printf("%-24s %-36s %-7s %-12s %s%n", "TASK", "INSTANCE", "ATTEMPT", "STATE", "PID");
+        for (var task : snapshot.tasks()) {
+            for (var instance : daemons.getOrDefault(task.id(), List.of())) {
+                var observation = instance.observation();
+                out.printf(
+                        "%-24s %-36s %-7s %-12s %s%n",
+                        task.name(),
+                        instance.id(),
+                        instance.attempt(),
+                        observation.state(),
+                        observation.pid());
+                if (observation.detail() != null) {
+                    out.println("  " + observation.detail());
+                }
+            }
+        }
     }
 
     private static String time(Instant value) {
@@ -403,7 +441,7 @@ public final class StatusCommand implements Callable<Integer> {
         return state == RunHistory.State.INTERRUPTED || state == RunHistory.State.CANCELLED;
     }
 
-    private void timingNote() {
+    private static void timingNote(CommandSpec spec) {
         spec.commandLine()
                 .getOut()
                 .println(

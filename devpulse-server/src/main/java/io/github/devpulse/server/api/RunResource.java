@@ -18,6 +18,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.StreamingOutput;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
@@ -60,6 +61,8 @@ public final class RunResource {
     }
 
     public record Submitted(String runId) {}
+
+    public record Retry(boolean dryRun, boolean fromScratch, Integer jobs) {}
 
     public record Reserved(String submissionId) {}
 
@@ -134,6 +137,23 @@ public final class RunResource {
         return Response.accepted().build();
     }
 
+    @POST
+    @Path("/{id}/retry")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response retry(@PathParam("id") String id, Retry body) {
+        if (body == null) {
+            throw new ApiException(400, "USAGE", "A request body is required.");
+        }
+        try {
+            var result = context.runs().retry(history(id), id, body);
+            return body.dryRun()
+                    ? Response.ok(result.plan()).build()
+                    : Response.accepted(new Submitted(result.runId())).build();
+        } catch (IOException exception) {
+            throw new ApiException(409, "RETRY_REFUSED", exception.getMessage());
+        }
+    }
+
     @GET
     public RunList list() {
         try {
@@ -148,7 +168,9 @@ public final class RunResource {
                     }
                     var history =
                             new RunHistory(
-                                    java.nio.file.Path.of(workspace.path()), context.store());
+                                    java.nio.file.Path.of(workspace.path()),
+                                    context.settings().runs(),
+                                    context.store());
                     // Recover a stale RUNNING record before reading it back from the store.
                     history.get(run.id());
                     var observed = context.store().run(run.id()).orElse(null);
@@ -186,7 +208,7 @@ public final class RunResource {
         }
         try {
             var workspace = java.nio.file.Path.of(directory).toRealPath();
-            var history = new RunHistory(workspace, context.store());
+            var history = new RunHistory(workspace, context.settings().runs(), context.store());
             return new History(latest ? history.latest().stream().toList() : history.list());
         } catch (IllegalArgumentException exception) {
             throw new ApiException(400, "USAGE", exception.getMessage());
@@ -213,12 +235,12 @@ public final class RunResource {
         try {
             var history = history(id);
             var snapshot = history.get(id).snapshot();
+            if (context.runs().isActive(id)) {
+                return Response.accepted().build();
+            }
             var file = history.runDirectory(snapshot).resolve("completion.json");
             if (Files.isRegularFile(file)) {
                 return Response.ok(Json.fromJson(Files.readString(file), Completion.class)).build();
-            }
-            if (context.runs().isActive(id)) {
-                return Response.accepted().build();
             }
             throw new ApiException(500, "INFRASTRUCTURE", "Run completion is unavailable.");
         } catch (IOException | JacksonException exception) {
@@ -292,6 +314,35 @@ public final class RunResource {
                 buffer.flip();
                 return new Log(StandardCharsets.UTF_8.decode(buffer).toString(), size > length);
             }
+        } catch (IOException exception) {
+            throw new ApiException(500, "INFRASTRUCTURE", exception.getMessage());
+        }
+    }
+
+    @GET
+    @Path("/{id}/logs/{task}/stream")
+    @Produces(MediaType.TEXT_PLAIN)
+    public Response logStream(@PathParam("id") String id, @PathParam("task") String name) {
+        try {
+            var history = history(id);
+            var snapshot = history.get(id).snapshot();
+            var task =
+                    snapshot.tasks().stream()
+                            .filter(item -> item.name().equals(name))
+                            .findFirst()
+                            .orElseThrow(() ->
+                                    new ApiException(404, "TARGET_INVALID", "Task not found."));
+            var file = history.logFile(snapshot, task);
+            if (!Files.isRegularFile(file)) {
+                return Response.noContent().build();
+            }
+            StreamingOutput stream =
+                    output -> {
+                        try (var input = Files.newInputStream(file)) {
+                            input.transferTo(output);
+                        }
+                    };
+            return Response.ok(stream, MediaType.TEXT_PLAIN).build();
         } catch (IOException exception) {
             throw new ApiException(500, "INFRASTRUCTURE", exception.getMessage());
         }
@@ -377,6 +428,9 @@ public final class RunResource {
                 context.store()
                         .workspace(run.workspaceId())
                         .orElseThrow(() -> new IOException("Missing run workspace."));
-        return new RunHistory(java.nio.file.Path.of(workspace.path()), context.store());
+        return new RunHistory(
+                java.nio.file.Path.of(workspace.path()),
+                context.settings().runs(),
+                context.store());
     }
 }

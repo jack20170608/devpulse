@@ -88,7 +88,7 @@ class DaemonChildProcessTest {
                     child.destroyForcibly();
                     child.onExit().get(5, TimeUnit.SECONDS);
                 }
-                var runDirectory = directory.resolve(".devpulse").resolve("runs").resolve(id);
+                var runDirectory = context.settings().runs().resolve(id);
                 for (var entry : context.store().daemons(id).entrySet()) {
                     DaemonManager.stop(context.store(), runDirectory, entry.getKey());
                 }

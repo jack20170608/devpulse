@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import io.github.devpulse.core.dag.DagDaemon.Health;
+import io.github.devpulse.storage.model.DaemonRecord;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -21,6 +22,33 @@ import org.junit.jupiter.params.provider.MethodSource;
  * process, so reordering these outcomes is caught by a test instead of by a broken workflow.
  */
 class DaemonManagerTest {
+    @Test
+    void doesNotAssumeAnUnverifiedLiveProcessHasExited() {
+        var record =
+                new DaemonRecord(
+                        "run",
+                        "task",
+                        "instance",
+                        1,
+                        "service",
+                        "bash",
+                        ProcessHandle.current().pid(),
+                        null,
+                        "true",
+                        null,
+                        0,
+                        0,
+                        0,
+                        0,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null);
+        assertThat(DaemonManager.mayBeRunning(record)).isTrue();
+    }
+
     @Test
     void daemonRequiresARecordedRun(@TempDir Path directory) {
         var manager = new DaemonManager(new BashShell(directory.resolve("bash")), directory);

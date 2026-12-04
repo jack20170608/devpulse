@@ -34,10 +34,16 @@ class ServerHistoryTest {
             }
             var firstHistory = new ServerHistory(first, running.port());
             var secondHistory = new ServerHistory(second, running.port());
+            var globalHistory = new ServerHistory(null, running.port());
             assertThat(firstHistory.latest().orElseThrow().snapshot().id()).isEqualTo(id);
             assertThat(firstHistory.list()).hasSize(1);
             assertThat(firstHistory.get(id).snapshot().state()).isEqualTo(RunHistory.State.SUCCESS);
             assertThat(secondHistory.list()).isEmpty();
+            assertThat(globalHistory.list())
+                    .extracting(item -> item.snapshot().id())
+                    .containsExactly(id);
+            assertThat(globalHistory.get(id).snapshot().workspace())
+                    .isEqualTo(first.toRealPath().toString());
             assertThatThrownBy(() -> secondHistory.get(id)).hasMessageContaining("Run not found");
             assertThatThrownBy(() -> firstHistory.get("invalid"))
                     .hasMessageContaining("Invalid run ID");

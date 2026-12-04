@@ -3,10 +3,13 @@ package io.github.devpulse.server.config;
 import com.typesafe.config.Config;
 import com.typesafe.config.ConfigException;
 import com.typesafe.config.ConfigFactory;
+import com.typesafe.config.ConfigParseOptions;
 import com.typesafe.config.ConfigResolveOptions;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -20,14 +23,29 @@ import java.util.Map;
  * instead of leaving the user to guess which layer won.
  */
 public record AppConfig(
-        Path workflowDir,
         String host,
         int port,
         Path runDirectory,
         String logLevel,
+        Path database,
+        Path runs,
+        Path bash,
+        int maxJobs,
+        Path file,
         Map<String, String> sources) {
 
-    /** The path used when neither {@code --config} nor {@code DEVPULSE_CONFIG} is given. */
+    public static final List<String> KEYS =
+            List.of(
+                    "server.host",
+                    "server.port",
+                    "run.directory",
+                    "run.bash",
+                    "run.max-jobs",
+                    "log.level",
+                    "storage.database",
+                    "storage.runs");
+
+    /** The path used when {@code --config} is not given. */
     public static Path defaultFile() {
         return Path.of(System.getProperty("user.home"), ".devpulse", "config.conf");
     }
@@ -35,12 +53,12 @@ public record AppConfig(
     private static final String DEFAULTS =
             """
             devpulse {
-              workflows { dir = ".workflow" }
               server { host = "127.0.0.1", port = 12580 }
-              run { directory = "." }
+              run { directory = ".", max-jobs = %d }
               log { level = "info" }
             }
-            """;
+            """
+                    .formatted(ServerSettings.DEFAULT_JOBS);
 
     /**
      * Loads the configuration.
@@ -50,33 +68,40 @@ public record AppConfig(
      * @param directoryOverride a run directory from the command line, or {@code null}
      */
     public static AppConfig load(Path file, Integer portOverride, Path directoryOverride) {
-        var path = file == null ? defaultFile() : file;
-        var sources = new LinkedHashMap<String, String>();
-        Config config;
-        if (Files.isRegularFile(path)) {
-            try {
-                config =
-                        ConfigFactory.parseFile(path.toFile())
-                                .withFallback(ConfigFactory.parseString(DEFAULTS))
-                                .resolve(ConfigResolveOptions.defaults());
-            } catch (ConfigException.Parse | ConfigException.BadValue exception) {
-                throw new IllegalArgumentException(
-                        "cannot read configuration " + path + ": " + exception.getMessage(),
-                        exception);
-            }
-            record(sources, "workflows.dir", path);
-            record(sources, "server.host", path);
-            record(sources, "server.port", path);
-            record(sources, "run.directory", path);
-            record(sources, "log.level", path);
-        } else {
-            config = ConfigFactory.parseString(DEFAULTS).resolve();
+        var path = (file == null ? defaultFile() : file).toAbsolutePath().normalize();
+        var missing = Files.notExists(path, LinkOption.NOFOLLOW_LINKS);
+        if (!missing && !Files.isRegularFile(path)) {
+            throw new IllegalArgumentException("Configuration is not a regular file: " + path);
         }
-        for (var key :
-                new String[] {
-                    "workflows.dir", "server.host", "server.port", "run.directory", "log.level"
-                }) {
-            recordDefault(sources, key);
+        try {
+            var persisted =
+                    missing
+                            ? ConfigFactory.empty()
+                            : ConfigFactory.parseFile(
+                                    path.toFile(),
+                                    ConfigParseOptions.defaults().setAllowMissing(false));
+            return resolve(path, persisted, portOverride, directoryOverride);
+        } catch (ConfigException exception) {
+            throw new IllegalArgumentException(
+                    "cannot read configuration " + path + ": " + exception.getMessage(), exception);
+        }
+    }
+
+    /** Validate a proposed edit using the same rules as startup, without writing it. */
+    public static void validate(Path path, Config persisted) {
+        resolve(path, persisted, null, null);
+    }
+
+    private static AppConfig resolve(
+            Path path, Config persisted, Integer portOverride, Path directoryOverride) {
+        var sources = new LinkedHashMap<String, String>();
+        var config =
+                persisted
+                        .withFallback(ConfigFactory.parseString(DEFAULTS))
+                        .resolve(ConfigResolveOptions.defaults());
+        for (var key : KEYS) {
+            sources.put(
+                    key, persisted.hasPathOrNull("devpulse." + key) ? path.toString() : "default");
         }
 
         var host = config.getString("devpulse.server.host");
@@ -105,14 +130,47 @@ public record AppConfig(
             throw new IllegalArgumentException(
                     "devpulse.log.level must be trace, debug, info, warn or error, not " + level);
         }
+        var maxJobs = config.getNumber("devpulse.run.max-jobs").doubleValue();
+        if (maxJobs < 1 || maxJobs > Integer.MAX_VALUE || maxJobs != Math.rint(maxJobs)) {
+            throw new IllegalArgumentException("devpulse.run.max-jobs must be a positive integer");
+        }
+        var database =
+                absolutePath(
+                        config,
+                        "storage.database",
+                        ServerPaths.defaults().home().resolve("server-data"));
+        if (database.getFileName() == null) {
+            throw new IllegalArgumentException(
+                    "devpulse.storage.database must name a database file");
+        }
 
         return new AppConfig(
-                Path.of(config.getString("devpulse.workflows.dir")),
                 host,
                 port,
                 directory,
                 level,
+                database,
+                absolutePath(config, "storage.runs", ServerPaths.defaults().home().resolve("runs")),
+                absolutePath(config, "run.bash", null),
+                (int) maxJobs,
+                path,
                 Map.copyOf(sources));
+    }
+
+    private static Path absolutePath(Config config, String name, Path fallback) {
+        var key = "devpulse." + name;
+        if (!config.hasPathOrNull(key) || (fallback == null && config.getIsNull(key))) {
+            return fallback == null ? null : fallback.toAbsolutePath().normalize();
+        }
+        var value = config.getString(key);
+        if (fallback == null && "auto".equals(value)) {
+            return null;
+        }
+        var path = Path.of(value);
+        if (value.isBlank() || !path.isAbsolute()) {
+            throw new IllegalArgumentException(key + " must be an absolute path");
+        }
+        return path.normalize();
     }
 
     /** The configuration file used, for messages. */
@@ -121,11 +179,16 @@ public record AppConfig(
         return Files.isRegularFile(path) ? path.toString() : path + " (missing, using defaults)";
     }
 
-    private static void record(Map<String, String> sources, String key, Path path) {
-        sources.put(key, path.toString());
-    }
-
-    private static void recordDefault(Map<String, String> sources, String key) {
-        sources.putIfAbsent(key, "default");
+    public Map<String, String> values() {
+        var values = new LinkedHashMap<String, String>();
+        values.put("server.host", host);
+        values.put("server.port", Integer.toString(port));
+        values.put("run.directory", runDirectory.toString());
+        values.put("run.bash", bash == null ? "auto" : bash.toString());
+        values.put("run.max-jobs", Integer.toString(maxJobs));
+        values.put("log.level", logLevel);
+        values.put("storage.database", database.toString());
+        values.put("storage.runs", runs.toString());
+        return values;
     }
 }

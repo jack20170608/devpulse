@@ -31,6 +31,18 @@ class ServerStateTest {
     }
 
     @Test
+    void leavesStateWrittenByANewerBoot() throws IOException {
+        var file = home.resolve("server.json");
+        var state = new ServerState(4242L, 51234, "new", "0.1.5", Instant.now());
+        state.write(file);
+
+        ServerState.clear(file, "old");
+        assertThat(ServerState.read(file)).contains(state);
+        ServerState.clear(file, "new");
+        assertThat(file).doesNotExist();
+    }
+
+    @Test
     void reportsNoStateWhenTheFileIsUnreadable() throws IOException {
         var file = home.resolve("server.json");
         Files.writeString(file, "not json");

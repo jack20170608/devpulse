@@ -1,7 +1,6 @@
 package io.github.devpulse.cli;
 
 import io.github.devpulse.bash.DaemonManager;
-import io.github.devpulse.execution.PlanManifest;
 import io.github.devpulse.execution.RunHistory;
 import io.github.devpulse.server.api.RunResource;
 import io.github.devpulse.server.config.ServerPaths;
@@ -29,7 +28,7 @@ final class ServerHistory {
     private final HttpClient client = HttpClient.newHttpClient();
 
     ServerHistory(Path directory, Integer port) throws IOException {
-        workspace = directory.toRealPath();
+        workspace = directory == null ? null : directory.toRealPath();
         this.port =
                 port == null
                         ? ServerState.read(ServerPaths.defaults().state())
@@ -43,7 +42,27 @@ final class ServerHistory {
     }
 
     List<RunHistory.Observation> list() throws IOException, InterruptedException {
-        return query(false);
+        if (workspace != null) {
+            return query(false);
+        }
+        return request("/api/runs", RunResource.RunList.class).runs().stream()
+                .map(item -> {
+                    var run = item.run();
+                    return new RunHistory.Observation(
+                            new RunHistory.Snapshot(
+                                    run.id(),
+                                    run.target(),
+                                    item.workspace(),
+                                    run.parallelism(),
+                                    run.workerPid() == null ? 0 : run.workerPid(),
+                                    run.workerStartedAt(),
+                                    run.startedAt(),
+                                    run.finishedAt(),
+                                    RunHistory.State.valueOf(run.state()),
+                                    List.of()),
+                            null);
+                })
+                .toList();
     }
 
     Optional<RunHistory.Observation> latest() throws IOException, InterruptedException {
@@ -53,21 +72,44 @@ final class ServerHistory {
     RunHistory.Observation get(String id) throws IOException, InterruptedException {
         validateId(id);
         var result = request("/api/runs/" + id, RunHistory.Observation.class);
-        if (!workspace.toString().equals(result.snapshot().workspace())) {
-            throw new IOException("Run not found: " + id);
+        if (workspace != null && !workspace.toString().equals(result.snapshot().workspace())) {
+            throw new RequestFailure("TARGET_INVALID", "Run not found: " + id);
         }
         return result;
-    }
-
-    PlanManifest plan(String id) throws IOException, InterruptedException {
-        get(id);
-        return request("/api/runs/" + id + "/plan", PlanManifest.class);
     }
 
     Map<String, List<DaemonManager.Instance>> daemons(String id)
             throws IOException, InterruptedException {
         validateId(id);
         return request("/api/runs/" + id + "/daemons", RunResource.Daemons.class).tasks();
+    }
+
+    java.io.InputStream log(String id, String task) throws IOException, InterruptedException {
+        validateId(id);
+        var encoded = URLEncoder.encode(task, StandardCharsets.UTF_8).replace("+", "%20");
+        var request =
+                HttpRequest.newBuilder(
+                                URI.create(
+                                        "http://127.0.0.1:"
+                                                + port
+                                                + "/api/runs/"
+                                                + id
+                                                + "/logs/"
+                                                + encoded
+                                                + "/stream"))
+                        .header("X-Devpulse-Client", "devpulse-cli")
+                        .GET()
+                        .build();
+        var response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        if (response.statusCode() == 204) {
+            response.body().close();
+            return null;
+        }
+        if (response.statusCode() != 200) {
+            response.body().close();
+            throw new IOException("Server log request failed (" + response.statusCode() + ").");
+        }
+        return response.body();
     }
 
     RunResource.StopResult stop(String id, String task, String instance)
@@ -79,38 +121,57 @@ final class ServerHistory {
                 Json.toJson(new RunResource.StopDaemons(task, instance)));
     }
 
-    String reserve(Path workflow, int jobs, Path bash) throws IOException, InterruptedException {
+    String submit(Path workflow, Integer jobs) throws IOException, InterruptedException {
         var body =
                 Json.toJson(
                         new RunResource.Submit(
                                 workspace.toString(),
                                 workflow.toAbsolutePath().normalize().toString(),
                                 jobs,
-                                bash == null
-                                        ? null
-                                        : bash.toAbsolutePath().normalize().toString()));
-        var response = send("/api/runs/submissions", body);
-        requireStatus(response, 201);
-        var reservation = parse(response.body(), RunResource.Reserved.class);
-        validateId(reservation.submissionId());
-        return reservation.submissionId();
+                                null));
+        var response = send("/api/runs", body);
+        requireStatus(response, 202);
+        return runId(response);
     }
 
-    void start(String id) throws IOException, InterruptedException {
+    void cancel(String id) throws IOException, InterruptedException {
         validateId(id);
-        requireStatus(send("/api/runs/submissions/" + id + "/start", ""), 202);
+        requireStatus(send("/api/runs/" + id + "/cancel", ""), 202);
     }
 
-    void cancelSubmission(String id) throws IOException, InterruptedException {
+    RetryPlan retryPlan(String id, boolean fromScratch, Integer jobs)
+            throws IOException, InterruptedException {
         validateId(id);
-        requireStatus(
-                send("/api/runs/submissions/" + id + "/cancel", "", Duration.ofSeconds(5)), 202);
+        return request(
+                "/api/runs/" + id + "/retry",
+                RetryPlan.class,
+                Json.toJson(new RetryRequest(true, fromScratch, jobs)));
     }
 
-    RunResource.SubmissionStatus submission(String id) throws IOException, InterruptedException {
+    String retry(String id, boolean fromScratch, Integer jobs)
+            throws IOException, InterruptedException {
         validateId(id);
-        return request("/api/runs/submissions/" + id, RunResource.SubmissionStatus.class);
+        var response =
+                send(
+                        "/api/runs/" + id + "/retry",
+                        Json.toJson(new RetryRequest(false, fromScratch, jobs)));
+        requireStatus(response, 202);
+        return runId(response);
     }
+
+    private static String runId(HttpResponse<String> response) throws IOException {
+        var submitted = parse(response.body(), RunResource.Submitted.class);
+        validateId(submitted.runId());
+        return submitted.runId();
+    }
+
+    static String runIdJson(String id) {
+        return Json.toJson(new RunResource.Submitted(id));
+    }
+
+    record RetryRequest(boolean dryRun, boolean fromScratch, Integer jobs) {}
+
+    record RetryPlan(List<String> rerun, List<String> reuse, Map<String, String> reasons) {}
 
     RunResource.ConsoleChunk console(String id, long offset)
             throws IOException, InterruptedException {
@@ -152,14 +213,9 @@ final class ServerHistory {
 
     private HttpResponse<String> send(String path, String body)
             throws IOException, InterruptedException {
-        return send(path, body, Duration.ofSeconds(30));
-    }
-
-    private HttpResponse<String> send(String path, String body, Duration timeout)
-            throws IOException, InterruptedException {
         var builder =
                 HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
-                        .timeout(timeout)
+                        .timeout(Duration.ofSeconds(30))
                         .header("X-Devpulse-Client", "devpulse-cli");
         if (body != null) {
             builder.header("Content-Type", "application/json")
@@ -178,7 +234,7 @@ final class ServerHistory {
             try {
                 var error = Json.fromJson(response.body(), ErrorEnvelope.class);
                 if (error != null && error.error() != null && error.error().message() != null) {
-                    throw new IOException(error.error().message());
+                    throw new RequestFailure(error.error().code(), error.error().message());
                 }
             } catch (IllegalArgumentException | JacksonException exception) {
                 throw new IOException(
@@ -207,7 +263,24 @@ final class ServerHistory {
                 throw new IllegalArgumentException("Invalid UUID");
             }
         } catch (IllegalArgumentException exception) {
-            throw new IOException("Invalid run ID: " + id, exception);
+            throw new RequestFailure("TARGET_INVALID", "Invalid run ID: " + id);
+        }
+    }
+
+    static String errorCode(IOException exception) {
+        return exception instanceof RequestFailure failure ? failure.code() : "INFRASTRUCTURE";
+    }
+
+    static final class RequestFailure extends IOException {
+        private final String code;
+
+        RequestFailure(String code, String message) {
+            super(message);
+            this.code = code;
+        }
+
+        String code() {
+            return code;
         }
     }
 }

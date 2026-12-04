@@ -338,6 +338,15 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
         }
     }
 
+    public boolean anyUnstoppedDaemon(java.util.function.Predicate<DaemonRecord> predicate)
+            throws IOException {
+        try {
+            return daemonDao.anyUnstopped(predicate);
+        } catch (JdbiException exception) {
+            throw wrap(exception);
+        }
+    }
+
     @Override
     public void recordDaemonHealth(
             String runId, String taskId, String health, String error, Instant checkedAt)

@@ -79,7 +79,7 @@ class RemoteRunCommandTest {
                 assertThat(result.code()).isEqualTo(ExitCodes.DAEMON_NOT_READY);
             } finally {
                 for (var run : context.store().runs(null, 10)) {
-                    var path = directory.resolve(".devpulse").resolve("runs").resolve(run.id());
+                    var path = context.settings().runs().resolve(run.id());
                     for (var entry : context.store().daemons(run.id()).entrySet()) {
                         io.github.devpulse.bash.DaemonManager.stop(
                                 context.store(), path, entry.getKey());
@@ -90,7 +90,8 @@ class RemoteRunCommandTest {
     }
 
     @Test
-    void interruptionCancelsTheServerRun(@TempDir Path directory) throws Exception {
+    void interruptionLeavesTheServerRunActiveUntilCancelled(@TempDir Path directory)
+            throws Exception {
         write(directory, "echo started; while :; do :; done");
         var context = context(directory);
         try (var server = ServerBootstrap.start(context);
@@ -108,6 +109,10 @@ class RemoteRunCommandTest {
             assertThat(context.store().runs(null, 10)).hasSize(1);
             thread.get().interrupt();
             assertThat(future.get(15, TimeUnit.SECONDS).code()).isEqualTo(ExitCodes.INTERRUPTED);
+            var run = context.store().runs(null, 10).getFirst();
+            assertThat(run.state()).isEqualTo("RUNNING");
+            assertThat(new CommandLine(new RunCommand.Cancel(server.port())).execute(run.id()))
+                    .isEqualTo(ExitCodes.OK);
             String state;
             do {
                 state = context.store().runs(null, 10).getFirst().state();
@@ -134,15 +139,17 @@ class RemoteRunCommandTest {
     private record Outcome(int code, String out, String err) {}
 
     private static Outcome run(Path directory, int port, boolean json) {
-        var command = new CommandLine(new RunCommand(port));
+        var command = new CommandLine(new RunStartCommand(port));
         var out = new StringWriter();
         var err = new StringWriter();
         command.setOut(new PrintWriter(out, true));
         command.setErr(new PrintWriter(err, true));
         var args =
                 json
-                        ? new String[] {"--directory", directory.toString(), "--format", "json"}
-                        : new String[] {"--directory", directory.toString()};
+                        ? new String[] {
+                            "dev", "--workspace", directory.toString(), "--format", "json"
+                        }
+                        : new String[] {"dev", "--workspace", directory.toString()};
         return new Outcome(command.execute(args), out.toString(), err.toString());
     }
 }

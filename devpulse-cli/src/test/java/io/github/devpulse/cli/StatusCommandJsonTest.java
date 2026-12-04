@@ -16,8 +16,8 @@ import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
 
 /**
- * Guards the {@code status --format json} contract: one document per view, `ok` reports that the
- * query itself succeeded, and the subject's outcome stays in `state`.
+ * Guards the {@code run} JSON contract: one document per view, `ok` reports that the query itself
+ * succeeded, and the subject's outcome stays in `state`.
  */
 class StatusCommandJsonTest {
     @TempDir Path directory;
@@ -43,22 +43,18 @@ class StatusCommandJsonTest {
 
     private record Outcome(int exitCode, String out, String err) {}
 
-    private Outcome execute(String... args) {
-        var command = new CommandLine(new StatusCommand(server.port()));
+    private Outcome execute(StatusCommand view, String... args) {
+        var command = new CommandLine(view);
         var out = new StringWriter();
         var err = new StringWriter();
         command.setOut(new PrintWriter(out, true));
         command.setErr(new PrintWriter(err, true));
-        var all = new String[args.length + 2];
-        all[0] = "--directory";
-        all[1] = directory.toString();
-        System.arraycopy(args, 0, all, 2, args.length);
-        return new Outcome(command.execute(all), out.toString(), err.toString());
+        return new Outcome(command.execute(args), out.toString(), err.toString());
     }
 
     @Test
     void listsAnEmptyHistoryAsApi() {
-        var result = execute("--list", "--format", "json");
+        var result = execute(new StatusCommand.ListRuns(server.port()), "--format", "json");
 
         assertThat(result.exitCode()).isEqualTo(ExitCodes.OK);
         var json = JsonParser.parseString(result.out()).getAsJsonObject();
@@ -70,7 +66,14 @@ class StatusCommandJsonTest {
 
     @Test
     void classifiesALogRequestWithNoRecordedRuns() {
-        var result = execute("--log", "build", "--format", "json");
+        var result =
+                execute(
+                        new StatusCommand.Logs(server.port()),
+                        "731ffe46-c8bd-4606-acf7-748ca530cb17",
+                        "--task",
+                        "build",
+                        "--format",
+                        "json");
 
         assertThat(result.exitCode()).isEqualTo(ExitCodes.TARGET_INVALID);
         var error = JsonParser.parseString(result.out()).getAsJsonObject().getAsJsonObject("error");
@@ -79,21 +82,32 @@ class StatusCommandJsonTest {
 
     @Test
     void rejectsTailWithoutLog() {
-        var result = execute("--tail", "10", "--format", "json");
+        var result =
+                execute(new StatusCommand.Show(server.port()), "--tail", "10", "--format", "json");
 
         assertThat(result.exitCode()).isEqualTo(ExitCodes.USAGE);
     }
 
     @Test
     void rejectsAnInvalidGrepExpression() {
-        var result = execute("--log", "build", "--grep", "[unclosed", "--format", "json");
+        var result =
+                execute(
+                        new StatusCommand.Logs(server.port()),
+                        "731ffe46-c8bd-4606-acf7-748ca530cb17",
+                        "--task",
+                        "build",
+                        "--grep",
+                        "[unclosed",
+                        "--format",
+                        "json");
 
         assertThat(result.exitCode()).isEqualTo(ExitCodes.USAGE);
     }
 
     @Test
     void classifiesAnUnknownRun() {
-        var result = execute("--run", "no-such-run", "--format", "json");
+        var result =
+                execute(new StatusCommand.Show(server.port()), "no-such-run", "--format", "json");
 
         assertThat(result.exitCode()).isEqualTo(ExitCodes.TARGET_INVALID);
         var error = JsonParser.parseString(result.out()).getAsJsonObject().getAsJsonObject("error");

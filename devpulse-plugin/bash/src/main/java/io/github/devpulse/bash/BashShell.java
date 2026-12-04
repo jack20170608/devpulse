@@ -73,7 +73,7 @@ public record BashShell(Path executable) {
         }
         throw new IOException(
                 "Bash was not found. Install Bash (Git Bash on "
-                        + "Windows) or specify its executable with --bash.");
+                        + "Windows) or configure its executable path.");
     }
 
     public ProcessBuilder script(Path directory) {

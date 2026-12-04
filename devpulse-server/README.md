@@ -43,24 +43,21 @@
 
 `POST /api/runs` 接受 JSON：`execution.directory` 为服务端本机工作区绝对路径，
 `workflow` 包含 `source`（`auto`、`project`、`user` 或 `path`）与 `name`；
-`path` 来源的 `name` 是绝对路径或相对于工作区的路径。`jobs` 和 `bash` 可选。
+`path` 来源的 `name` 是绝对路径或相对于工作区的路径。`jobs` 可选，但不能超过
+服务端上限；Bash 路径由服务端配置决定，提交方不能覆盖。
 工作流在提交时解析并保存内容快照；成功返回 `202`
 和 `runId`；同一工作区已有活动运行时返回 `409`。服务端提供 `GET /api/runs`、
 `GET /api/runs/{id}` 和 `GET /api/runs/{id}/logs/{task}` 供看板查询。
 `POST /api/runs/{id}/cancel` 请求取消运行；重复请求不会重复中断执行线程。
 
-使用 `devpulse server submit [WORKFLOW] --directory <工作区>` 提交到服务端，
-命令返回运行 ID 后立即退出；可通过看板查看状态和日志。默认工作流为 `dev`，
-可选 `--jobs`、`--bash` 和 `--port`。
-
-`devpulse run` 在服务端执行并跟随输出；`status`、`stop` 和 `retry` 查询中央
-运行记录。服务端未启动时报错，不自动启动。旧工作区数据库不会迁移或删除。
-CLI 先通过 `POST /api/runs/submissions` 保留提交标识，再通过
-`POST /api/runs/submissions/{id}/start` 启动，并使用
-`GET /api/runs/submissions/{id}` 查询启动结果。取消提交使用
-`POST /api/runs/submissions/{id}/cancel`；`GET /api/runs/{id}/console?offset=`
-按字节偏移读取增量输出，`GET /api/runs/{id}/completion` 返回完成结果。
-提交保留信息仅在当前服务端进程中有效；服务重启后不能恢复。
+`devpulse run start <工作流> --workspace <工作区>` 提交并默认跟随输出，
+`--detach` 只返回运行 ID。中断跟随不会取消运行，请用 `devpulse run cancel <ID>`。
+`GET /api/runs/{id}/console?offset=` 按字节偏移读取输出，
+`GET /api/runs/{id}/completion` 在运行中返回 `202`；结束后返回 `200`，响应包含 `result`
+或 `errorCode` 和 `errorMessage`。取消后可从运行详情读取 `CANCELLED` 状态。
+`GET /api/runs/{id}/logs/{task}/stream` 流式读取节点日志，不受看板预览大小限制。
+`POST /api/runs/{id}/retry` 接受 `{dryRun, fromScratch, jobs}`（均可省略），
+预览返回 `200` 和重跑／复用计划，实际重试返回 `202` 和新的运行 ID。
 
 ### 认证为何不用 SSO
 
@@ -74,8 +71,27 @@ devpulse server start --no-browser-auth # 禁用浏览器 token（读 API 无凭
 devpulse server run          # 前台运行（调试用）
 devpulse server run --no-browser-auth   # 前台运行并禁用浏览器 token
 devpulse server status       # 是否在运行、端口、版本
-devpulse server stop         # 请求停止（SIGTERM）
+devpulse server stop         # 安全停止；有活动运行或长驻进程时拒绝
+devpulse server doctor       # 检查 Bash、工具和存储
+devpulse server config show  # 比较运行中配置与下次启动配置
+devpulse server config validate # 校验下次启动的配置
+devpulse server config set server.port 12581 # 设置下次启动的端口
 ```
+
+`server doctor --format json` 输出机器可读的诊断结果。
+`server config` 默认管理 `~/.devpulse/config.conf`，可用 `--config <路径>` 指定文件。
+可设置 `server.host`、`server.port`、`run.directory`、`run.bash`、`run.max-jobs`、
+`log.level`、`storage.database` 和 `storage.runs`。`run.directory` 用于服务端诊断；
+`run.bash` 为 `auto` 或服务端绝对路径，`run.max-jobs` 限制单次运行的并发；
+未指定 `jobs` 时使用 `4` 和上限中的较小值。存储路径必须为绝对路径。`storage.database`
+是 H2 数据库的基础路径，H2 会追加 `.mv.db`；默认基础路径是
+`~/.devpulse/server-data`。`storage.runs` 默认为 `~/.devpulse/runs`，
+包含运行快照、锁和节点日志。改变路径前请停止运行及长驻进程；改变路径不会迁移数据；
+变更不会影响已经运行的服务，重启后生效。`show` 分别展示运行中实例和下次启动配置，
+其中临时启动参数不会写回文件。
+
+升级前请先停止所有旧版运行及其长驻进程。新的数据库和运行目录不会读取或迁移旧数据，
+旧文件不会被删除。
 
 开发时可在 IDE 中使用测试类路径运行
 `devpulse-server/src/test/java/io/github/devpulse/server/ServerMainLocal.java`。它复用
@@ -134,30 +150,48 @@ rejects cross-origin browser requests.
 
 `POST /api/runs` accepts `execution.directory`, an absolute workspace path on the server,
 and `workflow` with `source` (`auto`, `project`, `user`, or `path`) and `name`.
-For `path`, `name` is an absolute path or a path relative to the workspace. `jobs` and
-`bash` are optional. The workflow is resolved and snapshotted at submission. It returns
+For `path`, `name` is an absolute path or a path relative to the workspace. `jobs` is optional
+and capped by the server; clients cannot override the server's chosen Bash path.
+The workflow is resolved and snapshotted at submission. It returns
 `202` and a `runId`, or `409` when the workspace already has an active run. The dashboard
 reads `GET /api/runs`, `GET /api/runs/{id}`, and `GET /api/runs/{id}/logs/{task}`.
 `POST /api/runs/{id}/cancel` requests cancellation; repeated requests do not interrupt the
 execution thread again.
 
-Use `devpulse server submit [WORKFLOW] --directory <workspace>` to submit to the server.
-The command returns the run ID immediately; view its status and logs in the dashboard.
-The workflow defaults to `dev`; `--jobs`, `--bash`, and `--port` are optional.
-
-`devpulse run` executes on the server and follows its output; `status`, `stop`, and
-`retry` query central run records. If the server is not running, the CLI reports an
-error rather than starting it. Old workspace databases are neither migrated nor deleted.
-The CLI reserves a submission with `POST /api/runs/submissions`, then starts it with
-`POST /api/runs/submissions/{id}/start` and checks startup with
-`GET /api/runs/submissions/{id}`. Cancellation uses
-`POST /api/runs/submissions/{id}/cancel`; `GET /api/runs/{id}/console?offset=`
-reads incremental output by byte offset, and `GET /api/runs/{id}/completion` returns
-the result. Reservations belong to the current server process and do not survive restart.
+`devpulse run start <workflow> --workspace <workspace>` submits and follows output by default;
+`--detach` returns the run ID. Interrupting the follow does not cancel the run; use
+`devpulse run cancel <ID>`. `GET /api/runs/{id}/console?offset=` reads output by byte
+offset, and `GET /api/runs/{id}/completion` returns `202` while running or `200` once finished,
+with either `result` or `errorCode` and `errorMessage`. After cancellation, the run detail reports
+`CANCELLED`.
+`GET /api/runs/{id}/logs/{task}/stream` streams task logs without the dashboard preview limit.
+`POST /api/runs/{id}/retry` accepts optional `{dryRun, fromScratch, jobs}` fields; preview
+returns `200` with the rerun/reuse plan and execution returns `202` with a new run ID.
 
 The reference project authenticates with zora-sso because it serves multiple users; this version serves one local user, so a loopback bind plus those two checks is the boundary.
 
 ### Running locally
+
+`devpulse server config show` compares running settings with the configuration for the next start;
+`devpulse server config validate` validates it; and
+`devpulse server config set server.port 12581` changes the next-start port.
+`devpulse server doctor` checks Bash, tools, and storage; use `--format json` for machine-readable diagnostics. `devpulse server stop` refuses
+while runs or recorded live daemons remain active.
+The default file is `~/.devpulse/config.conf`; use `--config <path>` to select another.
+Supported settings are `server.host`, `server.port`, `run.directory`, `run.bash`, `run.max-jobs`,
+`log.level`, `storage.database`, and `storage.runs`. `run.directory` is used for diagnostics.
+`run.bash` is `auto` or an absolute path on the server. `run.max-jobs` caps per-run parallelism;
+if `jobs` is omitted, the lower of `4` and that ceiling is used. Storage paths must be absolute.
+`storage.database`
+is the H2 base path, to which H2 appends `.mv.db`; it defaults to
+`~/.devpulse/server-data`. `storage.runs` defaults to `~/.devpulse/runs` and holds
+run snapshots, locks, and task logs. Stop runs and daemons before changing paths;
+changing paths does not migrate data.
+Changes affect the server on restart. Temporary startup overrides show separately
+and are not written back to the file.
+
+Before upgrading, stop all old-version runs and their daemons. The new database and run
+directory do not read or migrate old data; old files are not deleted.
 
 For development, run
 `devpulse-server/src/test/java/io/github/devpulse/server/ServerMainLocal.java` in the IDE

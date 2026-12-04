@@ -2,12 +2,16 @@ package io.github.devpulse.server;
 
 import com.typesafe.config.ConfigException;
 import io.github.devpulse.bash.BashShell;
+import io.github.devpulse.bash.DaemonManager;
 import io.github.devpulse.execution.PlanManifest;
 import io.github.devpulse.execution.PulseConfiguration;
+import io.github.devpulse.execution.RetryPlan;
+import io.github.devpulse.execution.RunHistory;
 import io.github.devpulse.execution.RunService;
 import io.github.devpulse.execution.WorkflowFiles;
 import io.github.devpulse.execution.WorkflowRun;
 import io.github.devpulse.server.api.RunResource;
+import io.github.devpulse.server.config.ServerSettings;
 import io.github.devpulse.server.http.ApiException;
 import io.github.devpulse.server.json.Json;
 import io.github.devpulse.storage.jdbi.ContentHash;
@@ -34,6 +38,11 @@ import org.slf4j.LoggerFactory;
 public final class RunCoordinator implements AutoCloseable {
     private static final Logger LOGGER = LoggerFactory.getLogger(RunCoordinator.class);
     private final JdbiRunStore store;
+    private final Path runs;
+    private final ServerSettings settings;
+    private final Object admission = new Object();
+    private boolean stopping;
+    private int starting;
     private final java.util.concurrent.ExecutorService executor =
             Executors.newVirtualThreadPerTaskExecutor();
     private final Set<Path> active = ConcurrentHashMap.newKeySet();
@@ -70,11 +79,14 @@ public final class RunCoordinator implements AutoCloseable {
         }
     }
 
-    RunCoordinator(JdbiRunStore store) {
+    RunCoordinator(JdbiRunStore store, ServerSettings settings) {
         this.store = store;
+        this.settings = settings;
+        this.runs = settings.runs();
     }
 
     public String reserve(RunResource.Submit request) {
+        var prepared = prepare(request);
         submissions
                 .entrySet()
                 .removeIf(entry -> {
@@ -86,11 +98,21 @@ public final class RunCoordinator implements AutoCloseable {
                     }
                 });
         var id = UUID.randomUUID().toString();
-        submissions.put(id, new Submission(prepare(request)));
+        synchronized (admission) {
+            checkAdmission();
+            submissions.put(id, new Submission(prepared));
+        }
         return id;
     }
 
     public void start(String id) {
+        synchronized (admission) {
+            checkAdmission();
+            startReserved(id);
+        }
+    }
+
+    private void startReserved(String id) {
         var submission = submission(id);
         synchronized (submission) {
             if (!submission.state.equals("PENDING")) {
@@ -103,9 +125,19 @@ public final class RunCoordinator implements AutoCloseable {
                 return;
             }
             submission.state = "STARTING";
+            starting++;
             try {
-                executor.submit(() -> start(submission));
+                executor.submit(() -> {
+                    try {
+                        start(submission);
+                    } finally {
+                        synchronized (admission) {
+                            starting--;
+                        }
+                    }
+                });
             } catch (RuntimeException exception) {
+                starting--;
                 submission.state = "FAILED";
                 submission.errorCode = "INFRASTRUCTURE";
                 submission.errorMessage = "Could not schedule submission: " + exception;
@@ -177,7 +209,52 @@ public final class RunCoordinator implements AutoCloseable {
         return submit(prepare(request));
     }
 
+    public record Retried(RetryPlan plan, String runId) {}
+
+    public Retried retry(RunHistory history, String id, RunResource.Retry request) {
+        try {
+            var parent = history.get(id).snapshot();
+            if (isActive(id) || parent.finishedAt() == null) {
+                throw new ApiException(409, "RETRY_REFUSED", "Wait for the parent run to finish.");
+            }
+            var manifest = RunRetry.manifest(history, id);
+            var prepared =
+                    prepare(
+                            new RunResource.Submit(
+                                    parent.workspace(),
+                                    manifest.workflow().path(),
+                                    request.jobs(),
+                                    null));
+            var plan =
+                    RunRetry.plan(
+                            parent,
+                            manifest,
+                            prepared.plan(),
+                            prepared.shell().executable(),
+                            request.fromScratch());
+            if (request.dryRun()) {
+                return new Retried(plan, null);
+            }
+            for (var instances : store.daemons(id).values()) {
+                for (var instance : instances) {
+                    if (instance.stoppedAt() == null && DaemonManager.mayBeRunning(instance)) {
+                        throw new ApiException(
+                                409,
+                                "RETRY_REFUSED",
+                                "Stop the parent run's daemons before retrying.");
+                    }
+                }
+            }
+            return new Retried(plan, submit(prepared, RunRetry.results(parent, plan)));
+        } catch (IOException exception) {
+            throw new ApiException(409, "RETRY_REFUSED", exception.getMessage());
+        }
+    }
+
     private PreparedRun prepare(RunResource.Submit request) {
+        synchronized (admission) {
+            checkAdmission();
+        }
         if (request == null
                 || request.execution() == null
                 || request.execution().directory() == null
@@ -189,9 +266,13 @@ public final class RunCoordinator implements AutoCloseable {
         }
         var directory = request.execution().directory();
         var jobs = request.jobs();
-        var bash = request.bash();
-        if (jobs != null && jobs <= 0) {
-            throw new ApiException(400, "USAGE", "jobs must be positive.");
+        if (request.bash() != null) {
+            throw new ApiException(
+                    400, "USAGE", "Bash is configured by the server, not the caller.");
+        }
+        if (jobs != null && (jobs <= 0 || jobs > settings.maxJobs())) {
+            throw new ApiException(
+                    400, "USAGE", "jobs must be between 1 and " + settings.maxJobs() + ".");
         }
         Path root;
         Path file;
@@ -216,25 +297,40 @@ public final class RunCoordinator implements AutoCloseable {
             throw new ApiException(422, "CONFIG_INVALID", exception.getMessage());
         }
         try {
-            shell = BashShell.discover(bash == null ? null : Path.of(bash));
+            shell = BashShell.discover(settings.bash());
         } catch (IOException | IllegalArgumentException exception) {
             throw new ApiException(409, "ENVIRONMENT", exception.getMessage());
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new ApiException(503, "INTERRUPTED", "Run submission was interrupted.");
         }
-        return new PreparedRun(root, file, config, plan, hash, shell, jobs == null ? 4 : jobs);
+        return new PreparedRun(
+                root,
+                file,
+                config,
+                plan,
+                hash,
+                shell,
+                jobs == null ? Math.min(ServerSettings.DEFAULT_JOBS, settings.maxJobs()) : jobs);
     }
 
     private String submit(PreparedRun prepared) {
+        return submit(prepared, RunService.Reuse.NONE);
+    }
+
+    private String submit(PreparedRun prepared, RunService.Reuse reuse) {
         var root = prepared.root();
         var file = prepared.file();
         var config = prepared.config();
         var plan = prepared.plan();
         var hash = prepared.hash();
         var shell = prepared.shell();
-        if (!active.add(root)) {
-            throw new ApiException(409, "RUN_ACTIVE", "A run is already active in this workspace.");
+        synchronized (admission) {
+            checkAdmission();
+            if (!active.add(root)) {
+                throw new ApiException(
+                        409, "RUN_ACTIVE", "A run is already active in this workspace.");
+            }
         }
         var started = new CompletableFuture<String>();
         var path = file.startsWith(root) ? root.relativize(file).toString() : file.toString();
@@ -267,9 +363,7 @@ public final class RunCoordinator implements AutoCloseable {
                                                 runId.set(id);
                                                 try {
                                                     console.open(
-                                                            root.resolve(".devpulse")
-                                                                    .resolve("runs")
-                                                                    .resolve(id)
+                                                            runs.resolve(id)
                                                                     .resolve("console.log"));
                                                 } catch (IOException exception) {
                                                     throw new UncheckedIOException(exception);
@@ -281,7 +375,9 @@ public final class RunCoordinator implements AutoCloseable {
                                                                 new AtomicBoolean()));
                                                 started.complete(id);
                                             },
-                                            store)
+                                            runs,
+                                            store,
+                                            reuse)
                                     .result();
                 } catch (IOException | RuntimeException exception) {
                     errorCode = "INFRASTRUCTURE";
@@ -309,8 +405,7 @@ public final class RunCoordinator implements AutoCloseable {
                     var id = runId.get();
                     if (id != null) {
                         try {
-                            var runDirectory =
-                                    root.resolve(".devpulse").resolve("runs").resolve(id);
+                            var runDirectory = runs.resolve(id);
                             var temporary = runDirectory.resolve("completion.tmp");
                             Files.writeString(
                                     temporary,
@@ -324,9 +419,13 @@ public final class RunCoordinator implements AutoCloseable {
                         } catch (IOException | RuntimeException exception) {
                             LOGGER.error("Could not save completion for run {}", id, exception);
                         }
-                        activeRuns.remove(id);
                     }
-                    active.remove(root);
+                    synchronized (admission) {
+                        active.remove(root);
+                        if (id != null) {
+                            activeRuns.remove(id);
+                        }
+                    }
                     if (interrupted) {
                         Thread.currentThread().interrupt();
                     }
@@ -371,6 +470,34 @@ public final class RunCoordinator implements AutoCloseable {
 
     public boolean isActive(String id) {
         return activeRuns.containsKey(id);
+    }
+
+    public void requestStop() {
+        synchronized (admission) {
+            if (stopping) {
+                return;
+            }
+            if (starting > 0 || !active.isEmpty()) {
+                throw new ApiException(409, "RUN_ACTIVE", "Wait for active runs to finish.");
+            }
+            try {
+                if (store.anyUnstoppedDaemon(DaemonManager::mayBeRunning)) {
+                    throw new ApiException(
+                            409,
+                            "DAEMON_ACTIVE",
+                            "Stop live or unverified daemons before stopping the server.");
+                }
+            } catch (IOException exception) {
+                throw new ApiException(500, "INFRASTRUCTURE", exception.getMessage());
+            }
+            stopping = true;
+        }
+    }
+
+    private void checkAdmission() {
+        if (stopping) {
+            throw new ApiException(503, "SERVER_STOPPING", "The server is shutting down.");
+        }
     }
 
     @Override

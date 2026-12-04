@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.devpulse.bash.DaemonManager;
 import io.github.devpulse.server.api.RunResource;
+import io.github.devpulse.server.api.SystemResource;
 import io.github.devpulse.server.config.ServerSettings;
 import io.github.devpulse.server.json.Json;
 import java.net.URI;
@@ -20,6 +21,7 @@ class DaemonRunApiTest {
     void daemonUsesCentralStoreAndCanBeInspectedAndStopped(@TempDir Path directory)
             throws Exception {
         var workflow = directory.resolve("daemon.yaml");
+        Files.writeString(directory.resolve("marker"), "ready");
         Files.writeString(
                 workflow,
                 """
@@ -29,8 +31,9 @@ class DaemonRunApiTest {
                     spec:
                       run: "while :; do :; done"
                       ready:
-                        cmd: "true"
+                        cmd: "test -f marker"
                         interval: 100ms
+                      stop: 'test -f marker && touch stopped-marker && kill "$DEVPULSE_DAEMON_PID"'
                 """);
         var settings =
                 new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
@@ -59,6 +62,21 @@ class DaemonRunApiTest {
                 assertThat(daemons).hasSize(1);
                 assertThat(request(client, base + "/api/runs/" + id + "/daemons", null).body())
                         .contains("READY");
+                var serverStop =
+                        HttpRequest.newBuilder(URI.create(base + SystemResource.STOP_PATH))
+                                .header("X-Devpulse-Client", "test")
+                                .header(SystemResource.BOOT_HEADER, running.bootId())
+                                .POST(HttpRequest.BodyPublishers.noBody())
+                                .build();
+                HttpResponse<String> refused;
+                do {
+                    refused = client.send(serverStop, HttpResponse.BodyHandlers.ofString());
+                    if (refused.body().contains("RUN_ACTIVE")) {
+                        Thread.sleep(25);
+                    }
+                } while (refused.body().contains("RUN_ACTIVE") && System.nanoTime() < deadline);
+                assertThat(refused.statusCode()).isEqualTo(409);
+                assertThat(refused.body()).contains("DAEMON_ACTIVE");
                 var stopped =
                         request(
                                 client,
@@ -66,6 +84,9 @@ class DaemonRunApiTest {
                                 Json.toJson(new RunResource.StopDaemons("service", null)));
                 assertThat(stopped.statusCode()).isEqualTo(200);
                 assertThat(stopped.body()).contains("service").contains("\"failures\":[]");
+                assertThat(directory.resolve("stopped-marker")).exists();
+                assertThat(settings.runs().resolve(id).resolve("plan.conf")).exists();
+                assertThat(directory.resolve(".devpulse")).doesNotExist();
                 assertThat(
                                 context.store()
                                         .daemons(id)
@@ -78,7 +99,7 @@ class DaemonRunApiTest {
                 assertThat(Files.exists(directory.resolve(".devpulse").resolve("state.mv.db")))
                         .isFalse();
             } finally {
-                var path = directory.resolve(".devpulse").resolve("runs").resolve(id);
+                var path = settings.runs().resolve(id);
                 for (var entry : context.store().daemons(id).entrySet()) {
                     DaemonManager.stop(context.store(), path, entry.getKey());
                 }

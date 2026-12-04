@@ -16,6 +16,7 @@ import io.github.devpulse.server.http.AuthHandler;
 import io.github.devpulse.server.http.SessionTokens;
 import io.github.devpulse.server.json.Json;
 import io.github.devpulse.server.state.ServerState;
+import io.muserver.Method;
 import io.muserver.MuServer;
 import io.muserver.MuServerBuilder;
 import io.muserver.rest.RestHandlerBuilder;
@@ -24,6 +25,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -48,6 +50,7 @@ public final class ServerBootstrap {
         private final ServerContext context;
         private final String token;
         private final Instant startedAt = Instant.now();
+        private final AtomicBoolean closed = new AtomicBoolean();
 
         private Running(MuServer server, ServerContext context, String token) {
             this.server = server;
@@ -81,12 +84,20 @@ public final class ServerBootstrap {
 
         @Override
         public void close() {
+            if (!closed.compareAndSet(false, true)) {
+                return;
+            }
             LOGGER.info("Shutting down (boot {})", context.bootId());
             server.stop();
             try {
                 context.close();
             } catch (IOException exception) {
                 LOGGER.warn("Could not close the server context: {}", exception.getMessage());
+            }
+            try {
+                ServerState.clear(context.settings().stateFile(), context.bootId());
+            } catch (IOException exception) {
+                LOGGER.warn("Could not clear the server state: {}", exception.getMessage());
             }
         }
     }
@@ -101,12 +112,12 @@ public final class ServerBootstrap {
         var resources =
                 token == null
                         ? new Object[] {
-                            new SystemResource(context),
+                            new SystemResource(context, noBrowserAuth),
                             new RunResource(context),
                             new WorkflowResource()
                         }
                         : new Object[] {
-                            new SystemResource(context),
+                            new SystemResource(context, noBrowserAuth),
                             new SessionResource(token),
                             new RunResource(context),
                             new WorkflowResource()
@@ -203,6 +214,18 @@ public final class ServerBootstrap {
                     MuServerBuilder.httpServer()
                             .withInterface(settings.host())
                             .withHttpPort(settings.port())
+                            .addShutdownHook(false)
+                            .addResponseCompleteListener(info -> {
+                                if (info.request().method() == Method.POST
+                                        && info.response().status() == 202
+                                        && context.bootId()
+                                                .equals(
+                                                        info.response()
+                                                                .headers()
+                                                                .get(SystemResource.BOOT_HEADER))) {
+                                    context.signalShutdown();
+                                }
+                            })
                             .addHandler(new AuthHandler(token, noBrowserAuth))
                             .addHandler(new RootHandler())
                             .addHandler(rest)

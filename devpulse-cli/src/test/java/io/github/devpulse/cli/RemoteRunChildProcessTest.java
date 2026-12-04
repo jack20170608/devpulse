@@ -19,7 +19,8 @@ import picocli.CommandLine;
 
 class RemoteRunChildProcessTest {
     @Test
-    void cancellingTheClientTerminatesTheShellChild(@TempDir Path directory) throws Exception {
+    void explicitlyCancellingTheRunTerminatesTheShellChild(@TempDir Path directory)
+            throws Exception {
         var workflows = Files.createDirectory(directory.resolve(".workflow"));
         Files.writeString(
                 workflows.resolve("dev.yaml"),
@@ -47,10 +48,10 @@ class RemoteRunChildProcessTest {
                 var result =
                         executor.submit(() -> {
                             thread.set(Thread.currentThread());
-                            var command = new CommandLine(new RunCommand(server.port()));
+                            var command = new CommandLine(new RunStartCommand(server.port()));
                             command.setOut(new PrintWriter(new StringWriter(), true));
                             command.setErr(new PrintWriter(new StringWriter(), true));
-                            return command.execute("--directory", directory.toString());
+                            return command.execute("dev", "--workspace", directory.toString());
                         });
                 var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
                 String log = "";
@@ -60,9 +61,8 @@ class RemoteRunChildProcessTest {
                         var tasks = context.store().tasks(runs.getFirst().id());
                         if (!tasks.isEmpty()) {
                             var path =
-                                    directory
-                                            .resolve(".devpulse")
-                                            .resolve("runs")
+                                    context.settings()
+                                            .runs()
                                             .resolve(runs.getFirst().id())
                                             .resolve(tasks.getFirst().logPath());
                             if (Files.exists(path)) {
@@ -83,6 +83,10 @@ class RemoteRunChildProcessTest {
                 assertThat(child.isAlive()).isTrue();
                 thread.get().interrupt();
                 assertThat(result.get(15, TimeUnit.SECONDS)).isEqualTo(ExitCodes.INTERRUPTED);
+                assertThat(child.isAlive()).isTrue();
+                var id = context.store().runs(null, 1).getFirst().id();
+                assertThat(new CommandLine(new RunCommand.Cancel(server.port())).execute(id))
+                        .isEqualTo(ExitCodes.OK);
                 while (child.isAlive() && System.nanoTime() < deadline) {
                     Thread.sleep(50);
                 }

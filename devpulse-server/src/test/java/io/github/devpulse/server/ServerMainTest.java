@@ -2,6 +2,9 @@ package io.github.devpulse.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.devpulse.server.api.SystemResource;
+import io.github.devpulse.server.json.Json;
+import io.github.devpulse.server.state.ServerState;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -118,6 +121,21 @@ class ServerMainTest {
                             Files.readString(home.resolve("server.log")))
                     .isNotNull();
             assertThat(response.statusCode()).isEqualTo(200);
+            var boot = Json.fromJson(response.body(), SystemResource.Health.class).bootId();
+            var stop =
+                    HttpRequest.newBuilder(
+                                    URI.create(
+                                            "http://127.0.0.1:" + port + SystemResource.STOP_PATH))
+                            .timeout(Duration.ofSeconds(5))
+                            .header("X-Devpulse-Client", "test")
+                            .header(SystemResource.BOOT_HEADER, boot)
+                            .POST(HttpRequest.BodyPublishers.noBody())
+                            .build();
+            assertThat(client.send(stop, HttpResponse.BodyHandlers.ofString()).statusCode())
+                    .isEqualTo(202);
+            assertThat(process.waitFor(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(process.exitValue()).isZero();
+            assertThat(ServerState.read(home.resolve(".devpulse/server.json"))).isEmpty();
         } finally {
             process.destroy();
             if (!process.waitFor(5, TimeUnit.SECONDS)) {

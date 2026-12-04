@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public final class RunHistory {
@@ -173,11 +174,15 @@ public final class RunHistory {
     private final RunStore store;
 
     public RunHistory(Path directory, RunStore store) throws IOException {
+        this(directory, directory.toRealPath().resolve(".devpulse").resolve("runs"), store);
+    }
+
+    public RunHistory(Path directory, Path runs, RunStore store) throws IOException {
         workspace = directory.toRealPath();
         if (!Files.isDirectory(workspace)) {
             throw new IOException("Workspace directory does not exist: " + workspace);
         }
-        runs = workspace.resolve(".devpulse").resolve("runs");
+        this.runs = Objects.requireNonNull(runs, "runs").toAbsolutePath().normalize();
         workspaceId =
                 UUID.nameUUIDFromBytes(workspace.toString().getBytes(StandardCharsets.UTF_8))
                         .toString();
@@ -205,6 +210,16 @@ public final class RunHistory {
      * state.
      */
     public Writer begin(String target, DagGraph graph, int parallelism, PlanManifest manifest)
+            throws IOException {
+        return begin(target, graph, parallelism, manifest, Set.of());
+    }
+
+    Writer begin(
+            String target,
+            DagGraph graph,
+            int parallelism,
+            PlanManifest manifest,
+            Set<String> reused)
             throws IOException {
         var id = UUID.randomUUID().toString();
         var directory = runs.resolve(id);
@@ -260,7 +275,7 @@ public final class RunHistory {
             opened.begin(
                     workspaceRecord(),
                     runRecord(snapshot, manifest),
-                    taskRecords(snapshot, manifest));
+                    taskRecords(snapshot, manifest, reused));
             var writer =
                     new Writer(
                             directory, channel, lock, snapshot, opened, fingerprints, workspaceId);
@@ -471,7 +486,8 @@ public final class RunHistory {
                 workflow == null ? null : workflow.hash());
     }
 
-    private static List<TaskRecord> taskRecords(Snapshot snapshot, PlanManifest manifest) {
+    private static List<TaskRecord> taskRecords(
+            Snapshot snapshot, PlanManifest manifest, Set<String> reused) {
         var result = new ArrayList<TaskRecord>(snapshot.tasks().size());
         for (var index = 0; index < snapshot.tasks().size(); index++) {
             var task = snapshot.tasks().get(index);
@@ -490,7 +506,7 @@ public final class RunHistory {
                             task.startedAt(),
                             task.finishedAt(),
                             task.logPath(),
-                            null,
+                            reused.contains(task.name()) ? manifest.parentRunId() : null,
                             task.attempts() == 0 ? null : task.attempts(),
                             task.inputDigest(),
                             task.needs()));

@@ -15,6 +15,15 @@ import java.util.Locale;
  * else is an id looked up in the project and user workflow directories, in that order.
  */
 final class WorkflowFiles {
+    private static final Path PROJECT_DIRECTORY = Path.of(".workflow");
+
+    enum Source {
+        auto,
+        project,
+        user,
+        path
+    }
+
     private WorkflowFiles() {}
 
     /** The workflow directory, resolved against the workspace directory. */
@@ -29,33 +38,23 @@ final class WorkflowFiles {
     static Path resolve(Path workspace, Path configured, String argument) throws IOException {
         var root = workspace.toAbsolutePath().normalize();
         var project = directory(root, configured).toAbsolutePath().normalize();
+        if (project.equals(root.resolve(PROJECT_DIRECTORY))) {
+            return resolve(root, Source.auto, argument);
+        }
         if (argument == null || argument.isBlank()) {
             throw new IOException(
                     "No workflow given. Available: "
                             + String.join(", ", available(root, configured)));
         }
-        var lower = argument.toLowerCase(Locale.ROOT);
-        var looksLikePath =
-                argument.indexOf('/') >= 0
-                        || argument.indexOf('\\') >= 0
-                        || lower.endsWith(".yaml")
-                        || lower.endsWith(".yml");
-        if (looksLikePath) {
-            var file = root.resolve(argument).normalize();
+        if (looksLikePath(argument)) {
+            return resolve(root, Source.path, argument);
+        }
+        try {
+            var file = project.resolve(argument + ".yaml");
             if (Files.isRegularFile(file)) {
                 return file;
             }
-            throw new IOException("Workflow not found: " + file);
-        }
-        try {
-            if (!project.equals(root.resolve(".workflow"))) {
-                var file = project.resolve(argument + ".yaml");
-                if (Files.isRegularFile(file)) {
-                    return file;
-                }
-                return io.github.devpulse.execution.WorkflowFiles.resolve(root, "user", argument);
-            }
-            return io.github.devpulse.execution.WorkflowFiles.resolve(root, "auto", argument);
+            return resolve(root, Source.user, argument);
         } catch (IOException exception) {
             throw new IOException(
                     "Workflow not found: "
@@ -64,6 +63,43 @@ final class WorkflowFiles {
                             + String.join(", ", available(root, configured)),
                     exception);
         }
+    }
+
+    static Path resolve(Path workspace, Source source, String argument) throws IOException {
+        if (source == Source.auto) {
+            if (argument == null || argument.isBlank()) {
+                throw new IOException(
+                        "No workflow given. Available: "
+                                + String.join(", ", available(workspace, source)));
+            }
+            if (looksLikePath(argument)) {
+                return resolve(workspace, Source.path, argument);
+            }
+            try {
+                return io.github.devpulse.execution.WorkflowFiles.resolve(
+                        workspace, source.name(), argument);
+            } catch (IOException exception) {
+                throw new IOException(
+                        exception.getMessage()
+                                + ". Available: "
+                                + String.join(", ", available(workspace, source)),
+                        exception);
+            }
+        }
+        return io.github.devpulse.execution.WorkflowFiles.resolve(
+                workspace, source.name(), argument);
+    }
+
+    static Path target(Path workspace, Source source, String name) throws IOException {
+        return io.github.devpulse.execution.WorkflowFiles.target(workspace, source.name(), name);
+    }
+
+    private static boolean looksLikePath(String argument) {
+        var lower = argument.toLowerCase(Locale.ROOT);
+        return argument.indexOf('/') >= 0
+                || argument.indexOf('\\') >= 0
+                || lower.endsWith(".yaml")
+                || lower.endsWith(".yml");
     }
 
     static String source(Path workspace, Path file) {
@@ -87,6 +123,17 @@ final class WorkflowFiles {
         var ids = new ArrayList<String>();
         addAvailable(ids, directory(workspace, configured), "project");
         addAvailable(ids, userDirectory(), "user");
+        return List.copyOf(ids);
+    }
+
+    static List<String> available(Path workspace, Source source) throws IOException {
+        var ids = new ArrayList<String>();
+        if (source == Source.auto || source == Source.project) {
+            addAvailable(ids, workspace.resolve(PROJECT_DIRECTORY), "project");
+        }
+        if (source == Source.auto || source == Source.user) {
+            addAvailable(ids, userDirectory(), "user");
+        }
         return List.copyOf(ids);
     }
 

@@ -26,13 +26,13 @@ class RunCommandJsonTest {
     private record Outcome(int exitCode, String out, String err) {}
 
     private Outcome execute(String... args) {
-        var command = new CommandLine(new RunCommand());
+        var command = new CommandLine(new RunStartCommand());
         var out = new StringWriter();
         var err = new StringWriter();
         command.setOut(new PrintWriter(out, true));
         command.setErr(new PrintWriter(err, true));
         var all = new String[args.length + 2];
-        all[0] = "--directory";
+        all[0] = "--workspace";
         all[1] = directory.toString();
         System.arraycopy(args, 0, all, 2, args.length);
         return new Outcome(command.execute(all), out.toString(), err.toString());
@@ -170,7 +170,7 @@ class RunCommandJsonTest {
     @Test
     void mapsDaemonOutcomesToTheirOwnExitCodes() {
         assertThat(
-                        RunCommand.exitCodeFor(
+                        RunStartCommand.exitCodeFor(
                                 new WorkflowRun.Result(
                                         RunHistory.State.SUCCESS,
                                         1,
@@ -179,7 +179,7 @@ class RunCommandJsonTest {
                                         WorkflowRun.DaemonOutcome.NONE)))
                 .isEqualTo(ExitCodes.OK);
         assertThat(
-                        RunCommand.exitCodeFor(
+                        RunStartCommand.exitCodeFor(
                                 new WorkflowRun.Result(
                                         RunHistory.State.FAILED,
                                         0,
@@ -188,7 +188,7 @@ class RunCommandJsonTest {
                                         WorkflowRun.DaemonOutcome.NONE)))
                 .isEqualTo(ExitCodes.TASK_FAILED);
         assertThat(
-                        RunCommand.exitCodeFor(
+                        RunStartCommand.exitCodeFor(
                                 new WorkflowRun.Result(
                                         RunHistory.State.FAILED,
                                         0,
@@ -197,7 +197,7 @@ class RunCommandJsonTest {
                                         WorkflowRun.DaemonOutcome.NEVER_READY)))
                 .isEqualTo(ExitCodes.DAEMON_NOT_READY);
         assertThat(
-                        RunCommand.exitCodeFor(
+                        RunStartCommand.exitCodeFor(
                                 new WorkflowRun.Result(
                                         RunHistory.State.FAILED,
                                         0,

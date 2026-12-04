@@ -10,13 +10,13 @@
 
 devpulse 是一个面向开发者和运维工程师的本地 DevOps 工具箱，使用项目或用户级 YAML 工作流描述脚本、CLI 任务及其依赖，无需搭建远程 CI/CD 平台。
 
-**当前状态**：`devpulse` 提供 `init`、`run`、`review`、`status`、`stop`、`doctor` 与 `server` 七个命令，支持普通任务、本地长驻进程和本地 Web 服务端。Jira 是独立工具。工具之间不相互依赖，也不内置 AI 调用；仅执行显式配置的长驻进程就绪检查，不自动探测 Docker 等工具的守护进程。
+**当前状态**：`devpulse` 按 `workflow`、`run`、`daemon`、`server` 分组，支持批任务、本地长驻进程和本地 Web 服务端。Jira 是独立工具。工具之间不相互依赖，也不内置 AI 调用；仅执行显式配置的长驻进程就绪检查，不自动探测 Docker 等工具的守护进程。
 
 ### 环境与构建
 
-开发、构建和运行均需要 JDK 21 或更高版本，构建使用 Maven。实际执行的 `run` 和 `doctor` 还需要可用的 Bash；Windows 使用 Git Bash，不使用 CMD、PowerShell 或 WSL 替代 Bash。`init`、`review`、`run --dry-run`、历史列表和日志读取不需要 Bash。长驻进程的就绪检查及自定义停止命令使用启动时记录的 Bash 路径，不重新加载项目配置。
+开发、构建和运行均需要 JDK 21 或更高版本，构建使用 Maven。运行任务与环境诊断需要可用的 Bash；Windows 使用 Git Bash，不使用 CMD、PowerShell 或 WSL 替代 Bash。工作流静态操作、历史列表和日志读取不需要 Bash。长驻进程的就绪检查及自定义停止命令使用启动时记录的 Bash 路径。
 
-`run`、`status`、`stop` 和 `retry` 需要先执行 `devpulse server start`；服务端未启动时命令报错，不会自动启动。`run --dry-run` 仍可离线使用。
+运行和长驻进程命令需要先执行 `devpulse server start`；CLI 不会自动启动服务端。工作流文件的创建和静态校验可离线使用。
 
 在仓库根目录构建并查看帮助：
 
@@ -42,15 +42,13 @@ CLI 产物为 `devpulse-cli\target\devpulse.jar`，它是发行包使用的唯�
 
 | 命令 | 用途 | 当前状态 |
 |------|------|----------|
-| `init` | 写入固定的配置模板，供你手动修改 | 已实现 |
-| `run` | 按依赖和并发上限执行任务或流水线 | 已实现 |
-| `review` | 静态校验并审阅执行计划，不运行任务 | 已实现 |
-| `status` | 查询运行历史、日志及长驻进程的存活与就绪状态 | 已实现 |
-| `server` | 本地 Web 服务端：`start`\|`run`\|`status`\|`stop`，默认 12580 | 已实现 |
-| `stop` | 手动停止指定运行中的长驻进程 | 已实现 |
+| `workflow` | `create`、`list`、`show`、`validate`：管理工作流定义 | 已实现 |
+| `run` | `start`、`list`、`show`、`logs`、`cancel`、`retry`：管理单次运行 | 已实现 |
+| `daemon` | `list`、`stop`：查看和停止长驻进程 | 已实现 |
+| `server` | `start`、`run`、`status`、`stop`、`config`、`doctor`：维护服务端 | 已实现 |
 | 独立的 `devpulse-jira` | 从 HOCON/Markdown 模板创建 Jira Issue、导出与更新、流转、评论和附件；详见 [Jira CLI](../devpulse-tools/jira/README.md) | 已实现 |
 
-不指定子命令时显示主命令帮助。主命令和所有子命令均支持 `-h` / `--help` 和 `-V` / `--version`。
+不指定子命令时显示主命令帮助。用 `--help` 查看各命令选项，用 `devpulse --version` 查看版本。
 
 ```powershell
 java -jar devpulse-cli\target\devpulse.jar
@@ -62,13 +60,13 @@ java -jar devpulse-cli\target\devpulse.jar --version
 按名称运行时，先查找工作区 `.workflow/<名称>.yaml`，再查找用户主目录的 `.devpulse/workflows/<名称>.yaml`；同名时项目优先。带路径或 `.yaml`、`.yml` 后缀的参数直接按路径查找，不回退。若要执行被遮蔽的个人流程，请传其完整路径。
 
 ```bash
-devpulse init morning --user
-devpulse review morning --plain
-devpulse run morning --directory /path/to/workspace
-devpulse run "$HOME/.devpulse/workflows/morning.yaml"
+devpulse workflow create morning --source user
+devpulse workflow validate morning
+devpulse run start morning --workspace /path/to/workspace
+devpulse run start "$HOME/.devpulse/workflows/morning.yaml" --detach
 ```
 
-`init --user` 创建个人工作流；已有文件不会覆盖，除非指定 `--force`。任务默认在当前目录执行，`--directory` 指定工作区，和工作流文件所在目录无关。运行及审阅时显示文件路径和来源；JSON 使用 `workflowPath` 和 `workflowSource`。`retry --dry-run` 使用原运行记录的文件路径，不切换到同名文件。
+`workflow create` 默认创建项目定义；`--source user` 创建个人定义。`--workspace` 只选择工作区，不改变服务器配置。运行一旦取得 ID，查询、取消和日志操作无需重复指定工作区。`run retry --dry-run` 使用原运行记录的文件路径，不切换到同名文件。
 
 `POST /api/runs` 可指定工作流名称与来源，以及服务端本机的执行目录；`/api/workflows` 读取和修改工作流文件。设计见[用户级工作流目录](../docs/design/user-workflows.md)。
 
@@ -86,13 +84,13 @@ devpulse run "$HOME/.devpulse/workflows/morning.yaml"
 
 devpulse is a local DevOps toolbox for developers and operations engineers. It describes scripts, CLI tasks, and their dependencies using project or user-level YAML workflows, without requiring a remote CI/CD platform.
 
-**Current status**: `devpulse` provides seven commands: `init`, `run`, `review`, `status`, `stop`, `doctor`, and `server`, supporting batch tasks, local long-running processes, and the local web server. Jira is an independent tool. The tools do not depend on one another and have no built-in AI calls. Pulse runs explicitly configured daemon readiness checks, not automatic health checks for tool daemons such as Docker.
+**Current status**: `devpulse` groups its commands into `workflow`, `run`, `daemon`, and `server`, supporting batch tasks, local long-running processes, and the local web server. Jira is an independent tool. The tools do not depend on one another and have no built-in AI calls. Pulse runs explicitly configured daemon readiness checks, not automatic health checks for tool daemons such as Docker.
 
 ### Requirements and build
 
-Development, builds, and runtime require JDK 21 or later. Builds use Maven. actual `run` execution, and `doctor` also require working Bash; on Windows, use Git Bash rather than CMD, PowerShell, or WSL as a Bash replacement. `init`, `review`, `run --dry-run`, history lists, and log reads do not require Bash. Daemon readiness checks and custom stop commands use the Bash path recorded at startup without reloading project configuration.
+Development, builds, and runtime require JDK 21 or later. Builds use Maven. Task execution and environment diagnostics require working Bash; on Windows, use Git Bash rather than CMD, PowerShell, or WSL as a Bash replacement. Static workflow operations, history lists, and log reads do not require Bash. Daemon readiness checks and custom stop commands use the Bash path recorded at startup.
 
-Run `devpulse server start` before `run`, `status`, `stop`, or `retry`; these commands report an error rather than starting the server automatically. `run --dry-run` remains available offline.
+Run `devpulse server start` before using execution and daemon commands; the CLI does not start the server automatically. Creating and statically validating workflow files works offline.
 
 Build and view help from the repository root:
 
@@ -118,15 +116,13 @@ What the investigation already established, so the work resumes in the right pla
 
 | Command | Purpose | Current status |
 |---------|---------|----------------|
-| `init` | Write a fixed configuration template for manual editing | Implemented |
-| `run` | Run tasks or pipelines with dependencies and a concurrency limit | Implemented |
-| `review` | Validate and review execution plans without running tasks | Implemented |
-| `status` | Query history, logs, and daemon liveness/readiness | Implemented |
-| `stop` | Manually stop daemons in a selected run | Implemented |
-| `server` | Local web server: `start`\|`run`\|`status`\|`stop`, port 12580 by default | Implemented |
+| `workflow` | `create`, `list`, `show`, `validate`: manage workflow definitions | Implemented |
+| `run` | `start`, `list`, `show`, `logs`, `cancel`, `retry`: manage executions | Implemented |
+| `daemon` | `list`, `stop`: inspect and stop long-running task processes | Implemented |
+| `server` | `start`, `run`, `status`, `stop`, `config`, `doctor`: administer the server | Implemented |
 | Standalone `devpulse-jira` | Create Jira issues from HOCON/Markdown templates, export and update, transition, comment, and attach files; see [Jira CLI](../devpulse-tools/jira/README.md) | Implemented |
 
-Running without a subcommand displays the main command help. The main command and all subcommands support `-h` / `--help` and `-V` / `--version`.
+Running without a subcommand displays the main command help. Use `--help` for command options and `devpulse --version` for the version.
 
 ```powershell
 java -jar devpulse-cli\target\devpulse.jar
@@ -138,13 +134,13 @@ java -jar devpulse-cli\target\devpulse.jar --version
 When running by name, the CLI first looks for `.workflow/<name>.yaml` in the workspace, then `.devpulse/workflows/<name>.yaml` under the user's home; the project wins a collision. Arguments with a path or a `.yaml` or `.yml` suffix are treated as paths without fallback. Pass the full path to run a shadowed personal workflow.
 
 ```bash
-devpulse init morning --user
-devpulse review morning --plain
-devpulse run morning --directory /path/to/workspace
-devpulse run "$HOME/.devpulse/workflows/morning.yaml"
+devpulse workflow create morning --source user
+devpulse workflow validate morning
+devpulse run start morning --workspace /path/to/workspace
+devpulse run start "$HOME/.devpulse/workflows/morning.yaml" --detach
 ```
 
-`init --user` creates a personal workflow; an existing file is not overwritten unless `--force` is supplied. Tasks run in the current directory by default; `--directory` selects the workspace independently of the workflow file location. Runs and reviews show the file path and source; JSON uses `workflowPath` and `workflowSource`. `retry --dry-run` uses the original run's recorded file path and does not switch to a same-named file.
+`workflow create` writes a project definition by default; `--source user` writes a personal definition. `--workspace` selects a workspace without changing server settings. After obtaining a run ID, inspection, cancellation, and log reads do not need a workspace. `run retry --dry-run` uses the original run's recorded file path and does not switch to a same-named file.
 
 `POST /api/runs` accepts a workflow name and source plus a server-local execution directory; `/api/workflows` reads and edits workflow files. See the [user-level workflow directory design](../docs/design/user-workflows.md).
 

@@ -25,18 +25,19 @@ class UserWorkflowCommandTest {
         try {
             System.setProperty("user.home", temp.resolve("home").toString());
             var workspace = Files.createDirectory(temp.resolve("workspace"));
-            var init = command(new InitCommand());
-            assertThat(init.line().execute("morning", "--user")).isZero();
+            var init = command(new WorkflowCommand());
+            assertThat(init.line().execute("create", "morning", "--source", "user")).isZero();
             var file = WorkflowFiles.userDirectory().resolve("morning.yaml");
             assertThat(Files.isRegularFile(file)).isTrue();
-            assertThat(init.line().execute("morning", "--user")).isNotZero();
-            var templateReview = command(new ReviewCommand());
+            assertThat(init.line().execute("create", "morning", "--source", "user")).isNotZero();
+            var templateReview = command(new WorkflowCommand());
             assertThat(
                             templateReview
                                     .line()
                                     .execute(
+                                            "validate",
                                             "morning",
-                                            "--directory",
+                                            "--workspace",
                                             workspace.toString(),
                                             "--format",
                                             "json"))
@@ -45,12 +46,13 @@ class UserWorkflowCommandTest {
             Files.writeString(
                     file, "tasks:\n  - id: check\n    spec:\n      run: 'pwd > location.txt'\n");
 
-            var review = command(new ReviewCommand());
+            var review = command(new WorkflowCommand());
             assertThat(
                             review.line()
                                     .execute(
+                                            "validate",
                                             "morning",
-                                            "--directory",
+                                            "--workspace",
                                             workspace.toString(),
                                             "--format",
                                             "json"))
@@ -62,12 +64,12 @@ class UserWorkflowCommandTest {
             var settings = new ServerSettings("127.0.0.1", 0, temp.resolve("server.json"), temp);
             var context = ServerContext.open(settings);
             try (var server = ServerBootstrap.start(context)) {
-                var run = command(new RunCommand(server.port()));
+                var run = command(new RunStartCommand(server.port()));
                 assertThat(
                                 run.line()
                                         .execute(
                                                 "morning",
-                                                "--directory",
+                                                "--workspace",
                                                 workspace.toString(),
                                                 "--format",
                                                 "json"))
