@@ -402,6 +402,253 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
     }
+
+    /* Modern run workbench */
+    .icon { width: 16px; height: 16px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .workspace-icon .icon { width: 15px; height: 15px; }
+    .system-trigger .chevron { margin-left: auto; width: 13px; height: 13px; }
+    .icon-button { display: inline-flex; width: 27px; height: 27px; align-items: center; justify-content: center; padding: 0; border: 1px solid #e1e4ea; border-radius: 7px; background: #fff; color: #6b7480; }
+    .icon-button:hover { background: #f4f6fb; color: #354c9b; }
+    .icon-button.copied { border-color: #b9dccd; background: #edf9f2; color: #238968; }
+    .picker-arrow { width: 13px; height: 13px; color: #9aa3b1; }
+    .page-heading { margin-bottom: 18px; flex-wrap: wrap; }
+    .page-heading h1 { font-size: clamp(24px, 2.4vw, 30px); }
+    .refresh-button .icon { width: 15px; height: 15px; }
+    .stat-strip { display: flex; flex: 0 1 auto; margin: 0 0 0 auto; overflow: visible; border: 0; border-radius: 0; background: none; }
+    .stat { display: flex; flex: 0 0 auto; align-items: baseline; gap: 7px; padding: 2px 13px; border-right: 1px solid #e8eaee; }
+    .stat:last-child { border-right: 0; padding-right: 0; }
+    .stat-label { color: #8a929e; font-size: 10px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+    .stat-value { color: #252b36; font-size: 15px; font-weight: 680; letter-spacing: -.02em; }
+    .stat.active .stat-value { color: #5872d7; }
+    .stat.success .stat-value { color: #238968; }
+    .stat.failed .stat-value { color: #c75563; }
+    .run-workbench { display: grid; grid-template-columns: minmax(270px, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .run-panel { position: sticky; top: 16px; }
+    .run-panel .run-list { max-height: calc(100vh - 240px); }
+    .run-group .run { padding: 10px 13px; }
+    .run-target { font-size: 12.5px; }
+    .run-foot { margin-top: 6px; }
+    .filters { flex-wrap: nowrap; gap: 4px; }
+    .filter { padding: 5px 8px; white-space: nowrap; }
+    .run-session { overflow: visible; }
+    .run-session > .content { padding: 19px 20px; }
+    .run-session .session-activity { padding-top: 0; }
+    .run-session .detail-top h2 { font-size: 20px; }
+    .run-meta { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 16px 0; }
+    .meta-card { padding: 10px 12px; }
+    .activity-toolbar { margin-bottom: 14px; }
+    .session-split { display: grid; grid-template-columns: minmax(225px, 290px) minmax(0, 1fr); gap: 20px; align-items: start; padding-top: 15px; border-top: 1px solid #eceef1; }
+    .task-pane { min-width: 0; }
+    .task-pane #activity-content { margin-top: 0; }
+    .task-pane .activity-list { padding-left: 0; gap: 5px; }
+    .task-pane .activity-list::before, .task-pane .activity-item::before { display: none; }
+    .task-pane .activity-card { padding: 8px 10px; border-radius: 7px; }
+    .task-pane .activity-copy strong { font-size: 12px; }
+    .task-pane .activity-copy small { margin-top: 2px; font-size: 10.5px; }
+    .task-pane .activity-card .badge { padding: 3px 6px; font-size: 9px; }
+    .output-pane { min-width: 0; padding-left: 19px; border-left: 1px solid #eceef1; }
+    .output-pane .inspect-content { padding: 0; }
+    .output-pane .inspect-controls { display: flex; align-items: center; gap: 8px; padding: 0 0 12px; border-bottom: 0; }
+    .output-pane .inspect-label { color: #8a929e; font-size: 10px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+    .output-pane .inspect-controls select { flex: 1; }
+    .output-pane .inspect-content h2 { font-size: 16px; }
+    .output-pane .inspect-content .empty { padding: 26px 10px; }
+    .log-actions { display: flex; align-items: center; gap: 9px; }
+    .output-pane .log-head { margin: 4px 0 8px; }
+    .output-pane pre { max-height: 44vh; min-height: 120px; }
+    @media (max-width: 1200px) {
+      .session-split { grid-template-columns: 1fr; gap: 15px; overflow: auto; }
+      .output-pane { padding: 15px 0 0; border-top: 1px solid #eceef1; border-left: 0; }
+      .run-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 950px) {
+      .run-workbench { grid-template-columns: 1fr; }
+      .run-panel { position: static; }
+      .run-panel .run-list { max-height: 340px; }
+      .page-heading { align-items: flex-start; }
+      .heading-copy { flex: 1 1 320px; }
+      .refresh-button { order: 2; }
+      .stat-strip { flex: 1 1 100%; order: 3; margin: 2px 0 0; }
+      .stat { padding: 2px 10px; }
+    }
+    @media (max-width: 640px) {
+      .stat-strip { flex-wrap: wrap; }
+      .stat { flex: 1 1 42%; border-bottom: 1px solid #eff0f3; }
+      .stat:nth-last-child(-n+2) { border-bottom: 0; }
+      .refresh-label { display: none; }
+    }
+    /* Fitting the session into the viewport and making the task facts scannable. */
+    .run-session { display: flex; flex-direction: column; height: max(460px, calc(100vh - 200px)); overflow: hidden; }
+    .run-session > #detail { flex: 0 0 auto; }
+    .run-session > #activity:not([hidden]) { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+    .run-session .session-split { flex: 1; min-height: 0; }
+    .task-pane, .output-pane { max-height: 100%; overflow: auto; }
+    .output-pane pre { max-height: none; }
+    #task-inspector > .detail-target { display: inline-block; margin: 0 14px 6px 0; }
+    #task-inspector .run-top { margin-bottom: 7px; }
+    #task-inspector .run-top h2 { font-size: 19px; }
+    /* Workflows page, matched to the run workbench. */
+    .page-heading { align-items: center; margin-bottom: 14px; }
+    .page-heading > .heading-copy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+    .page-heading .subtitle { margin: 0; }
+    .workbench-grid { grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .workbench-grid > .panel:first-child { position: sticky; top: 16px; }
+    .workflow-list { padding: 8px; }
+    .workflow-item { border: 0; border-left: 3px solid transparent; border-radius: 8px; }
+    .workflow-item + .workflow-item { margin-top: 2px; }
+    .workflow-item:hover { background: #f7f8fb; }
+    .workflow-item.selected { border-left-color: #536edb; background: #f4f6fb; }
+    .workflow-name { font-size: 13px; font-weight: 620; }
+    .workflow-sub { font-size: 11px; }
+    .workflow-content { margin: 0; padding: 16px 18px; border: 1px solid #182235; border-radius: 10px; background: #0f1722; color: #d8e2f0; font: 12px/1.7 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 62vh; overflow: auto; }
+    .section-actions { display: flex; align-items: center; gap: 10px; }
+    #workflow-detail h2 { margin: 0 0 4px; font-size: 22px; }
+    #workflow-detail .section-heading { margin-top: 22px; }
+    /* Quiet scrollbars and separated task facts. */
+    * { scrollbar-width: thin; scrollbar-color: #ccd2dc transparent; }
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background: #ccd2dc; background-clip: content-box; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    #task-inspector > .detail-target { display: inline; margin: 0 10px 0 0; }
+    .run-meta { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 10px 0 2px; }
+    .meta-card { display: flex; align-items: baseline; gap: 6px; padding: 0; border: 0; border-radius: 0; background: none; }
+    .meta-label { font-size: 10px; }
+    .meta-value { font-size: 12px; color: #3a424f; }
+    .activity-toolbar { margin-bottom: 8px; }
+    /* DAG-first run workspace */
+    [hidden] { display: none !important; }
+    .dag-workspace { position: relative; display: flex; flex-direction: column; height: calc(100vh - 200px); min-height: 560px; padding: 0; overflow: hidden; }
+    .dag-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 18px 20px 14px; border-bottom: 1px solid #e8e9ed; }
+    .dag-heading { min-width: 0; }
+    .dag-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .dag-title-row h2 { margin: 0; font-size: 22px; letter-spacing: -0.03em; }
+    .dag-meta { display: flex; flex-wrap: wrap; gap: 3px 16px; margin: 7px 0 0; color: #7a8290; font-size: 12px; }
+    .dag-meta-item { display: inline-flex; gap: 5px; min-width: 0; }
+    .dag-meta-label { color: #9aa1ad; }
+    .dag-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+    .dag-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; padding: 10px 20px; border-bottom: 1px solid #e8e9ed; background: #fbfcfd; font-size: 12px; color: #7a8290; }
+    .dag-stat { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+    .dag-stat strong { color: #20242c; font-size: 13px; }
+    .dag-stat.success strong { color: #238968; }
+    .dag-stat.active strong { color: #5872d7; }
+    .dag-stat.failed strong { color: #c75563; }
+    .dag-stat.skipped strong { color: #8b93a1; }
+    .dag-crit-stat { margin-left: auto; }
+    .dag-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-bottom: 1px solid #e8e9ed; }
+    .dag-tabs { display: flex; gap: 4px; }
+    .dag-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .dag-check { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #5d6470; white-space: nowrap; }
+    .dag-check input { accent-color: #536edb; }
+    .dag-tools .revision-select { min-width: 132px; }
+    .dag-stage { position: relative; flex: 1; min-height: 0; display: flex; }
+    .dag-canvas { flex: 1; min-width: 0; overflow: hidden; background: radial-gradient(#e4e8ee 1px, transparent 1px) 0 0 / 22px 22px, #fff; cursor: grab; }
+    .dag-canvas.dragging { cursor: grabbing; }
+    #dag-svg { width: 100%; height: 100%; display: block; }
+    .dag-edge { fill: none; stroke: #c7cfdb; stroke-width: 1.3; }
+    .dag-edge.crit { stroke: #5872d7; stroke-width: 1.8; }
+    .dag-edge.blocked { stroke-dasharray: 4 3; }
+    .dag-edge.failed { stroke: #d8a0a8; }
+    .dag-edge.dim { opacity: 0.16; }
+    .dag-edge.hl { stroke: #7f92df; }
+    .dag-node .box { fill: #fff; stroke: #d8dde6; stroke-width: 1.2; }
+    .dag-node .dot { fill: #c6ccd6; }
+    .dag-node .ring { fill: none; stroke: #d8dde6; stroke-width: 1.4; }
+    .dag-node.success .box { stroke: #b7ddcd; }
+    .dag-node.success .dot { fill: #34a37c; }
+    .dag-node.running .box { fill: #f6f8ff; stroke: #8fa1e8; stroke-width: 1.6; }
+    .dag-node.running .dot { fill: #5872d7; }
+    .dag-node.running .ring { stroke: #5872d7; }
+    .dag-node.failed .box { fill: #fff8f8; stroke: #eab8bf; }
+    .dag-node.failed .dot { fill: #c75563; }
+    .dag-node.skipped .box { fill: #fbfcfd; stroke-dasharray: 4 3; stroke: #cdd2db; }
+    .dag-node.skipped .dot { fill: #b9bfc9; }
+    .dag-node.pending .box { fill: #fbfcfd; stroke-dasharray: 4 3; stroke: #d8dde6; }
+    .dag-node.pending .dot { fill: #d7dbe3; }
+    .dag-node.cancelled .box { stroke: #e4d3ae; }
+    .dag-node.cancelled .dot { fill: #d9a441; }
+    .dag-node.crit .box { stroke: #5872d7; stroke-width: 1.8; }
+    .dag-node.sel .box { stroke: #536edb; stroke-width: 2.2; }
+    .dag-node.dim { opacity: 0.18; }
+    .dag-node .name { fill: #20242c; font-size: 12px; font-weight: 650; }
+    .dag-node .meta { fill: #7a8290; font-size: 10.5px; }
+    .dag-node .needs { fill: #9aa1ad; font-size: 10px; }
+    .dag-node.running .dot { animation: dagPulse 1.6s ease-out 3; }
+    @keyframes dagPulse {
+      0% { r: 3.5; opacity: 1; }
+      70% { r: 8; opacity: 0.25; }
+      100% { r: 3.5; opacity: 1; }
+    }
+    .dag-insights { display: grid; grid-template-columns: 1.35fr 1fr 0.85fr; border-top: 1px solid #e8e9ed; background: #fbfcfd; flex: 0 0 auto; }
+    .dag-insight { padding: 12px 18px; min-width: 0; }
+    .dag-insight + .dag-insight { border-left: 1px solid #e8e9ed; }
+    .dag-insight h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 7px; color: #7a8290; font-size: 10px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; }
+    .dag-insight-value { color: #20242c; font-size: 12px; letter-spacing: 0; text-transform: none; }
+    .dag-chain { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; }
+    .dag-chip { border: 1px solid #dfe3ea; background: #fff; border-radius: 5px; padding: 2px 6px; color: #3a424f; font: inherit; font-size: 11px; cursor: pointer; }
+    .dag-chip:hover { border-color: #aab7e6; color: #30449e; }
+    .dag-arrow-text { color: #a7aeb9; font-size: 11px; }
+    .dag-fail-title { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 4px; font-size: 12px; }
+    .dag-fail-title strong { color: #20242c; }
+    .dag-muted { color: #7a8290; font-size: 11.5px; margin: 0; }
+    .dag-fail-text { margin: 0 0 4px; color: #8a3f49; font-size: 11.5px; line-height: 1.45; }
+    .dag-drawer { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; flex-direction: column; max-height: 46%; border-top: 1px solid #e2e6ec; background: #fff; box-shadow: 0 -12px 30px rgba(31, 41, 58, .12); }
+    .dag-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #eef0f4; }
+    .dag-drawer-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .dag-drawer-title h3 { margin: 0; font-size: 15px; letter-spacing: -0.02em; }
+    .dag-drawer-actions { display: flex; align-items: center; gap: 10px; }
+    .dag-drawer-body { overflow: auto; display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 0; overflow: hidden; }
+    .dag-facts { margin: 0; padding: 10px 16px 12px 0; overflow: auto; font-size: 12px; }
+    .dag-facts dt { color: #9aa1ad; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; margin: 8px 16px 1px; }
+    .dag-facts dt:first-child { margin-top: 0; }
+    .dag-facts dd { margin: 0 16px; color: #2f3540; overflow-wrap: anywhere; }
+    .dag-facts dd.dag-error { color: #a33b48; }
+    .dag-log { display: flex; flex-direction: column; min-width: 0; padding: 10px 16px 12px 0; }
+    .dag-log .log-hint { margin: 0 0 6px; }
+    .dag-log pre { flex: 1; min-height: 90px; max-height: 210px; margin: 0; padding: 10px 12px; border-radius: 7px; background: #12161d; color: #e8edf4; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.5; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .dag-table { flex: 1; overflow: auto; padding: 6px 18px 18px; }
+    .dag-task-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .dag-task-table th { position: sticky; top: 0; background: #fff; text-align: left; color: #9aa1ad; font-size: 10px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; padding: 9px 8px; border-bottom: 1px solid #e8e9ed; }
+    .dag-task-table td { padding: 9px 8px; border-bottom: 1px solid #f0f2f5; vertical-align: middle; }
+    .dag-task-table tr { cursor: pointer; }
+    .dag-task-table tbody tr:hover, .dag-task-table tr.selected { background: #f5f7ff; }
+    .dag-need { display: inline-block; margin: 1px 4px 1px 0; padding: 1px 5px; border: 1px solid #e3e7ee; border-radius: 4px; color: #6e7580; font-size: 10px; }
+    .dag-tl-head { display: flex; align-items: center; gap: 12px; padding: 2px 0 2px; color: #9aa1ad; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .dag-tl-label { flex: 0 0 150px; display: flex; align-items: center; gap: 7px; }
+    .dag-tl-axis-title { flex: 1; }
+    .dag-tl-axis { position: relative; height: 16px; margin-left: 162px; border-bottom: 1px solid #eef0f4; }
+    .dag-tl-tick { position: absolute; transform: translateX(-50%); color: #a7aeb9; font-size: 10px; white-space: nowrap; }
+    .dag-tl-row { display: flex; align-items: center; gap: 12px; height: 27px; border-bottom: 1px solid #f4f5f8; cursor: pointer; }
+    .dag-tl-row:hover, .dag-tl-row.selected { background: #f5f7ff; }
+    .dag-tl-dot { width: 7px; height: 7px; border-radius: 50%; background: #d7dbe3; flex: 0 0 auto; }
+    .dag-tl-dot.success { background: #34a37c; }
+    .dag-tl-dot.running { background: #5872d7; }
+    .dag-tl-dot.failed { background: #c75563; }
+    .dag-tl-dot.skipped { background: #b9bfc9; }
+    .dag-tl-track { position: relative; flex: 1; height: 10px; background: #f3f5f8; border-radius: 4px; }
+    .dag-tl-bar { position: absolute; top: 1px; height: 8px; border-radius: 3px; background: #c9d0dc; min-width: 2px; }
+    .dag-tl-bar.success { background: #b6dfd0; border: 1px solid #9fd3c0; }
+    .dag-tl-bar.running { background: #c3cdf5; border: 1px solid #92a3e6; }
+    .dag-tl-bar.failed { background: #f0c6cb; border: 1px solid #e3aab2; }
+    .dag-tl-bar.skipped { background: #e4e7ec; border: 1px dashed #cdd2db; }
+    .dag-tl-bar.crit { box-shadow: 0 0 0 1px #5872d7 inset; }
+    .dag-tl-queued { position: absolute; right: 0; top: -2px; padding: 1px 4px; border: 1px dashed #e0e4ea; border-radius: 3px; color: #a7aeb9; font-size: 9px; }
+    @media (max-width: 1100px) {
+      .dag-insights { grid-template-columns: 1fr 1fr; }
+      .dag-insight:last-child { grid-column: 1 / -1; border-left: 0; border-top: 1px solid #e8e9ed; }
+    }
+    @media (max-width: 950px) {
+      .dag-workspace { height: auto; min-height: 640px; }
+      .dag-header { flex-direction: column; }
+      .dag-toolbar { align-items: flex-start; flex-direction: column; }
+      .dag-tools { width: 100%; }
+      .dag-insights { grid-template-columns: 1fr; }
+      .dag-insight + .dag-insight { border-left: 0; border-top: 1px solid #e8e9ed; }
+      .dag-drawer-body { grid-template-columns: 1fr; }
+      .dag-facts { padding-right: 16px; }
+      .dag-log { padding: 0 16px 12px; }
+    }
+    .dag-timeline { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 20px; }
+    .dag-stage > .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   </style>
 </head>
 <body>
@@ -412,8 +659,12 @@
     <div class="workspace-toolbar">
       <h2 id="workspace-title">Workspaces</h2>
       <div class="workspace-toolbar-actions">
-        <button id="show-archived" class="workspace-icon" type="button" aria-label="Archived workspaces" title="Show archived workspaces" aria-pressed="false">▤</button>
-        <button id="add-workspace" class="workspace-icon" type="button" aria-label="Add workspace" title="Add workspace" aria-controls="workspace-picker" aria-haspopup="dialog">+</button>
+        <button id="show-archived" class="workspace-icon" type="button" aria-label="Archived workspaces" title="Show archived workspaces" aria-pressed="false">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v2.2h-11zM3.5 5.7v7h9v-7M6.3 8.3h3.4"/></svg>
+        </button>
+        <button id="add-workspace" class="workspace-icon" type="button" aria-label="Add workspace" title="Add workspace" aria-controls="workspace-picker" aria-haspopup="dialog">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
+        </button>
       </div>
     </div>
     <label class="sr-only" for="search-workspaces">Search workspaces</label>
@@ -423,7 +674,9 @@
   </section>
   <div id="system-menu" class="system-menu">
     <button id="system-trigger" class="nav-button system-trigger" type="button" aria-expanded="false" aria-controls="system-entries">
-      <span aria-hidden="true">⚙</span> System information <span class="chevron" aria-hidden="true">▴</span>
+      <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1"/></svg>
+      <span>System information</span>
+      <svg class="icon chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4-4 4 4"/></svg>
     </button>
     <div id="system-entries" class="system-menu-panel" hidden>
       <button class="nav-button" type="button" data-system="environment" aria-haspopup="dialog">Environment</button>
@@ -446,80 +699,101 @@
   <div id="error" class="error" role="alert" hidden></div>
   <div id="page-runs">
   <section class="page-heading" aria-labelledby="page-title">
-    <div>
-      <p class="eyebrow">Execution workbench</p>
-      <h1 id="page-title">Execution dashboard</h1>
-      <p class="subtitle">Browse run sessions, follow task activity, and inspect output.</p>
+    <div class="heading-copy">
+      <h1 id="page-title">Runs</h1>
+      <p class="subtitle">Follow runs, inspect tasks, and read output.</p>
     </div>
+    <section class="stat-strip" aria-label="Run summary">
+      <div class="stat"><span class="stat-label">Runs</span><strong id="summary-total" class="stat-value">—</strong></div>
+      <div class="stat active"><span class="stat-label">Active</span><strong id="summary-active" class="stat-value">—</strong></div>
+      <div class="stat success"><span class="stat-label">Passed</span><strong id="summary-success" class="stat-value">—</strong></div>
+      <div class="stat failed"><span class="stat-label">Failed</span><strong id="summary-failed" class="stat-value">—</strong></div>
+    </section>
     <button id="refresh-button" class="refresh-button" type="button" aria-label="Refresh dashboard">
-      <span class="refresh-icon" aria-hidden="true">&#8635;</span><span class="refresh-label">Refresh</span>
+      <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.8V5h-2.2"/></svg>
+      <span class="refresh-label">Refresh</span>
     </button>
   </section>
-  <section class="summary-grid" aria-label="Run summary">
-    <article class="summary-card"><span class="summary-label">Runs in view</span><strong id="summary-total" class="summary-value">—</strong></article>
-    <article class="summary-card active"><span class="summary-label">Active</span><strong id="summary-active" class="summary-value">—</strong></article>
-    <article class="summary-card success"><span class="summary-label">Successful</span><strong id="summary-success" class="summary-value">—</strong></article>
-    <article class="summary-card failed"><span class="summary-label">Failed or interrupted</span><strong id="summary-failed" class="summary-value">—</strong></article>
-  </section>
   <div class="run-workbench">
-    <section class="panel" aria-labelledby="runs-title">
+    <section class="panel run-panel" aria-labelledby="runs-title">
       <div class="panel-heading">
         <h2 id="runs-title">Run history</h2>
         <small id="updated" class="updated">Connecting...</small>
       </div>
       <div class="list-tools">
         <label class="sr-only" for="search">Search runs</label>
-        <input id="search" class="search" type="search" placeholder="Search target, workspace, or ID..." autocomplete="off">
+        <input id="search" class="search" type="search" placeholder="Search target or ID..." autocomplete="off">
         <div class="filters" role="group" aria-label="Filter runs">
           <button class="filter selected" type="button" data-filter="all" aria-pressed="true">All</button>
           <button class="filter" type="button" data-filter="active" aria-pressed="false">Active</button>
           <button class="filter" type="button" data-filter="failed" aria-pressed="false">Failed</button>
-          <button class="filter" type="button" data-filter="success" aria-pressed="false">Successful</button>
+          <button class="filter" type="button" data-filter="success" aria-pressed="false">Passed</button>
         </div>
       </div>
       <div id="runs" class="run-list"><p class="empty">Loading recent runs...</p></div>
     </section>
-    <section class="panel" aria-labelledby="detail-panel-title">
-      <div class="panel-heading">
-        <h2 id="detail-panel-title">Run session</h2>
-        <span id="run-state"></span>
-      </div>
-      <div id="detail" class="content">
-        <div class="empty"><strong>Select a run</strong>Task status and logs will appear here.</div>
-      </div>
-      <div id="activity" class="content" hidden>
-        <div class="activity-toolbar" role="group" aria-label="Run session view">
-          <button class="filter selected" type="button" data-activity="timeline" aria-pressed="true">Timeline</button>
-          <button class="filter" type="button" data-activity="tasks" aria-pressed="false">Tasks</button>
+    <section class="panel dag-workspace" aria-labelledby="dag-title">
+      <header class="dag-header">
+        <div class="dag-heading">
+          <div class="dag-title-row"><h2 id="dag-title">Select a run</h2><span id="dag-state"></span></div>
+          <p id="dag-meta" class="dag-meta"></p>
         </div>
-        <div id="activity-content" class="section-heading"></div>
-        <div id="activity-list"></div>
-      </div>
-    </section>
-    <section class="panel run-inspector" aria-labelledby="inspector-title">
-      <div class="panel-heading"><h2 id="inspector-title">Task inspector</h2></div>
-      <div id="inspect-controls" class="inspect-controls" hidden>
-        <label for="inspect-task" class="workspace-label">TASK</label>
-        <select id="inspect-task" class="revision-select"></select>
-      </div>
-      <div id="task-inspector" class="inspect-content">
-        <div class="empty"><strong>No task selected</strong>Choose a task to inspect its details and output.</div>
-      </div>
-      <div id="log-panel" class="inspect-content" hidden>
-        <div class="log-head">
-          <h3 id="log-title">Output</h3>
-          <label class="follow-log"><input id="follow-log" type="checkbox" checked> Follow</label>
+        <div class="dag-actions">
+          <button id="dag-browse" class="workspace-button" type="button" hidden>Browse workflows</button>
         </div>
-        <p id="log-hint" class="log-hint" hidden></p>
-        <pre id="task-log" tabindex="0" aria-label="Task log output"></pre>
+      </header>
+      <div id="dag-stats" class="dag-stats" hidden></div>
+      <div class="dag-toolbar">
+        <div class="dag-tabs" role="tablist" aria-label="Run views">
+          <button class="filter selected" type="button" role="tab" data-dag-view="graph" aria-selected="true">Graph</button>
+          <button class="filter" type="button" role="tab" data-dag-view="timeline" aria-selected="false">Timeline</button>
+          <button class="filter" type="button" role="tab" data-dag-view="tasks" aria-selected="false">Tasks</button>
+        </div>
+        <div class="dag-tools">
+          <label class="dag-check"><input id="dag-critical" type="checkbox" checked> Critical path</label>
+          <select id="dag-filter" class="revision-select" aria-label="Filter tasks">
+            <option value="all">All tasks</option>
+            <option value="problems">Problems</option>
+            <option value="open">Running and pending</option>
+          </select>
+          <button id="dag-zoom-out" class="icon-button" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+          <button id="dag-zoom-in" class="icon-button" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+          <button id="dag-fit" class="workspace-button" type="button">Fit</button>
+        </div>
+      </div>
+      <div class="dag-stage">
+        <div id="dag-canvas" class="dag-canvas" hidden><svg id="dag-svg" role="img" aria-label="Run dependency graph"></svg></div>
+        <div id="dag-timeline" class="dag-timeline" role="tabpanel" aria-label="Run timeline" hidden></div>
+        <div id="dag-table" class="dag-table" role="tabpanel" aria-label="Task table" hidden></div>
+        <div id="dag-empty" class="empty"><strong>Select a run</strong>Its dependency graph and logs will appear here.</div>
+      </div>
+      <div id="dag-insights" class="dag-insights" hidden></div>
+      <div id="dag-drawer" class="dag-drawer" hidden>
+        <div class="dag-drawer-head">
+          <div class="dag-drawer-title"><h3 id="dag-task-name"></h3><span id="dag-task-state"></span></div>
+          <div class="dag-drawer-actions">
+            <label class="follow-log"><input id="follow-log" type="checkbox" checked> Follow</label>
+            <button id="copy-log" class="icon-button" type="button" title="Copy output" aria-label="Copy output">
+              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>
+            </button>
+            <button id="dag-drawer-close" class="icon-button" type="button" aria-label="Close task details">×</button>
+          </div>
+        </div>
+        <div class="dag-drawer-body">
+          <dl id="dag-task-facts" class="dag-facts"></dl>
+          <div class="dag-log"><p id="log-hint" class="log-hint" hidden></p><pre id="task-log" tabindex="0" aria-label="Task log output"></pre></div>
+        </div>
       </div>
     </section>
   </div>
   </div>
   <div id="page-workflows" hidden>
     <section class="page-heading">
-      <div><p class="eyebrow">Workspace library</p><h1>Workflows</h1><p class="subtitle">Browse project and user workflow files.</p></div>
-      <button id="refresh-workflows" class="refresh-button" type="button"><span class="refresh-icon" aria-hidden="true">&#8635;</span> Refresh</button>
+      <div><h1>Workflows</h1><p class="subtitle">Browse project and user workflow files.</p></div>
+      <button id="refresh-workflows" class="refresh-button" type="button" aria-label="Refresh workflows">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.8V5h-2.2"/></svg>
+        <span class="refresh-label">Refresh</span>
+      </button>
     </section>
     <div id="workflow-error" class="error" role="alert" hidden></div>
     <div class="workbench-grid">
@@ -597,7 +871,8 @@
 </dialog>
 <script>
   let selectedRun = null, selectedTask = null, busy = false, listKey = "", detailKey = "";
-  let snapshot = null, activityView = "timeline", runRequest = 0, logRequest = 0;
+  let snapshot = null, dagView = "graph", dagCritical = true, dagFilter = "all", runRequest = 0, logRequest = 0;
+  let dagState = null, dagScale = 1, dagTx = 0, dagTy = 0, dagDrag = null;
   let latestRuns = [], activeFilter = "all";
   const $ = id => document.getElementById(id);
   const el = (tag, text, cls) => {
@@ -608,6 +883,33 @@
   };
   const badge = state => el("span", state, "badge " + state);
   const time = value => value ? new Date(value).toLocaleString() : "—";
+  const shortTime = value => value ? new Date(value).toLocaleString([], {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) : "—";
+  const ago = value => {
+    const timestamp = Date.parse(value || "");
+    if (!Number.isFinite(timestamp)) return "—";
+    const seconds = Math.max(0, Math.round((Date.now() - timestamp) / 1000));
+    if (seconds < 60) return seconds + "s ago";
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return minutes + "m ago";
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return hours + "h ago";
+    return Math.floor(hours / 24) + "d ago";
+  };
+  const ICON_PATHS = {
+    more: "M3 8h.01M8 8h.01M13 8h.01",
+    chevron: "M6 4l4 4-4 4"
+  };
+  function svgIcon(name, cls = "icon") {
+    const ns = "http://www.w3.org/2000/svg";
+    const icon = document.createElementNS(ns, "svg");
+    icon.setAttribute("viewBox", "0 0 16 16");
+    icon.setAttribute("class", cls);
+    icon.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", ICON_PATHS[name]);
+    icon.append(path);
+    return icon;
+  }
   const duration = (start, end) => {
     const from = Date.parse(start || "");
     const parsedEnd = end ? Date.parse(end) : Date.now();
@@ -694,7 +996,10 @@
       top.append(el("span", run.target, "run-target"), badge(run.state));
       button.append(top);
       const foot = el("div", null, "run-foot");
-      foot.append(el("span", time(run.startedAt || run.queuedAt)), el("span", run.id.slice(0, 8)));
+      const started = run.startedAt || run.queuedAt;
+      const stamp = el("span", ago(started));
+      stamp.title = time(started);
+      foot.append(stamp, el("span", run.id.slice(0, 8)));
       button.append(foot);
       button.onclick = () => {
         if (!selectRun(run.id)) return;
@@ -714,13 +1019,23 @@
     selectedTask = null;
     snapshot = null;
     detailKey = "";
+    runRequest++;
     logRequest++;
-    $("run-state").replaceChildren();
-    $("activity").hidden = true;
-    $("detail").replaceChildren(id
-      ? placeholder("Loading run", "Reading the latest snapshot...")
-      : placeholder("Select a run", "Task activity will appear here."));
-    renderInspector();
+    $("dag-state").replaceChildren();
+    $("dag-meta").replaceChildren();
+    $("dag-drawer").hidden = true;
+    $("dag-insights").hidden = true;
+    if (id) {
+      $("dag-title").textContent = "Loading run...";
+      $("dag-stats").hidden = true;
+      $("dag-canvas").hidden = true;
+      $("dag-timeline").hidden = true;
+      $("dag-table").hidden = true;
+      $("dag-empty").hidden = false;
+      $("dag-empty").replaceChildren(placeholder("Loading run", "Reading the latest snapshot..."));
+    } else {
+      clearDag();
+    }
     renderWorkspaces();
     return true;
   }
@@ -741,172 +1056,568 @@
     if (nextDetailKey !== detailKey) {
       detailKey = nextDetailKey;
       snapshot = observed.snapshot;
-      if (!snapshot.tasks.some(task => task.name === selectedTask)) selectedTask = null;
-      renderSnapshot(observed);
-      renderActivity();
-      renderInspector();
+      if (selectedTask && !snapshot.tasks.some(task => task.name === selectedTask)) selectedTask = null;
+      renderDag(snapshot, observed.warning);
+      const wanted = decodeURIComponent(location.hash.slice(1));
+      if (wanted && dagState?.byName.has(wanted)) openDagTask(wanted);
     }
-    await loadTaskLog();
+    if (selectedTask) await loadTaskLog();
   }
 
-  function renderSnapshot({snapshot: run, warning}) {
-    $("run-state").replaceChildren(badge(run.state));
-    const detail = $("detail");
-    detail.replaceChildren();
-    const heading = el("div", null, "detail-top");
-    const title = el("div");
-    title.append(el("h2", run.target), el("div", "Run " + run.id, "detail-target"));
-    heading.append(title);
-    const browse = el("button", "Browse workflows", "workspace-button");
-    browse.type = "button";
-    browse.onclick = () => {
+  const DAG = { NW: 150, NH: 58, GX: 46, GY: 30 };
+  const stateClass = state => String(state || "PENDING").toLowerCase();
+  const formatSeconds = seconds => {
+    if (seconds == null || !Number.isFinite(seconds)) return "—";
+    if (seconds < 60) return Math.round(seconds) + "s";
+    const minutes = Math.floor(seconds / 60);
+    const rest = Math.floor(seconds % 60);
+    return rest ? `${minutes}m ${rest}s` : `${minutes}m`;
+  };
+  const taskSeconds = task => {
+    if (!task || task.state === "PENDING" || task.state === "SKIPPED") return null;
+    const start = Date.parse(task.startedAt || "");
+    if (!Number.isFinite(start)) return null;
+    const finished = task.finishedAt ? Date.parse(task.finishedAt) : Date.now();
+    return Math.max(0, Math.round(((Number.isFinite(finished) ? finished : Date.now()) - start) / 1000));
+  };
+  const taskSub = task => {
+    if (task.state === "SKIPPED") return "skipped";
+    if (task.state === "PENDING") return "waiting";
+    if (task.state === "READY") return "ready";
+    const seconds = taskSeconds(task);
+    const elapsed = seconds == null ? "" : (task.state === "RUNNING" ? "running " : "") + formatSeconds(seconds);
+    if (task.exitCode != null) return (elapsed ? elapsed + " · " : "") + "exit " + task.exitCode;
+    return elapsed || stateClass(task.state);
+  };
+
+  function criticalPath(tasks) {
+    const byName = new Map(tasks.map(task => [task.name, task]));
+    const order = [];
+    const seen = new Set();
+    const visit = name => {
+      if (seen.has(name) || !byName.has(name)) return;
+      seen.add(name);
+      for (const dep of byName.get(name).needs || []) visit(dep);
+      order.push(name);
+    };
+    tasks.forEach(task => visit(task.name));
+    const best = new Map();
+    let end = null, max = -1;
+    for (const name of order) {
+      const task = byName.get(name);
+      const cost = taskSeconds(task) ?? 0;
+      let prev = null, value = cost;
+      for (const dep of task.needs || []) {
+        if (!byName.has(dep)) continue;
+        const candidate = (best.get(dep)?.value ?? 0) + cost;
+        if (candidate > value) { value = candidate; prev = dep; }
+      }
+      best.set(name, {value, prev});
+      if (value >= max) { max = value; end = name; }
+    }
+    const path = [], nodes = new Set(), edges = new Set();
+    for (let name = end; name; name = best.get(name)?.prev) {
+      path.unshift(name);
+      nodes.add(name);
+    }
+    for (let index = 1; index < path.length; index++) edges.add(path[index - 1] + ">" + path[index]);
+    return {path, nodes, edges, seconds: Math.max(0, max)};
+  }
+
+  function layoutDag(tasks) {
+    const byName = new Map(tasks.map(task => [task.name, task]));
+    const level = new Map(), indegree = new Map();
+    for (const task of tasks) {
+      indegree.set(task.name, (task.needs || []).filter(name => byName.has(name)).length);
+    }
+    const queue = tasks.filter(task => indegree.get(task.name) === 0).map(task => task.name);
+    for (const name of queue) level.set(name, 0);
+    while (queue.length) {
+      const name = queue.shift();
+      for (const task of tasks) {
+        if (!(task.needs || []).includes(name)) continue;
+        level.set(task.name, Math.max(level.get(task.name) ?? 0, (level.get(name) ?? 0) + 1));
+        indegree.set(task.name, indegree.get(task.name) - 1);
+        if (indegree.get(task.name) === 0) queue.push(task.name);
+      }
+    }
+    const groups = [];
+    for (const task of tasks) {
+      const column = level.get(task.name) ?? 0;
+      (groups[column] ||= []).push(task);
+    }
+    for (let pass = 0; pass < 3; pass++) {
+      for (let column = 1; column < groups.length; column++) {
+        const previous = groups[column - 1];
+        const position = new Map(previous.map((task, index) => [task.name, index]));
+        groups[column].sort((left, right) => {
+          const rank = task => (task.needs || []).reduce((sum, name) => sum + (position.get(name) ?? 0), 0) / Math.max(1, (task.needs || []).length);
+          return rank(left) - rank(right) || left.name.localeCompare(right.name);
+        });
+      }
+    }
+    const rows = Math.max(1, ...groups.map(group => group.length));
+    const levelHeight = rows * DAG.NH + (rows - 1) * DAG.GY;
+    const nodes = new Map();
+    groups.forEach((group, column) => {
+      const groupHeight = group.length * DAG.NH + (group.length - 1) * DAG.GY;
+      const top = 30 + (levelHeight - groupHeight) / 2;
+      group.forEach((task, row) => {
+        nodes.set(task.name, {...task, x: 40 + column * (DAG.NW + DAG.GX), y: top + row * (DAG.NH + DAG.GY)});
+      });
+    });
+    const width = 40 + Math.max(1, groups.length - 1) * (DAG.NW + DAG.GX) + DAG.NW + 40;
+    return {nodes, groups, width, height: 30 + levelHeight + 30};
+  }
+
+  function relatedNames(name) {
+    if (!dagState) return new Set();
+    const related = new Set([name]);
+    const up = current => {
+      for (const dep of dagState.byName.get(current)?.needs || []) {
+        if (related.has(dep)) continue;
+        related.add(dep);
+        up(dep);
+      }
+    };
+    up(name);
+    const down = current => {
+      for (const task of dagState.tasks) {
+        if (related.has(task.name) || !(task.needs || []).includes(current)) continue;
+        related.add(task.name);
+        down(task.name);
+      }
+    };
+    down(name);
+    return related;
+  }
+
+  const dagNamespace = "http://www.w3.org/2000/svg";
+  const svgNode = (tag, attrs = {}, text) => {
+    const node = document.createElementNS(dagNamespace, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    if (text != null) node.textContent = text;
+    return node;
+  };
+
+  function renderDagGraph() {
+    if (!dagState) return;
+    const svg = $("dag-svg");
+    svg.replaceChildren();
+    const defs = svgNode("defs");
+    const marker = svgNode("marker", {id: "dag-arrow", viewBox: "0 0 8 8", refX: "7", refY: "4", markerWidth: "5", markerHeight: "5", orient: "auto-start-reverse"});
+    marker.append(svgNode("path", {d: "M0 0 L8 4 L0 8 z", fill: "#c4ccd9"}));
+    defs.append(marker);
+    svg.append(defs);
+    const viewport = svgNode("g", {id: "dag-viewport"});
+    svg.append(viewport);
+    const nodes = dagState.layout.nodes;
+    for (const task of dagState.tasks) {
+      for (const dep of task.needs || []) {
+        const from = nodes.get(dep), to = nodes.get(task.name);
+        if (!from || !to) continue;
+        const x1 = from.x + DAG.NW, y1 = from.y + DAG.NH / 2;
+        const x2 = to.x, y2 = to.y + DAG.NH / 2;
+        const dx = Math.max(28, (x2 - x1) / 2);
+        const classes = ["dag-edge"];
+        if (task.state === "SKIPPED") classes.push("blocked");
+        if (dagState.byName.get(dep)?.state === "FAILED") classes.push("failed");
+        if (dagState.crit.edges.has(dep + ">" + task.name)) classes.push("crit");
+        viewport.append(svgNode("path", {
+          d: `M${x1} ${y1} C${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2 - 6} ${y2}`,
+          class: classes.join(" "),
+          "data-edge": dep + ">" + task.name
+        }));
+      }
+    }
+    for (const task of dagState.tasks) {
+      const point = nodes.get(task.name);
+      if (!point) continue;
+      const group = svgNode("g", {class: `dag-node ${stateClass(task.state)}`, transform: `translate(${point.x},${point.y})`, tabindex: "0", role: "button", "aria-label": `${task.name}, ${task.state}`});
+      group.dataset.name = task.name;
+      group.append(svgNode("rect", {class: "box", width: DAG.NW, height: DAG.NH, rx: "9"}));
+      group.append(svgNode("circle", {class: "ring", cx: DAG.NW - 12, cy: 12, r: 5}));
+      group.append(svgNode("circle", {class: "dot", cx: 14, cy: 16, r: 3.5}));
+      group.append(svgNode("text", {class: "name", x: 24, y: 20}, task.name.length > 19 ? task.name.slice(0, 18) + "…" : task.name));
+      group.append(svgNode("text", {class: "meta", x: 14, y: 39}, taskSub(task)));
+      const needs = task.needs || [];
+      group.append(svgNode("text", {class: "needs", x: 14, y: 53}, needs.length ? "needs " + needs[0] + (needs.length > 1 ? " +" + (needs.length - 1) : "") : "root"));
+      group.addEventListener("click", event => { event.stopPropagation(); openDagTask(task.name); });
+      group.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openDagTask(task.name); } });
+      group.addEventListener("mouseenter", () => highlightDag(task.name));
+      group.addEventListener("mouseleave", () => highlightDag(null));
+      viewport.append(group);
+    }
+    dagFit();
+    applyDagFilter();
+    applyDagCritical();
+    markDagSelected();
+  }
+
+  function highlightDag(name) {
+    const svg = $("dag-svg");
+    if (!svg) return;
+    const nodes = svg.querySelectorAll(".dag-node");
+    const edges = svg.querySelectorAll(".dag-edge");
+    if (!name) {
+      nodes.forEach(node => node.classList.remove("dim", "hl"));
+      edges.forEach(edge => edge.classList.remove("hl", "dim"));
+      if (selectedTask) markDagSelected();
+      return;
+    }
+    const related = relatedNames(name);
+    nodes.forEach(node => node.classList.toggle("dim", !related.has(node.dataset.name)));
+    edges.forEach(edge => {
+      const [from, to] = edge.dataset.edge.split(">");
+      const lit = related.has(from) && related.has(to);
+      edge.classList.toggle("hl", lit);
+      edge.classList.toggle("dim", !lit);
+    });
+  }
+
+  function markDagSelected() {
+    for (const node of $("dag-svg").querySelectorAll(".dag-node")) {
+      node.classList.toggle("sel", node.dataset.name === selectedTask);
+    }
+  }
+
+  function applyDagFilter() {
+    for (const node of $("dag-svg").querySelectorAll(".dag-node")) {
+      const task = dagState?.byName.get(node.dataset.name);
+      if (!task) continue;
+      const dim = dagFilter === "problems"
+        ? !["FAILED", "SKIPPED", "INTERRUPTED"].includes(task.state)
+        : dagFilter === "open"
+          ? !["RUNNING", "PENDING", "READY"].includes(task.state)
+          : false;
+      node.classList.toggle("dim", dim);
+    }
+  }
+
+  function applyDagCritical() {
+    for (const node of $("dag-svg").querySelectorAll(".dag-node")) {
+      node.classList.toggle("crit", dagCritical && dagState?.crit.nodes.has(node.dataset.name));
+    }
+    for (const edge of $("dag-svg").querySelectorAll(".dag-edge")) {
+      edge.classList.toggle("crit", dagCritical && dagState?.crit.edges.has(edge.dataset.edge));
+    }
+  }
+
+  function dagFit() {
+    if (!dagState || dagView !== "graph") return;
+    const canvas = $("dag-canvas");
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    if (!width || !height) return;
+    dagScale = Math.min(1, (width - 48) / dagState.layout.width, (height - 48) / dagState.layout.height);
+    dagTx = (width - dagState.layout.width * dagScale) / 2;
+    dagTy = 22;
+    applyDagTransform();
+  }
+
+  function applyDagTransform() {
+    const viewport = $("dag-svg").querySelector("#dag-viewport");
+    if (viewport) viewport.setAttribute("transform", `translate(${dagTx} ${dagTy}) scale(${dagScale})`);
+  }
+
+  function paintDagTask(task) {
+    $("dag-task-name").textContent = task.name;
+    $("dag-task-state").replaceChildren(badge(task.state));
+    const facts = $("dag-task-facts");
+    facts.replaceChildren();
+    const add = (label, value, cls) => {
+      facts.append(el("dt", label));
+      const dd = el("dd", value == null ? "—" : String(value), cls);
+      facts.append(dd);
+    };
+    add("Needs", (task.needs || []).length ? task.needs.join(", ") : "— (root)");
+    add("Started", task.startedAt ? shortTime(task.startedAt) : "not started");
+    add("Duration", taskSeconds(task) == null ? "—" : formatSeconds(taskSeconds(task)));
+    add("Exit", task.exitCode == null ? "—" : task.exitCode);
+    add("Attempts", task.attempts ?? 0);
+    const outputs = Object.entries(task.outputs || {});
+    if (outputs.length) add("Outputs", outputs.map(([key, value]) => key + " = " + value).join("; "));
+    if (task.error) add("Error", task.error, "dag-error");
+    if (task.daemonError) add("Daemon", task.daemonError, "dag-error");
+    if (task.state === "SKIPPED") add("Skipped", "a dependency did not succeed");
+  }
+
+  function openDagTask(name) {
+    if (!dagState || !dagState.byName.has(name)) return;
+    selectedTask = name;
+    paintDagTask(dagState.byName.get(name));
+    $("dag-drawer").hidden = false;
+    $("dag-insights").hidden = true;
+    $("task-log").textContent = "Loading output...";
+    $("log-hint").hidden = true;
+    markDagSelected();
+    loadTaskLog();
+    setTimeout(dagFit, 80);
+  }
+
+  function closeDagDrawer() {
+    if (!selectedTask) return;
+    selectedTask = null;
+    $("dag-drawer").hidden = true;
+    markDagSelected();
+    if (dagView === "graph") $("dag-insights").hidden = false;
+    dagFit();
+  }
+
+  function renderDag(run, warning) {
+    const tasks = Array.isArray(run.tasks) ? run.tasks : [];
+    dagState = {run, tasks, byName: new Map(tasks.map(task => [task.name, task])), layout: layoutDag(tasks), crit: criticalPath(tasks)};
+    $("dag-title").textContent = run.target || "Run";
+    $("dag-state").replaceChildren(badge(run.state));
+    const meta = $("dag-meta");
+    meta.replaceChildren();
+    const facts = [
+      ["Workspace", run.workspace],
+      ["Started", shortTime(run.startedAt)],
+      ["Duration", duration(run.startedAt, run.finishedAt)],
+      ["Concurrency", run.parallelism ?? "—"]
+    ];
+    for (const [label, value] of facts) {
+      const item = el("span", null, "dag-meta-item");
+      item.append(el("span", label, "dag-meta-label"), el("span", value == null ? "—" : String(value)));
+      meta.append(item);
+    }
+    $("dag-browse").hidden = false;
+    $("dag-browse").onclick = () => {
       if (hiddenWorkspaces.delete(run.workspace)) saveWorkspaces();
       openWorkspace(run.workspace);
       showPage("workflows");
     };
-    heading.append(browse);
-    detail.append(heading);
-
-    const meta = el("div", null, "run-meta");
-    const metrics = [
-      ["Workspace", run.workspace],
-      ["Started", time(run.startedAt)],
-      ["Duration", duration(run.startedAt, run.finishedAt)],
-      ["Concurrency", run.parallelism]
-    ];
-    for (const [label, value] of metrics) {
-      const card = el("div", null, "meta-card");
-      card.append(el("span", label, "meta-label"));
-      const valueNode = el("span", value, "meta-value");
-      valueNode.title = value;
-      card.append(valueNode);
-      meta.append(card);
+    const counts = {done: 0, running: 0, failed: 0, skipped: 0, pending: 0};
+    for (const task of tasks) {
+      if (task.state === "SUCCESS" || task.state === "CANCELLED" || task.state === "INTERRUPTED") counts.done++;
+      else if (task.state === "RUNNING") counts.running++;
+      else if (task.state === "FAILED") counts.failed++;
+      else if (task.state === "SKIPPED") counts.skipped++;
+      else counts.pending++;
     }
-    detail.append(meta);
-    if (warning) detail.append(el("p", warning, "warning"));
-
-    const tasks = run.tasks;
-    const completed = tasks.filter(item => isComplete(item.state) || item.state === "READY").length;
-    const progress = tasks.length ? Math.round(completed / tasks.length * 100) : 0;
-    const taskHeading = el("div", null, "section-heading");
-    taskHeading.append(el("h3", "Tasks"), el("span", `${completed} of ${tasks.length} complete`, "section-note"));
-    detail.append(taskHeading);
-    const track = el("div", null, "progress-track");
-    track.setAttribute("role", "progressbar");
-    track.setAttribute("aria-label", "Task completion");
-    track.setAttribute("aria-valuemin", "0");
-    track.setAttribute("aria-valuemax", "100");
-    track.setAttribute("aria-valuenow", String(progress));
-    const value = el("div", null, "progress-value");
-    value.style.width = progress + "%";
-    track.append(value);
-    detail.append(track);
-    $("activity").hidden = false;
-  }
-
-  function timeline(run) {
-    const events = [];
-    const add = (value, label, state, task) => {
-      const timestamp = Date.parse(value);
-      if (Number.isFinite(timestamp)) events.push({value, timestamp, label, state, task});
+    const stats = $("dag-stats");
+    stats.replaceChildren();
+    const addStat = (label, value, cls) => {
+      const item = el("span", null, "dag-stat " + (cls || ""));
+      item.append(el("span", label), el("strong", String(value)));
+      stats.append(item);
     };
-    add(run.startedAt, "Run started");
-    for (const task of run.tasks) {
-      add(task.startedAt, "Started", "RUNNING", task);
-      add(task.finishedAt, task.state === "READY" ? "Daemon ready" : "Task " + task.state.toLowerCase(), task.state, task);
+    addStat("Tasks", tasks.length, "total");
+    addStat("Done", counts.done, "success");
+    addStat("Running", counts.running, "active");
+    addStat("Failed", counts.failed, "failed");
+    addStat("Skipped", counts.skipped, "skipped");
+    addStat("Pending", counts.pending, "pending");
+    const crit = el("span", null, "dag-stat dag-crit-stat");
+    crit.append(el("span", "Critical path"), el("strong", formatSeconds(dagState.crit.seconds)));
+    stats.append(crit);
+    stats.hidden = false;
+    document.querySelector(".dag-workspace").classList.add("has-run");
+    $("dag-empty").hidden = true;
+    if (warning) {
+      const note = el("p", warning, "warning");
+      $("dag-stats").append(note);
     }
-    add(run.finishedAt, "Run " + run.state.toLowerCase(), run.state);
-    return events.sort((left, right) => left.timestamp - right.timestamp);
+    if (selectedTask && !dagState.byName.has(selectedTask)) selectedTask = null;
+    if (!selectedTask) $("dag-drawer").hidden = true;
+    renderDagView();
+    renderDagInsights();
+    if (selectedTask) {
+      paintDagTask(dagState.byName.get(selectedTask));
+      $("dag-drawer").hidden = false;
+      $("dag-insights").hidden = true;
+    }
   }
 
-  function renderActivity() {
-    if (!snapshot) return;
-    const timelineView = activityView === "timeline";
-    const entries = timelineView ? timeline(snapshot) : snapshot.tasks.map(task => ({
-      task, state: task.state, label: task.needs.length ? "Needs " + task.needs.join(", ") : "No dependencies"
-    }));
-    $("activity-content").replaceChildren(el("h3", timelineView ? "Execution timeline" : "All tasks"),
-      el("span", `${entries.length} ${timelineView ? "events" : "tasks"}`, "section-note"));
-    const host = $("activity-list");
-    const focused = host.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
-    const list = el(timelineView ? "ol" : "ul", null, "activity-list");
-    for (const [index, entry] of entries.entries()) {
-      const row = el("li", null, `activity-item ${entry.state || ""}`);
-      const picked = entry.task && entry.task.name === selectedTask;
-      const card = el(entry.task ? "button" : "div", null, "activity-card" + (picked ? " selected" : ""));
-      if (entry.task) {
-        card.type = "button";
-        card.dataset.task = entry.task.name;
-        card.dataset.focus = `${entry.task.name}:${entry.value || index}:${entry.label}`;
-        card.setAttribute("aria-pressed", String(picked));
-        card.onclick = () => inspectTask(entry.task.name);
-      }
-      const copy = el("span", null, "activity-copy");
-      copy.append(el("strong", entry.task?.name || entry.label));
-      if (entry.task || entry.value) {
-        copy.append(el("small", [entry.task && entry.label, entry.value && time(entry.value)].filter(Boolean).join(" · ")));
-      }
-      card.append(copy);
-      if (entry.state) card.append(badge(entry.state));
-      row.append(card);
-      list.append(row);
-    }
-    host.replaceChildren(entries.length ? list : placeholder("Nothing to show yet",
-      timelineView ? "Recorded task activity will appear here." : "This run has no task records."));
-    if (focused) [...host.querySelectorAll("[data-focus]")].find(node => node.dataset.focus === focused)?.focus({preventScroll: true});
+  function clearDag() {
+    dagState = null;
+    $("dag-title").textContent = "Select a run";
+    $("dag-state").replaceChildren();
+    $("dag-meta").replaceChildren();
+    $("dag-stats").hidden = true;
+    $("dag-stats").replaceChildren();
+    $("dag-canvas").hidden = true;
+    $("dag-timeline").hidden = true;
+    $("dag-table").hidden = true;
+    $("dag-drawer").hidden = true;
+    $("dag-insights").hidden = true;
+    $("dag-empty").hidden = false;
+    $("dag-empty").replaceChildren(placeholder("Select a run", "Its dependency graph and logs will appear here."));
+    document.querySelector(".dag-workspace").classList.remove("has-run");
   }
 
-  function renderInspector() {
-    const tasks = snapshot?.tasks || [];
-    const task = tasks.find(item => item.name === selectedTask);
-    const select = $("inspect-task");
-    const options = tasks.map(item => item.name);
-    if (select.dataset.options !== JSON.stringify(options)) {
-      select.replaceChildren(new Option("Select a task", ""), ...options.map(name => new Option(name, name)));
-      select.dataset.options = JSON.stringify(options);
-    }
-    select.value = task?.name || "";
-    $("inspect-controls").hidden = !tasks.length;
-    const panel = $("log-panel");
-    const key = task ? JSON.stringify([selectedRun, task.name]) : "";
-    if (panel.dataset.task !== key) {
-      panel.dataset.task = key;
-      $("task-log").textContent = task ? "Loading output..." : "";
-      $("log-hint").hidden = true;
-    }
-    panel.hidden = !task;
-    const inspector = $("task-inspector");
-    if (!task) {
-      inspector.replaceChildren(placeholder("No task selected", "Choose a task to inspect its details and output."));
+  function renderDagView() {
+    if (!dagState) return;
+    const graph = dagView === "graph", timeline = dagView === "timeline", table = dagView === "tasks";
+    $("dag-canvas").hidden = !graph;
+    $("dag-timeline").hidden = !timeline;
+    $("dag-table").hidden = !table;
+    if (graph) renderDagGraph();
+    else if (timeline) renderDagTimeline();
+    else renderDagTable();
+  }
+
+  function renderDagInsights() {
+    const host = $("dag-insights");
+    host.replaceChildren();
+    if (!dagState) {
+      host.hidden = true;
       return;
     }
-    const heading = el("div", null, "run-top");
-    heading.append(el("h2", task.name, "detail-target"), badge(task.state));
-    inspector.replaceChildren(heading, el("p", task.needs.length
-      ? "Depends on: " + task.needs.join(", ") : "No dependencies", "detail-target"));
-    if (task.startedAt) inspector.append(el("div", "Started: " + time(task.startedAt), "detail-target"));
-    if (task.finishedAt) inspector.append(el("div", "Finished: " + time(task.finishedAt), "detail-target"));
-    if (task.exitCode != null) inspector.append(el("div", "Exit code: " + task.exitCode, "detail-target"));
-    if (task.attempts > 1) inspector.append(el("div", "Attempts: " + task.attempts, "detail-target"));
-    for (const [key, value] of Object.entries(task.outputs || {})) {
-      inspector.append(el("div", "Produced: " + key + " = " + value, "detail-target"));
+    host.hidden = Boolean(selectedTask) || dagView !== "graph";
+    if (host.hidden) return;
+    const {crit, run, tasks, byName} = dagState;
+    const critCell = el("div", null, "dag-insight");
+    const critHead = el("h4", "Critical path");
+    critHead.append(el("span", formatSeconds(crit.seconds), "dag-insight-value"));
+    critCell.append(critHead);
+    const chain = el("div", null, "dag-chain");
+    crit.path.forEach((name, index) => {
+      if (index) chain.append(el("span", "→", "dag-arrow-text"));
+      const chip = el("button", name, "dag-chip");
+      chip.type = "button";
+      chip.onclick = () => openDagTask(name);
+      chain.append(chip);
+    });
+    critCell.append(chain);
+
+    const failCell = el("div", null, "dag-insight");
+    failCell.append(el("h4", "Failure"));
+    const failed = tasks.find(task => task.state === "FAILED" || task.state === "INTERRUPTED");
+    const skipped = tasks.filter(task => task.state === "SKIPPED");
+    if (failed) {
+      const title = el("div", null, "dag-fail-title");
+      title.append(el("strong", failed.name), el("span", [failed.exitCode != null ? "exit " + failed.exitCode : "failed", formatSeconds(taskSeconds(failed))].join(" · "), "dag-muted"));
+      failCell.append(title);
+      const reason = (failed.error || failed.daemonError || "No error message recorded.").split(";")[0];
+      failCell.append(el("p", reason, "dag-fail-text"));
+      if (skipped.length) failCell.append(el("p", "Skipped: " + skipped.map(task => task.name).join(", "), "dag-muted"));
+    } else {
+      failCell.append(el("p", "No failures in this run.", "dag-muted"));
     }
-    if (task.daemonHealth) inspector.append(el("div", "Daemon health: " + task.daemonHealth, "detail-target"));
-    if (task.error) inspector.append(el("p", task.error, "warning"));
-    if (task.daemonError) inspector.append(el("p", task.daemonError, "warning"));
-    $("log-title").textContent = "Output · " + task.name;
+
+    const slotsCell = el("div", null, "dag-insight");
+    const running = tasks.filter(task => task.state === "RUNNING").length;
+    const pending = tasks.filter(task => ["PENDING", "READY"].includes(task.state));
+    const ready = pending.filter(task => (task.needs || []).every(name => byName.get(name)?.state === "SUCCESS"));
+    slotsCell.append(el("h4", "Slots and waiting"));
+    slotsCell.append(el("p", `${running} running · ${run.parallelism ?? "?"} slots`, "dag-fail-title"));
+    slotsCell.append(el("p", `${ready.length} ready · ${Math.max(0, pending.length - ready.length)} blocked · ${pending.length} pending`, "dag-muted"));
+    host.append(critCell, failCell, slotsCell);
   }
 
-  function inspectTask(name) {
-    if (name === selectedTask) return;
-    selectedTask = name;
-    for (const card of $("activity-list").querySelectorAll("[data-task]")) {
-      const picked = card.dataset.task === name;
-      card.classList.toggle("selected", picked);
-      card.setAttribute("aria-pressed", String(picked));
+  function dagOrder() {
+    const order = [], seen = new Set();
+    const visit = name => {
+      if (seen.has(name) || !dagState.byName.has(name)) return;
+      seen.add(name);
+      for (const dep of dagState.byName.get(name).needs || []) visit(dep);
+      order.push(name);
+    };
+    dagState.tasks.forEach(task => visit(task.name));
+    return order;
+  }
+
+  function renderDagTimeline() {
+    const host = $("dag-timeline");
+    host.replaceChildren();
+    if (!dagState) return;
+    const {run, tasks, crit} = dagState;
+    const starts = tasks.map(task => Date.parse(task.startedAt || "")).filter(Number.isFinite);
+    const base = Date.parse(run.startedAt || "") || (starts.length ? Math.min(...starts) : Date.now());
+    const end = run.finishedAt ? Date.parse(run.finishedAt) : Date.now();
+    const span = Math.max(1000, end - base);
+    const head = el("div", null, "dag-tl-head");
+    head.append(el("span", "Task", "dag-tl-label"), el("span", "Elapsed", "dag-tl-axis-title"));
+    const axis = el("div", null, "dag-tl-axis");
+    for (let index = 0; index <= 4; index++) {
+      const tick = el("span", index === 0 ? "0:00" : "+" + Math.round(span / 60000 * index / 4) + "m", "dag-tl-tick");
+      tick.style.left = (index * 25) + "%";
+      axis.append(tick);
     }
-    renderInspector();
-    loadTaskLog();
+    host.append(head, axis);
+    const order = dagOrder();
+    for (const name of order) {
+      const task = dagState.byName.get(name);
+      if (!task) continue;
+      const row = el("div", null, "dag-tl-row");
+      if (task.name === selectedTask) row.classList.add("selected");
+      const label = el("div", null, "dag-tl-label");
+      const dot = el("span", null, "dag-tl-dot " + stateClass(task.state));
+      label.append(dot, el("span", task.name));
+      const track = el("div", null, "dag-tl-track");
+      const start = Date.parse(task.startedAt || "");
+      if (Number.isFinite(start)) {
+        const left = Math.max(0, Math.min(100, (start - base) / span * 100));
+        const finish = task.finishedAt ? Date.parse(task.finishedAt) : Date.now();
+        const right = Math.max(left + 0.4, Math.min(100, (finish - base) / span * 100));
+        const bar = el("span", null, "dag-tl-bar " + stateClass(task.state) + (crit.nodes.has(task.name) ? " crit" : ""));
+        bar.style.left = left + "%";
+        bar.style.width = Math.max(0.6, right - left) + "%";
+        bar.title = `${task.name} · ${formatSeconds(taskSeconds(task))}`;
+        track.append(bar);
+      } else {
+        const queued = el("span", "queued", "dag-tl-queued");
+        track.append(queued);
+      }
+      row.append(label, track);
+      row.addEventListener("click", () => openDagTask(task.name));
+      host.append(row);
+    }
+  }
+
+  function setDagView(view) {
+    if (!["graph", "timeline", "tasks"].includes(view)) return;
+    dagView = view;
+    for (const tab of document.querySelectorAll("[data-dag-view]")) {
+      const selected = tab.dataset.dagView === view;
+      tab.classList.toggle("selected", selected);
+      tab.setAttribute("aria-selected", String(selected));
+    }
+    if (!dagState) return;
+    renderDagView();
+    renderDagInsights();
+    if (view === "graph") setTimeout(dagFit, 30);
+  }
+
+  function renderDagTable() {
+    const host = $("dag-table");
+    host.replaceChildren();
+    if (!dagState) return;
+    const table = el("table", null, "dag-task-table");
+    const thead = el("thead");
+    const headRow = el("tr");
+    for (const label of ["Task", "State", "Needs", "Started", "Duration", "Exit", "Attempts"]) {
+      headRow.append(el("th", label));
+    }
+    thead.append(headRow);
+    const body = el("tbody");
+    for (const name of dagOrder()) {
+      const task = dagState.byName.get(name);
+      if (!task) continue;
+      const row = el("tr", null, task.name === selectedTask ? "selected" : "");
+      const nameCell = el("td");
+      nameCell.append(el("strong", task.name));
+      row.append(nameCell);
+      const stateCell = el("td");
+      stateCell.append(badge(task.state));
+      row.append(stateCell);
+      const needsCell = el("td");
+      if ((task.needs || []).length) {
+        for (const dep of task.needs) needsCell.append(el("span", dep, "dag-need"));
+      } else {
+        needsCell.append("—");
+      }
+      row.append(needsCell);
+      row.append(el("td", task.startedAt ? shortTime(task.startedAt) : "—"));
+      row.append(el("td", taskSeconds(task) == null ? "—" : formatSeconds(taskSeconds(task))));
+      row.append(el("td", task.exitCode == null ? "—" : String(task.exitCode)));
+      row.append(el("td", String(task.attempts ?? 0)));
+      row.addEventListener("click", () => openDagTask(task.name));
+      body.append(row);
+    }
+    table.append(thead, body);
+    host.append(table);
   }
 
   async function loadTaskLog() {
@@ -986,22 +1697,77 @@
     if (updateVisibleRuns()) renderRun().catch(showError);
   });
   $("refresh-button").addEventListener("click", refresh);
-  const activityButtons = document.querySelectorAll("[data-activity]");
-  for (const button of activityButtons) {
-    button.addEventListener("click", () => {
-      activityView = button.dataset.activity;
-      for (const tab of activityButtons) {
-        const selected = tab === button;
-        tab.classList.toggle("selected", selected);
-        tab.setAttribute("aria-pressed", String(selected));
-      }
-      renderActivity();
-    });
+  const dagTabs = document.querySelectorAll("[data-dag-view]");
+  for (const tab of dagTabs) {
+    tab.addEventListener("click", () => setDagView(tab.dataset.dagView));
   }
-  $("inspect-task").addEventListener("change", event => inspectTask(event.target.value || null));
+  $("dag-critical").addEventListener("change", event => {
+    dagCritical = event.target.checked;
+    applyDagCritical();
+  });
+  $("dag-filter").addEventListener("change", event => {
+    dagFilter = event.target.value;
+    applyDagFilter();
+    if (dagView === "tasks") renderDagTable();
+  });
+  $("dag-fit").addEventListener("click", dagFit);
+  $("dag-zoom-in").addEventListener("click", () => {
+    dagScale = Math.min(2.4, dagScale * 1.15);
+    applyDagTransform();
+  });
+  $("dag-zoom-out").addEventListener("click", () => {
+    dagScale = Math.max(0.4, dagScale / 1.15);
+    applyDagTransform();
+  });
+  const dagCanvas = $("dag-canvas");
+  dagCanvas.addEventListener("wheel", event => {
+    if (!dagState || dagView !== "graph") return;
+    event.preventDefault();
+    const rect = dagCanvas.getBoundingClientRect();
+    const mx = event.clientX - rect.left, my = event.clientY - rect.top;
+    const next = Math.max(0.4, Math.min(2.4, dagScale * (event.deltaY < 0 ? 1.1 : 0.9)));
+    dagTx = mx - (mx - dagTx) * (next / dagScale);
+    dagTy = my - (my - dagTy) * (next / dagScale);
+    dagScale = next;
+    applyDagTransform();
+  }, {passive: false});
+  dagCanvas.addEventListener("pointerdown", event => {
+    if (event.target.closest(".dag-node") || !dagState) return;
+    dagDrag = {x: event.clientX, y: event.clientY, tx: dagTx, ty: dagTy};
+    dagCanvas.classList.add("dragging");
+    dagCanvas.setPointerCapture(event.pointerId);
+  });
+  dagCanvas.addEventListener("pointermove", event => {
+    if (!dagDrag) return;
+    dagTx = dagDrag.tx + event.clientX - dagDrag.x;
+    dagTy = dagDrag.ty + event.clientY - dagDrag.y;
+    applyDagTransform();
+  });
+  dagCanvas.addEventListener("pointerup", () => {
+    dagDrag = null;
+    dagCanvas.classList.remove("dragging");
+  });
+  dagCanvas.addEventListener("click", event => {
+    if (!event.target.closest(".dag-node")) closeDagDrawer();
+  });
+  $("dag-drawer-close").addEventListener("click", closeDagDrawer);
   $("follow-log").addEventListener("change", event => {
     if (event.target.checked) $("task-log").scrollTop = $("task-log").scrollHeight;
   });
+  $("copy-log").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText($("task-log").textContent);
+      $("copy-log").title = "Copied";
+      $("copy-log").classList.add("copied");
+      setTimeout(() => {
+        $("copy-log").title = "Copy output";
+        $("copy-log").classList.remove("copied");
+      }, 1200);
+    } catch {
+      $("copy-log").title = "Could not copy output";
+    }
+  });
+  window.addEventListener("resize", () => { if (dagView === "graph") dagFit(); });
 
   const workspaceKey = "devpulse.workspace-list.v1";
   function readWorkspaces() {
@@ -1094,8 +1860,9 @@
       button.onclick = () => openWorkspace(path);
       row.append(button);
       if (path) {
-        const more = el("button", "⋯", "workspace-icon");
+        const more = el("button", null, "workspace-icon");
         more.type = "button";
+        more.append(svgIcon("more"));
         more.dataset.focus = "actions:" + path;
         more.title = "Workspace actions";
         more.setAttribute("aria-label", "Actions for " + workspaceLabel(path));
@@ -1364,10 +2131,28 @@
       const description = el("div", workflow.source + " · " + workflow.path, "detail-target");
       detail.append(description);
       const heading = el("div", null, "section-heading");
-      heading.append(el("h3", "Workflow source"), el("span", "Read only", "section-note"));
+      const actions = el("div", null, "section-actions");
+      const copy = el("button", null, "icon-button");
+      copy.type = "button";
+      copy.title = "Copy workflow source";
+      copy.setAttribute("aria-label", "Copy workflow source");
+      copy.append($("copy-log").querySelector("svg").cloneNode(true));
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(workflow.content || "");
+          copy.classList.add("copied");
+          copy.title = "Copied";
+          setTimeout(() => { copy.classList.remove("copied"); copy.title = "Copy workflow source"; }, 1200);
+        } catch {
+          copy.title = "Could not copy";
+        }
+      };
+      actions.append(el("span", "Read only", "section-note"), copy);
+      heading.append(el("h3", "Workflow source"), actions);
       detail.append(heading);
       const source = el("pre", workflow.content || "", "workflow-content");
       source.setAttribute("aria-label", "Workflow source");
+      source.tabIndex = 0;
       detail.append(source);
     } catch (error) {
       if (request !== workflowDetailRequest || id !== workflowId || requestedWorkspace !== workspace || sourceKind !== workflowSource) return;
@@ -1543,8 +2328,7 @@
       for (const entry of data.directories) {
         const button = el("button", null, "picker-folder");
         button.type = "button";
-        const arrow = el("span", "›");
-        arrow.setAttribute("aria-hidden", "true");
+        const arrow = svgIcon("chevron", "icon picker-arrow");
         button.append(folderIcon(), el("span", entry.name, "workspace-name"), arrow);
         button.onclick = () => {
           input.focus();
@@ -1604,6 +2388,8 @@
   setArchiveFilter(archivedWorkspaces.has(workspace));
   renderWorkspaces();
   refresh();
+  const initialView = new URLSearchParams(location.search).get("view");
+  if (initialView) setDagView(initialView);
   setInterval(() => {
     if (page === "runs" && !document.hidden) refresh();
   }, 2000);

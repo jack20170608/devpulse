@@ -68,16 +68,15 @@ class RunDashboardTest {
             var dashboard = read(client, base + "/");
             assertThat(dashboard)
                     .contains(
-                            "Execution dashboard",
-                            "Runs in view",
+                            "Follow runs, inspect tasks, and read output.",
+                            "Run dependency graph",
+                            "Run timeline",
+                            "Task table",
+                            "data-dag-view=\"graph\"",
+                            "id=\"dag-drawer\"",
+                            "id=\"task-log\"",
                             "data-filter=\"active\"",
-                            "Task completion",
-                            "Output · ",
                             "Run history",
-                            "Execution timeline",
-                            "Task inspector",
-                            "Produced: ",
-                            "Attempts: ",
                             "data-page=\"workflows\"",
                             "aria-label=\"Workspace views\"",
                             "data-system=\"environment\"",

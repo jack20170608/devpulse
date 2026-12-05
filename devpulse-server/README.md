@@ -27,9 +27,11 @@
 任务状态和日志尾部；页面每两秒刷新。看板是只读的，不提供启动或停止按钮。
 日志单次最多返回末尾 64 KiB。
 
-运行历史按工作区分组。选择一次运行后，可在时间线中查看已记录的开始与结束时间，
-或切换到任务列表查看尚未启动的任务。选择任务可查看依赖、退出信息和输出；
-启用“Follow”时，日志更新后自动滚动到底部。
+运行历史按工作区分组。选择一次运行后默认显示依赖图：节点按依赖分层，颜色表示状态，
+失败与跳过的传播、正在运行的任务和关键路径一眼可见。可切换到 Timeline（甘特式时间线）
+或 Tasks（表格）查看同一批任务；点击节点或表格行，在底部抽屉查看依赖、退出信息、
+产出与日志，启用“Follow”时日志更新后自动滚动到底部。勾选 Critical path 高亮最长耗时链，
+可按 Problems 或 Running and pending 过滤；`?view=timeline|tasks` 与 `#<task>` 可直接打开对应视图与任务。
 
 左侧工作区列表会显示近期运行涉及的目录。点击「+」打开目录选择弹窗：从服务端用户主目录开始，
 可以浏览子目录、显示隐藏目录或输入绝对路径。确认后把已有目录加入工作区列表，不会创建目录。
@@ -138,10 +140,13 @@ Open the token URL printed at startup to view the latest 100 server-submitted ru
 states, and log tails. The page refreshes every two seconds and is read-only: it does not
 offer start or stop buttons. Each log response contains at most the last 64 KiB.
 
-Run history is grouped by workspace. Select a run to see recorded start and finish times
-on its timeline, or switch to the task list to see tasks that have not started yet.
-Select a task to inspect its dependencies, exit information, and output. Enable Follow
-to scroll to the bottom when the log updates.
+Run history is grouped by workspace. Select a run to see its dependency graph by default:
+nodes are layered by dependency and colored by state, exposing failed/skipped propagation,
+running tasks, and the critical path. Switch to Timeline (Gantt) or Tasks (table) for the
+same run; click a node or row to open a bottom drawer with dependencies, exit information,
+outputs, and logs; Follow scrolls to the bottom when the log updates. Toggle Critical path
+to highlight the longest chain, filter by Problems or Running and pending, and use
+`?view=timeline|tasks` plus `#<task>` to open a view and task directly.
 
 The workspace sidebar lists directories from recent runs. Click “+” to open the directory picker.
 Browse from the server user's home, show hidden directories, or enter an absolute path.
