@@ -649,12 +649,45 @@
     }
     .dag-timeline { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 20px; }
     .dag-stage > .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    @media (min-width: 1800px) {
+      .sidebar { width: 280px; flex-basis: 280px; }
+      main { max-width: none; padding: 40px 48px 56px; }
+      .run-workbench { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
+      .dag-workspace { height: calc(100vh - 196px); }
+    }
+    .panel-minimize {
+      display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+      margin-left: auto; padding: 0; border: 1px solid transparent; border-radius: 7px;
+      background: none; color: #8a92a0; cursor: pointer; flex: 0 0 auto;
+    }
+    .panel-minimize:hover { background: #f1f3f7; color: #3a4250; }
+    .panel-heading > .updated { margin-left: auto; }
+    .panel-heading > .updated + .panel-minimize { margin-left: 4px; }
+    .panel-minimize svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; transition: transform .15s ease; }
+    .panel.minimized > :not(.panel-heading) { display: none !important; }
+    .panel.minimized .panel-heading { border-bottom: 0; }
+    .panel.minimized .panel-minimize svg { transform: rotate(180deg); }
+    .dag-workspace.minimized { height: auto; min-height: 0; }
+    .dag-workspace.minimized > :not(.dag-header) { display: none !important; }
+    .dag-workspace.minimized .dag-header { border-bottom: 0; }
+    .sidebar { transition: width .15s ease, flex-basis .15s ease; }
+    .sidebar.collapsed { width: 64px; flex-basis: 64px; padding: 14px 10px; }
+    .sidebar.collapsed .brand-name, .sidebar.collapsed .workspace-sidebar, .sidebar.collapsed .system-menu { display: none; }
+    .sidebar.collapsed .brand { flex-direction: column; gap: 10px; padding: 0; }
+    .sidebar.collapsed .brand .panel-minimize svg { transform: rotate(180deg); }
+    .sidebar .brand .panel-minimize { margin-left: auto; }
+    @media (max-width: 800px) {
+      .sidebar.collapsed { width: 100%; flex-basis: auto; padding: 13px 16px; }
+      .sidebar.collapsed .brand { flex-direction: row; }
+      .sidebar.collapsed .brand-name, .sidebar.collapsed .workspace-sidebar, .sidebar.collapsed .system-menu { display: block; }
+      .sidebar .brand .panel-minimize { display: none; }
+    }
   </style>
 </head>
 <body>
 <div class="app">
-<aside class="sidebar" aria-label="Workbench navigation">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">D</span><span class="brand-name">devpulse</span></div>
+<aside class="sidebar" data-panel="sidebar" aria-label="Workbench navigation">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">D</span><span class="brand-name">devpulse</span><button class="panel-minimize" type="button" data-minimize="sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4 6 8l4 4"/></svg></button></div>
   <section class="workspace-sidebar" aria-labelledby="workspace-title">
     <div class="workspace-toolbar">
       <h2 id="workspace-title">Workspaces</h2>
@@ -715,10 +748,13 @@
     </button>
   </section>
   <div class="run-workbench">
-    <section class="panel run-panel" aria-labelledby="runs-title">
+    <section class="panel run-panel" data-panel="run-panel" aria-labelledby="runs-title">
       <div class="panel-heading">
         <h2 id="runs-title">Run history</h2>
         <small id="updated" class="updated">Connecting...</small>
+        <button class="panel-minimize" type="button" data-minimize="run-panel" aria-expanded="true" aria-label="Minimize run history" title="Minimize run history">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
+        </button>
       </div>
       <div class="list-tools">
         <label class="sr-only" for="search">Search runs</label>
@@ -732,13 +768,16 @@
       </div>
       <div id="runs" class="run-list"><p class="empty">Loading recent runs...</p></div>
     </section>
-    <section class="panel dag-workspace" aria-labelledby="dag-title">
+    <section class="panel dag-workspace" data-panel="dag-workspace" aria-labelledby="dag-title">
       <header class="dag-header">
         <div class="dag-heading">
           <div class="dag-title-row"><h2 id="dag-title">Select a run</h2><span id="dag-state"></span></div>
           <p id="dag-meta" class="dag-meta"></p>
         </div>
         <div class="dag-actions">
+          <button class="panel-minimize" type="button" data-minimize="dag-workspace" aria-expanded="true" aria-label="Minimize run session" title="Minimize run session">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
+          </button>
           <button id="dag-browse" class="workspace-button" type="button" hidden>Browse workflows</button>
         </div>
       </header>
@@ -797,12 +836,18 @@
     </section>
     <div id="workflow-error" class="error" role="alert" hidden></div>
     <div class="workbench-grid">
-      <section class="panel" aria-labelledby="workflow-list-title">
-        <div class="panel-heading"><h2 id="workflow-list-title">Workflow files</h2><span id="workflow-count" class="updated"></span></div>
+      <section class="panel" data-panel="workflow-list" aria-labelledby="workflow-list-title">
+        <div class="panel-heading"><h2 id="workflow-list-title">Workflow files</h2><span id="workflow-count" class="updated"></span>
+          <button class="panel-minimize" type="button" data-minimize="workflow-list" aria-expanded="true" aria-label="Minimize workflow files" title="Minimize workflow files">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
+          </button></div>
         <div id="workflows" class="workflow-list"><div class="empty"><strong>Choose a workspace</strong>Use the sidebar to browse project workflows.</div></div>
       </section>
-      <section class="panel" aria-labelledby="workflow-detail-title">
-        <div class="panel-heading"><h2 id="workflow-detail-title">Workflow details</h2></div>
+      <section class="panel" data-panel="workflow-detail" aria-labelledby="workflow-detail-title">
+        <div class="panel-heading"><h2 id="workflow-detail-title">Workflow details</h2>
+          <button class="panel-minimize" type="button" data-minimize="workflow-detail" aria-expanded="true" aria-label="Minimize workflow details" title="Minimize workflow details">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
+          </button></div>
         <div id="workflow-detail" class="content"><div class="empty"><strong>Select a workflow</strong>Its source will appear here.</div></div>
       </section>
     </div>
@@ -1308,9 +1353,11 @@
     const canvas = $("dag-canvas");
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
-    dagScale = Math.min(1, (width - 48) / dagState.layout.width, (height - 48) / dagState.layout.height);
+    const wide = width >= 1500;
+    const maxScale = wide ? 1.45 : width >= 1000 ? 1.12 : 1;
+    dagScale = Math.min(maxScale, (width - 48) / dagState.layout.width, (height - 48) / dagState.layout.height);
     dagTx = (width - dagState.layout.width * dagScale) / 2;
-    dagTy = 22;
+    dagTy = wide ? Math.max(22, (height - dagState.layout.height * dagScale) / 2) : 22;
     applyDagTransform();
   }
 
@@ -2386,6 +2433,58 @@
   $("refresh-workflows").addEventListener("click", loadWorkflows);
   $("refresh-system").addEventListener("click", loadSystemInformation);
   setArchiveFilter(archivedWorkspaces.has(workspace));
+  const minimizedKey = "devpulse.ui.minimized.v1";
+  const panelLabels = {
+    "run-panel": "run history",
+    "dag-workspace": "run session",
+    "workflow-list": "workflow files",
+    "workflow-detail": "workflow details"
+  };
+  let minimizedPanels;
+  try {
+    minimizedPanels = new Set(JSON.parse(localStorage.getItem(minimizedKey) || "[]"));
+  } catch {
+    minimizedPanels = new Set();
+  }
+
+  function applyPanelMinimized(id, minimized, persist = true) {
+    const panel = document.querySelector(`[data-panel="${id}"]`);
+    if (!panel) return;
+    if (id === "sidebar") {
+      panel.classList.toggle("collapsed", minimized);
+    } else {
+      panel.classList.toggle("minimized", minimized);
+    }
+    const button = document.querySelector(`[data-minimize="${id}"]`);
+    if (button) {
+      button.setAttribute("aria-expanded", String(!minimized));
+      const label = id === "sidebar" ? "sidebar" : panelLabels[id] || id;
+      button.title = (minimized ? "Restore " : "Minimize ") + label;
+      button.setAttribute("aria-label", (minimized ? "Restore " : "Minimize ") + label);
+    }
+    if (!minimized && id === "dag-workspace") setTimeout(dagFit, 60);
+    if (persist) {
+      if (minimized) minimizedPanels.add(id);
+      else minimizedPanels.delete(id);
+      try {
+        localStorage.setItem(minimizedKey, JSON.stringify([...minimizedPanels]));
+      } catch {
+        // A private window can reject storage; the in-memory state still works.
+      }
+    }
+  }
+
+  for (const button of document.querySelectorAll("[data-minimize]")) {
+    button.addEventListener("click", () => {
+      const id = button.dataset.minimize;
+      const panel = document.querySelector(`[data-panel="${id}"]`);
+      if (!panel) return;
+      const minimized = id === "sidebar" ? panel.classList.contains("collapsed") : panel.classList.contains("minimized");
+      applyPanelMinimized(id, !minimized);
+    });
+  }
+  for (const id of minimizedPanels) applyPanelMinimized(id, true, false);
+
   renderWorkspaces();
   refresh();
   const initialView = new URLSearchParams(location.search).get("view");

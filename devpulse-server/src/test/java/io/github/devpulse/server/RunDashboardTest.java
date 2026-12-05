@@ -73,6 +73,8 @@ class RunDashboardTest {
                             "Run timeline",
                             "Task table",
                             "data-dag-view=\"graph\"",
+                            "data-minimize=\"sidebar\"",
+                            "data-minimize=\"run-panel\"",
                             "id=\"dag-drawer\"",
                             "id=\"task-log\"",
                             "data-filter=\"active\"",

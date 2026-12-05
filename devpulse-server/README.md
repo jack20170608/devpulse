@@ -30,7 +30,8 @@
 运行历史按工作区分组。选择一次运行后默认显示依赖图：节点按依赖分层，颜色表示状态，
 失败与跳过的传播、正在运行的任务和关键路径一眼可见。可切换到 Timeline（甘特式时间线）
 或 Tasks（表格）查看同一批任务；点击节点或表格行，在底部抽屉查看依赖、退出信息、
-产出与日志，启用“Follow”时日志更新后自动滚动到底部。勾选 Critical path 高亮最长耗时链，
+产出与日志，启用“Follow”时日志更新后自动滚动到底部。每个面板右上角的箭头可最小化为标题栏，再次点击恢复；
+左侧工作区栏可收起为图标栏，这些状态保存在当前浏览器。勾选 Critical path 高亮最长耗时链，
 可按 Problems 或 Running and pending 过滤；`?view=timeline|tasks` 与 `#<task>` 可直接打开对应视图与任务。
 
 左侧工作区列表会显示近期运行涉及的目录。点击「+」打开目录选择弹窗：从服务端用户主目录开始，
@@ -144,7 +145,9 @@ Run history is grouped by workspace. Select a run to see its dependency graph by
 nodes are layered by dependency and colored by state, exposing failed/skipped propagation,
 running tasks, and the critical path. Switch to Timeline (Gantt) or Tasks (table) for the
 same run; click a node or row to open a bottom drawer with dependencies, exit information,
-outputs, and logs; Follow scrolls to the bottom when the log updates. Toggle Critical path
+outputs, and logs; Follow scrolls to the bottom when the log updates. The chevron in each
+panel header minimizes it to its title bar, and the workspace sidebar collapses to an icon
+rail; both states stay in the current browser. Toggle Critical path
 to highlight the longest chain, filter by Problems or Running and pending, and use
 `?view=timeline|tasks` plus `#<task>` to open a view and task directly.
 
