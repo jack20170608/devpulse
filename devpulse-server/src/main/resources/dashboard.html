@@ -1064,7 +1064,8 @@
 
   function renderList(items = filteredRuns()) {
     const list = $("runs");
-    const hasRuns = ($("global-search").value.trim() ? latestRuns : workspaceRuns()).length > 0;
+    const query = $("global-search").value.trim().toLowerCase();
+    const hasRuns = (query ? latestRuns : workspaceRuns()).length > 0;
     const today = new Date();
     const yesterday = new Date(today);
     yesterday.setDate(today.getDate() - 1);
