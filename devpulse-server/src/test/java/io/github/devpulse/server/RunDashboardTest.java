@@ -86,6 +86,7 @@ class RunDashboardTest {
                             "id=\"global-search\"",
                             "id=\"search-summary\"",
                             "id=\"toggle-run-filters\"",
+                            "run-workbench.has-inspector",
                             "run-date-heading",
                             "run-status-dot",
                             "data-page=\"workflows\"",
@@ -102,7 +103,8 @@ class RunDashboardTest {
                             "type=\"password\"",
                             "data-page=\"environment\"",
                             "search-workspaces",
-                            "toggle-run-tools");
+                            "toggle-run-tools",
+                            ":has(.task-inspector");
             assertThat(dashboard.substring(0, dashboard.indexOf("</aside>")))
                     .containsSubsequence(
                             "id=\"workspace-list\"", "id=\"runs\"", "id=\"system-menu\"");

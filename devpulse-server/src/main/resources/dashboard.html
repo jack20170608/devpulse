@@ -411,7 +411,7 @@
     .stat.failed .stat-value { color: #c75563; }
     .run-workbench { display: grid; grid-template-columns: minmax(0, 1fr); }
     @media (min-width: 1120px) {
-      .run-workbench:has(.task-inspector:not([hidden])) { grid-template-columns: minmax(0, 1fr) clamp(300px, 26vw, 480px); }
+      .run-workbench.has-inspector { grid-template-columns: minmax(0, 1fr) clamp(300px, 26vw, 480px); }
       .run-workbench .task-inspector { border-top: 0; border-left: 1px solid #e6e8ed; }
     }
     .run-target { font-size: 12.5px; }
@@ -1128,6 +1128,11 @@
     if (focused) [...list.querySelectorAll("[data-focus]")].find(node => node.dataset.focus === focused)?.focus({preventScroll: true});
   }
 
+  function setInspectorVisible(visible) {
+    $("task-inspector").hidden = !visible;
+    document.querySelector(".run-workbench").classList.toggle("has-inspector", visible);
+  }
+
   function selectRun(id) {
     if (id === selectedRun) return false;
     selectedRun = id;
@@ -1138,7 +1143,7 @@
     logRequest++;
     $("dag-state").replaceChildren();
     $("dag-meta").replaceChildren();
-    $("task-inspector").hidden = true;
+    setInspectorVisible(false);
     $("dag-insights").hidden = true;
     if (id) {
       $("dag-title").textContent = "Loading run...";
@@ -1490,7 +1495,7 @@
     selectedTask = name;
     paintDagTask(dagState.byName.get(name));
     const inspector = $("task-inspector");
-    inspector.hidden = false;
+    setInspectorVisible(true);
     markDagSelected();
     if (reveal) {
       $("task-inspector-title").focus({preventScroll: true});
@@ -1505,7 +1510,7 @@
     const trigger = [...view.querySelectorAll("[data-name]")].find(node => node.dataset.name === selectedTask);
     selectedTask = null;
     logRequest++;
-    $("task-inspector").hidden = true;
+    setInspectorVisible(false);
     markDagSelected();
     (trigger?.getClientRects().length ? trigger : $("dag-title")).focus();
   }
@@ -1566,7 +1571,7 @@
       $("dag-stats").append(note);
     }
     if (selectedTask && !dagState.byName.has(selectedTask)) selectedTask = null;
-    $("task-inspector").hidden = !selectedTask;
+    setInspectorVisible(Boolean(selectedTask));
     renderDagView();
     renderDagInsights();
     if (selectedTask) {
@@ -1584,7 +1589,7 @@
     $("dag-canvas").hidden = true;
     $("dag-timeline").hidden = true;
     $("dag-table").hidden = true;
-    $("task-inspector").hidden = true;
+    setInspectorVisible(false);
     $("dag-insights").hidden = true;
     $("dag-empty").hidden = false;
     $("dag-empty").replaceChildren(placeholder("Select a run", "Its dependency graph and logs will appear here."));
