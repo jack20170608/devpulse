@@ -1,15 +1,11 @@
-# devpulse-tools 架构 / devpulse-tools architecture
+# devpulse-tools migration / devpulse-tools 迁移
 
-[项目首页](../../readme.MD) | [中文](#中文) | [English](#english)
+[中文](#中文) | [English](#english)
 
 ## 中文
 
-`devpulse-tools` 是 `packaging=pom` 的聚合模块，收纳与本产品核心无关、可独立发展的工具。当前只有 [Jira](jira/architecture.md)。
-
-这些工具不依赖 `devpulse-core`、`devpulse-storage` 或 `devpulse-cli`，也不被它们依赖；聚合只决定 reactor 组织。`devpulse-plugins` 这一名称留给将来的执行器插件（如 `executor-bash`），与本模块无关。
+`devpulse-tools` 已从 devpulse Maven reactor 中移除。原 Jira CLI 已迁移至独立的 [jira-cli 项目](https://github.com/jack20170608/jira-cli)；本页保留为旧架构文档路径的迁移入口。
 
 ## English
 
-`devpulse-tools` is a `packaging=pom` aggregator for tools that are unrelated to the product core and can evolve on their own. Today it holds only [Jira](jira/architecture.md).
-
-These tools depend on neither `devpulse-core`, `devpulse-storage` nor `devpulse-cli`, and nothing depends on them. Aggregation only organizes the reactor. The name `devpulse-plugins` is reserved for executor plugins such as `executor-bash`.
+`devpulse-tools` has been removed from the devpulse Maven reactor. The former Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli); this page remains as the migration entry point for the former architecture document.

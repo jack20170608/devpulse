@@ -6,6 +6,8 @@
 
 本文记录 2026-11-26 的架构讨论结论。存储模型见 [客户端/服务端模型与 v3 存储](client-server-model.md)。
 
+后续拆分：Jira CLI 已迁移至独立的 [jira-cli 项目](https://github.com/jack20170608/jira-cli)，不再作为 devpulse Maven 模块。
+
 ## 中文
 
 ### 1. 决定台账
@@ -134,7 +136,7 @@ devpulse-execution     装配与驱动（RunService）                       [�
 devpulse-plugins/
   executor-bash        BashShell、BashTaskAdapter、DaemonManager、bash spec
 devpulse-server        常驻进程：执行 + 唯一写库 + 事件流 + HTTP API
-devpulse-tools/jira    独立工具，零平台依赖，可独立发展
+jira-cli               独立仓库中的 Jira 工具
 devpulse                一个二进制：客户端命令 + server 子命令
 devpulse-dist          发行
 ```
@@ -168,11 +170,13 @@ devpulse-dist          发行
 
 ## English
 
+Since this architecture discussion, the Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli) and is no longer a devpulse Maven module.
+
 ### 1. Decisions
 
 | # | Decision | Why |
 |---|---|---|
-| 1 | Independent tools move to `devpulse-tools`; after the cleanup only Jira remains | Tools and plugins are different concepts |
+| 1 | Independent tools move to `devpulse-tools`; after the cleanup only Jira remains (historical; Jira now lives in the standalone [jira-cli project](https://github.com/jack20170608/jira-cli)) | Tools and plugins are different concepts |
 | 2 | Delete `gather` | 295 lines, no tests; its inventory ability folds into `doctor` |
 | 3 | `BashShell` and Bash execution move with the executor plugin; core keeps abstract resources only | core must contain no process spawning |
 | 4 | YAML becomes plain task data (`kind` plus a private `spec`) | The schema defines what a task is, not how it runs |
@@ -207,7 +211,7 @@ The platform validates the document and the graph: version, parallelism, unique 
 
 ### 7. Modules and order
 
-core, storage, spi, config, execution, `plugins/executor-bash`, server, `tools/jira`, and one `devpulse` binary. The order is: delete gather, rename `status --tools` to `doctor`, unify the binary, add the server, move execution behind it, rename `core.bash` and extract the executor plugin, then switch YAML to `kind`/`spec`. The first three phases are independent of the plugin work.
+core, storage, spi, config, execution, `plugins/executor-bash`, server, the standalone [jira-cli project](https://github.com/jack20170608/jira-cli), and one `devpulse` binary. The order is: delete gather, rename `status --tools` to `doctor`, unify the binary, add the server, move execution behind it, rename `core.bash` and extract the executor plugin, then switch YAML to `kind`/`spec`. The first three phases are independent of the plugin work.
 
 ### 8. Risks and non-goals
 

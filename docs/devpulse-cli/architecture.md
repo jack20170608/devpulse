@@ -8,7 +8,7 @@
 
 ### 职责与依赖
 
-`DevPulseCLI` 是 `devpulse <子命令>` 的唯一入口，内含 Pulse 的 `init`、`run`、`review`、`status`、`stop`、`doctor` 与服务端的 `server` 子命令。它只负责 picocli 参数分发，不重复实现配置、调度或环境盘点，也不包含 Jira。
+`DevPulseCLI` 是 `devpulse <子命令>` 的唯一入口，内含 Pulse 的 `init`、`run`、`review`、`status`、`stop`、`doctor` 与服务端的 `server` 子命令。它只负责 picocli 参数分发，不重复实现配置、调度或环境盘点，也不包含 Jira；Jira CLI 已迁移至独立的 [jira-cli 项目](https://github.com/jack20170608/jira-cli)。
 
 该模块依赖 `devpulse-core`、`devpulse-execution` 与 `devpulse-server`，继承 `devpulse-dependencies`。工具之间不相互依赖；共享库不注册命令，入口不动态发现或加载插件。
 
@@ -29,7 +29,7 @@ Shade 在 `package` 阶段生成 `devpulse-cli/target/devpulse.jar`，设置 `De
 
 ### Responsibilities and dependencies
 
-`DevPulseCLI` is the single `devpulse <subcommand>` entry point, containing Pulse's `init`, `run`, `review`, `status`, `stop`, `doctor` and the server's `server` subcommand. It only dispatches picocli arguments rather than reimplementing configuration, scheduling, or inventory, and does not include Jira.
+`DevPulseCLI` is the single `devpulse <subcommand>` entry point, containing Pulse's `init`, `run`, `review`, `status`, `stop`, `doctor` and the server's `server` subcommand. It only dispatches picocli arguments rather than reimplementing configuration, scheduling, or inventory, and does not include Jira; the Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli).
 
 The module depends on `devpulse-core`, `devpulse-execution` and `devpulse-server`, and inherits `devpulse-dependencies`. Tools do not depend on one another; shared libraries register no commands, and the entry point neither discovers nor loads plugins dynamically.
 

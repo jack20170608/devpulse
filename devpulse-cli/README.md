@@ -10,7 +10,7 @@
 
 devpulse 是一个面向开发者和运维工程师的本地 DevOps 工具箱，使用项目或用户级 YAML 工作流描述脚本、CLI 任务及其依赖，无需搭建远程 CI/CD 平台。
 
-**当前状态**：`devpulse` 按 `workflow`、`run`、`daemon`、`server` 分组，支持批任务、本地长驻进程和本地 Web 服务端。Jira 是独立工具。工具之间不相互依赖，也不内置 AI 调用；仅执行显式配置的长驻进程就绪检查，不自动探测 Docker 等工具的守护进程。
+**当前状态**：`devpulse` 按 `workflow`、`run`、`daemon`、`server` 分组，支持批任务、本地长驻进程和本地 Web 服务端。Jira CLI 已迁移至独立的 [jira-cli 项目](https://github.com/jack20170608/jira-cli)。本仓库不内置 AI 调用；仅执行显式配置的长驻进程就绪检查，不自动探测 Docker 等工具的守护进程。
 
 ### 环境与构建
 
@@ -25,7 +25,7 @@ bash build.sh --clean
 java -jar devpulse-cli\target\devpulse.jar --help
 ```
 
-CLI 产物为 `devpulse-cli\target\devpulse.jar`，它是发行包使用的唯一入口。模块组织见 [架构导航](../docs/architecture.md)，安装说明见 [发行与安装](../devpulse-dist/README.md)。Git Bash 中 `bash run.sh --help` 构建并运行 CLI，`bash integration-test/jira/run-jira.sh --help` 只运行已构建的 Jira；脚本仅在其子进程中移除 `JAVA_TOOL_OPTIONS`。
+CLI 产物为 `devpulse-cli\target\devpulse.jar`，它是发行包使用的唯一入口。模块组织见 [架构导航](../docs/architecture.md)，安装说明见 [发行与安装](../devpulse-dist/README.md)。Git Bash 中 `bash run.sh --help` 构建并运行 CLI；脚本仅在其子进程中移除 `JAVA_TOOL_OPTIONS`。
 
 ### 原生可执行文件（推迟）
 
@@ -46,7 +46,6 @@ CLI 产物为 `devpulse-cli\target\devpulse.jar`，它是发行包使用的唯�
 | `run` | `start`、`list`、`show`、`logs`、`cancel`、`retry`：管理单次运行 | 已实现 |
 | `daemon` | `list`、`stop`：查看和停止长驻进程 | 已实现 |
 | `server` | `start`、`run`、`status`、`stop`、`config`、`doctor`：维护服务端 | 已实现 |
-| 独立的 `devpulse-jira` | 从 HOCON/Markdown 模板创建 Jira Issue、导出与更新、流转、评论和附件；详见 [Jira CLI](../devpulse-tools/jira/README.md) | 已实现 |
 
 不指定子命令时显示主命令帮助。用 `--help` 查看各命令选项，用 `devpulse --version` 查看版本。
 
@@ -72,7 +71,7 @@ devpulse run start "$HOME/.devpulse/workflows/morning.yaml" --detach
 
 ### 各命令使用说明
 
-工作流命令与 YAML 配置见 [Pulse 命令层](../docs/devpulse-cli/pulse-commands.md)。Jira 不在 CLI 中，请参阅 [Jira](../devpulse-tools/jira/README.md)。
+工作流命令与 YAML 配置见 [Pulse 命令层](../docs/devpulse-cli/pulse-commands.md)。Jira CLI 已独立迁移，详见 [jira-cli 项目](https://github.com/jack20170608/jira-cli)。
 
 [架构设计](../docs/devpulse-cli/architecture.md)
 
@@ -84,7 +83,7 @@ devpulse run start "$HOME/.devpulse/workflows/morning.yaml" --detach
 
 devpulse is a local DevOps toolbox for developers and operations engineers. It describes scripts, CLI tasks, and their dependencies using project or user-level YAML workflows, without requiring a remote CI/CD platform.
 
-**Current status**: `devpulse` groups its commands into `workflow`, `run`, `daemon`, and `server`, supporting batch tasks, local long-running processes, and the local web server. Jira is an independent tool. The tools do not depend on one another and have no built-in AI calls. Pulse runs explicitly configured daemon readiness checks, not automatic health checks for tool daemons such as Docker.
+**Current status**: `devpulse` groups its commands into `workflow`, `run`, `daemon`, and `server`, supporting batch tasks, local long-running processes, and the local web server. The Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli). This repository has no built-in AI calls. Pulse runs explicitly configured daemon readiness checks, not automatic health checks for tool daemons such as Docker.
 
 ### Requirements and build
 
@@ -99,7 +98,7 @@ bash build.sh --clean
 java -jar devpulse-cli\target\devpulse.jar --help
 ```
 
-The CLI artifact is `devpulse-cli\target\devpulse.jar`; it is the single entry point used by release archives. See the [architecture index](../docs/architecture.md) for modules and [distribution and installation](../devpulse-dist/README.md) for installation. In Git Bash, `bash run.sh --help` builds and runs the CLI, while `bash integration-test/jira/run-jira.sh --help` runs the built Jira JAR. Scripts remove `JAVA_TOOL_OPTIONS` only in their child processes.
+The CLI artifact is `devpulse-cli\target\devpulse.jar`; it is the single entry point used by release archives. See the [architecture index](../docs/architecture.md) for modules and [distribution and installation](../devpulse-dist/README.md) for installation. In Git Bash, `bash run.sh --help` builds and runs the CLI. Scripts remove `JAVA_TOOL_OPTIONS` only in their child processes.
 
 ### Native executable (deferred)
 
@@ -120,7 +119,6 @@ What the investigation already established, so the work resumes in the right pla
 | `run` | `start`, `list`, `show`, `logs`, `cancel`, `retry`: manage executions | Implemented |
 | `daemon` | `list`, `stop`: inspect and stop long-running task processes | Implemented |
 | `server` | `start`, `run`, `status`, `stop`, `config`, `doctor`: administer the server | Implemented |
-| Standalone `devpulse-jira` | Create Jira issues from HOCON/Markdown templates, export and update, transition, comment, and attach files; see [Jira CLI](../devpulse-tools/jira/README.md) | Implemented |
 
 Running without a subcommand displays the main command help. Use `--help` for command options and `devpulse --version` for the version.
 
@@ -146,6 +144,6 @@ devpulse run start "$HOME/.devpulse/workflows/morning.yaml" --detach
 
 ### Command guides
 
-See the [Pulse command layer](../docs/devpulse-cli/pulse-commands.md) for workflow commands and YAML configuration. Jira is not part of the CLI; see [Jira](../devpulse-tools/jira/README.md).
+See the [Pulse command layer](../docs/devpulse-cli/pulse-commands.md) for workflow commands and YAML configuration. The Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli).
 
 [Architecture](../docs/devpulse-cli/architecture.md)

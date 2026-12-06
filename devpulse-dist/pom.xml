@@ -20,11 +20,6 @@
             <artifactId>devpulse-cli</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <dependency>
-            <groupId>io.github.devpulse</groupId>
-            <artifactId>jira</artifactId>
-            <version>${project.version}</version>
-        </dependency>
     </dependencies>
 
     <build>
@@ -40,12 +35,8 @@
                         <configuration>
                             <target>
                                 <mkdir dir="${project.build.directory}/checksums/devpulse"/>
-                                <mkdir dir="${project.build.directory}/checksums/jira"/>
                                 <checksum file="${project.basedir}/../devpulse-cli/target/devpulse.jar"
                                           todir="${project.build.directory}/checksums/devpulse"
-                                          fileext=".sha256" algorithm="SHA-256" format="MD5SUM"/>
-                                <checksum file="${project.basedir}/../devpulse-tools/jira/target/devpulse-jira.jar"
-                                          todir="${project.build.directory}/checksums/jira"
                                           fileext=".sha256" algorithm="SHA-256" format="MD5SUM"/>
                             </target>
                         </configuration>
@@ -57,8 +48,6 @@
                         <configuration>
                             <target>
                                 <checksum file="${project.build.directory}/devpulse-${project.version}.tar.gz"
-                                          fileext=".sha256" algorithm="SHA-256" format="MD5SUM"/>
-                                <checksum file="${project.build.directory}/devpulse-jira-${project.version}.tar.gz"
                                           fileext=".sha256" algorithm="SHA-256" format="MD5SUM"/>
                             </target>
                         </configuration>
@@ -78,18 +67,6 @@
                                 <descriptor>src/assembly/devpulse.xml</descriptor>
                             </descriptors>
                             <finalName>devpulse-${project.version}</finalName>
-                            <appendAssemblyId>false</appendAssemblyId>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>jira-archive</id>
-                        <phase>prepare-package</phase>
-                        <goals><goal>single</goal></goals>
-                        <configuration>
-                            <descriptors>
-                                <descriptor>src/assembly/jira.xml</descriptor>
-                            </descriptors>
-                            <finalName>devpulse-jira-${project.version}</finalName>
                             <appendAssemblyId>false</appendAssemblyId>
                         </configuration>
                     </execution>

@@ -4,7 +4,7 @@
 
 ## 中文
 
-devpulse 是基于 Java 21 和 Maven 的本地 DevOps 工具箱。`devpulse` 是唯一入口：它读取 `.devpulse.yaml`，通过 Bash 执行任务与依赖；Jira 作为独立工具单独发行。两者的安装与升级见 [发行与安装](devpulse-dist/README.md)。
+devpulse 是基于 Java 21 和 Maven 的本地 DevOps 工具箱。`devpulse` 是唯一入口：它读取 `.devpulse.yaml`，通过 Bash 执行任务与依赖。Jira CLI 已迁移至独立的 [jira-cli 项目](https://github.com/jack20170608/jira-cli)。
 
 ### 快速开始
 
@@ -13,11 +13,10 @@ devpulse 是基于 Java 21 和 Maven 的本地 DevOps 工具箱。`devpulse` 是
 ```bash
 bash build.sh --clean
 bash run.sh --help
-bash integration-test/jira/run-jira.sh --help
 java -jar devpulse-cli/target/devpulse.jar --help
 ```
 
-`build.sh` 默认构建全部模块，也支持 `bash build.sh pulse|jira|devpulse|dist` 按需构建，`--clean` 可清理所选模块的旧产物；`dist` 目标始终先清理再打包。`run.sh` 构建并运行统一入口；`integration-test/jira/run-jira.sh` 只运行已构建的 Jira JAR。两者都不会修改父终端的环境变量。可选安装与发行包见 [发行与安装](devpulse-dist/README.md)。运行 JAR 需要 Java 21 或更高版本；实际执行 `run` 和 `doctor` 还需要 Bash。
+`build.sh` 默认构建全部模块，也支持 `bash build.sh cli|dist` 按需构建，`--clean` 可清理所选模块的旧产物；`dist` 目标始终先清理再打包。`run.sh` 构建并运行统一入口，不会修改父终端的环境变量。安装与发行包见 [发行与安装](devpulse-dist/README.md)。运行 JAR 需要 Java 21 或更高版本；实际执行 `run` 和 `doctor` 还需要 Bash。
 
 ### 产品定位
 
@@ -32,7 +31,7 @@ devpulse 面向"**本地、无容器、Bash 原生、有状态**"的任务编排
 | [Bash 插件使用说明](devpulse-plugin/bash/README.md) | Bash 执行、Daemon 管理与环境采集 |
 | [devpulse CLI 使用说明](devpulse/README.md) | 统一入口与命令导航 |
 | [发行与安装](devpulse-dist/README.md) | 本地构建安装、升级与卸载 |
-| [Jira 使用说明](devpulse-tools/jira/README.md) | 连接配置、Issue 操作与 Markdown 边界 |
+| [Jira CLI](https://github.com/jack20170608/jira-cli) | 独立项目的连接配置、Issue 操作与 Markdown 边界 |
 | [模块架构导航](docs/architecture.md) | 按 Maven 模块组织的架构设计 |
 | [产品定位与竞品分析](docs/design/positioning.md) | 与 shell 的边界、竞品对比与产品设计准则 |
 | [个人工作台：痛点与产品方向](docs/design/personal-workbench.md) | 企业内部工作的痛点、方向假设与验证方式 |
@@ -52,16 +51,14 @@ devpulse-plugin/         执行插件聚合（POM）
 devpulse-storage/        运行状态持久化（H2 + JDBI）、schema 迁移与复用索引
 devpulse-execution/      执行内核：配置解析、计划、指纹与运行编排
 devpulse-cli/            统一 CLI：入口、Pulse 命令与服务端子命令
-devpulse-tools/          独立工具聚合
-  jira/                  独立的 Jira CLI
-devpulse-dist/           发行包（devpulse 与 Jira）
+devpulse-dist/           devpulse 发行包
 ```
 
 项目版本仅在根 `pom.xml` 的 `<revision>` 中定义；子模块的 `<parent><version>` 使用 `${revision}` 引用，不维护独立版本号。`devpulse-dependencies` 和 `devpulse-bom` 只生成 POM。工具输出和 AI 生成的命令应先审核；devpulse 不提供沙箱，也不内置 AI 调用。
 
 ## English
 
-devpulse is a local DevOps toolbox built with Java 21 and Maven. `devpulse` is the single entry point: it reads `.devpulse.yaml` and runs tasks and dependencies through Bash. Jira is an independent tool with its own release. See [distribution and installation](devpulse-dist/README.md) for installing and upgrading either one.
+devpulse is a local DevOps toolbox built with Java 21 and Maven. `devpulse` is the single entry point: it reads `.devpulse.yaml` and runs tasks and dependencies through Bash. The Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli).
 
 ### Quick start
 
@@ -70,11 +67,10 @@ From the repository root (use Git Bash on Windows):
 ```bash
 bash build.sh --clean
 bash run.sh --help
-bash integration-test/jira/run-jira.sh --help
 java -jar devpulse-cli/target/devpulse.jar --help
 ```
 
-`build.sh` builds every module by default, or use `bash build.sh pulse|jira|devpulse|dist` to build a selected target; `--clean` removes its previous output, while `dist` always cleans before packaging. `run.sh` builds and runs the unified entry point; `integration-test/jira/run-jira.sh` runs the built Jira JAR. Neither modifies the parent shell's environment. See [distribution and installation](devpulse-dist/README.md) for installation. Running the JARs requires Java 21 or later; `run` and `doctor` also require Bash.
+`build.sh` builds every module by default, or use `bash build.sh cli|dist` to build a selected target; `--clean` removes its previous output, while `dist` always cleans before packaging. `run.sh` builds and runs the unified entry point without modifying the parent shell's environment. See [distribution and installation](devpulse-dist/README.md) for installation. Running the JAR requires Java 21 or later; `run` and `doctor` also require Bash.
 
 ### Positioning
 
@@ -89,7 +85,7 @@ devpulse targets task orchestration that is **local, container-free, native to B
 | [Bash plugin guide](devpulse-plugin/bash/README.md) | Bash execution, daemons, and environment collection |
 | [devpulse CLI guide](devpulse/README.md) | Unified entry point and command navigation |
 | [Distribution and installation](devpulse-dist/README.md) | Local build installation, upgrades, and removal |
-| [Jira guide](devpulse-tools/jira/README.md) | Connection configuration, issue operations, and Markdown boundaries |
+| [Jira CLI](https://github.com/jack20170608/jira-cli) | Connection configuration, issue operations, and Markdown boundaries in the standalone project |
 | [Module architecture index](docs/architecture.md) | Architecture organized by Maven module |
 | [Product positioning](docs/design/positioning.md) | Shell boundaries, competitors, and product design rules |
 | [Personal workbench: problems and direction](docs/design/personal-workbench.md) | Enterprise-work problems, direction hypotheses, and validation |
@@ -109,9 +105,7 @@ devpulse-plugin/         Execution plugin aggregation (POM)
 devpulse-storage/        Run state persistence (H2 + JDBI), schema migrations, and the reuse index
 devpulse-execution/      Execution kernel: configuration, plan, fingerprints, and run orchestration
 devpulse-cli/            Unified CLI: entry point, Pulse commands, server subcommand
-devpulse-tools/          Independent tool aggregator
-  jira/                  Standalone Jira CLI
-devpulse-dist/           Release archives (devpulse and Jira)
+devpulse-dist/           devpulse release archive
 ```
 
 Define the project version only in the root `pom.xml`'s `<revision>` property; child `<parent><version>` fields reference `${revision}` instead of maintaining separate versions. `devpulse-dependencies` and `devpulse-bom` produce POMs only. Review tool output and AI-generated commands before using them; devpulse is not a sandbox and does not include AI calls.

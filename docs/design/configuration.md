@@ -14,7 +14,7 @@
 | 配置 | 形式 | 位置 | 读取方 |
 |---|---|---|---|
 | 任务定义 | YAML | 工作区 `.workflow/<id>.yaml` | `PulseConfiguration` |
-| Jira 连接 | HOCON | `--config` / `./.jira/` / `~/.jira/` | `JiraConfiguration` |
+| Jira 连接（[独立项目](https://github.com/jack20170608/jira-cli)） | HOCON | `--config` / `./.jira/` / `~/.jira/` | Jira CLI |
 | 服务端参数 | 仅命令行 | `--port`、`--directory` | `ServerCommand` |
 | 日志 | XML | classpath `logback.xml` | logback |
 
@@ -52,7 +52,7 @@ workspace/
 
 **一个工具一份配置文件**，默认位置固定，`--config <path>` 覆盖。不扫描多个目录、不做工作区级与用户级的层叠合并。
 
-这条规则与现有 Jira 一致：Jira 已经是"默认路径 + `--config` 覆盖"的单个 HOCON 文件，本设计把服务端对齐到同一模式。
+这条规则与独立的 [Jira CLI](https://github.com/jack20170608/jira-cli) 一致：它使用"默认路径 + `--config` 覆盖"的单个 HOCON 文件，本设计把服务端对齐到同一模式。
 
 `.devpulse/` 是**输出**（运行状态），`workflows/` 与 `config.conf` 是**输入**，三者不混放。
 
@@ -254,7 +254,7 @@ and [server configuration](../../devpulse-server/README.md) for the implemented 
 
 ### 1. Problem
 
-Configuration has no system today: a YAML task file at the workspace root, HOCON for Jira, command-line flags only for the server, and an XML logging file on the classpath. Server settings cannot be stored, three formats coexist, and changing the log level needs a rebuild.
+Configuration has no system today: a YAML task file at the workspace root, HOCON in the standalone [Jira CLI](https://github.com/jack20170608/jira-cli), command-line flags only for the server, and an XML logging file on the classpath. Server settings cannot be stored, three formats coexist, and changing the log level needs a rebuild.
 
 ### 2. Responsibility boundary
 
@@ -279,7 +279,7 @@ workspace/
 └── server.json             # server runtime state
 ```
 
-**One configuration file per tool**, at a fixed default location, overridden by `--config <path>`. No directory scanning and no workspace/user layering. Jira already follows this pattern, and the server now matches it.
+**One configuration file per tool**, at a fixed default location, overridden by `--config <path>`. No directory scanning and no workspace/user layering. The standalone [Jira CLI](https://github.com/jack20170608/jira-cli) follows this pattern, and the server now matches it.
 
 Inputs are `workflows/` and `config.conf`; `.devpulse/` is output.
 

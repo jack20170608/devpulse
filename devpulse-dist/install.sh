@@ -3,10 +3,10 @@ set -euo pipefail
 
 usage() {
     cat <<'USAGE'
-Usage: ./install.sh devpulse|jira [--version VERSION] [--prefix DIR]
-       install.sh --tool devpulse|jira --version VERSION --base-url URL [--prefix DIR]
-       install.sh --local --tool devpulse|jira [--version VERSION] [--base-url DIR] [--prefix DIR]
-       install.sh --uninstall --tool devpulse|jira [--prefix DIR]
+Usage: ./install.sh devpulse [--version VERSION] [--prefix DIR]
+       install.sh --tool devpulse --version VERSION --base-url URL [--prefix DIR]
+       install.sh --local --tool devpulse [--version VERSION] [--base-url DIR] [--prefix DIR]
+       install.sh --uninstall --tool devpulse [--prefix DIR]
 
 Installs one tool without Maven or administrator access (requires Java to run).
 The default prefix is ~/.local. Add PREFIX/bin to PATH.
@@ -23,13 +23,11 @@ USAGE
 
 die() { echo "devpulse installer: $*" >&2; exit 1; }
 
-# The unified CLI is published as devpulse-<version>.tar.gz; Jira keeps the
-# per-tool prefix. Everything else derives from these two names.
 archive_stem() {
-    if [[ "$1" == devpulse ]]; then printf '%s' devpulse; else printf '%s' "devpulse-$1"; fi
+    printf '%s' devpulse
 }
 jar_name() {
-    if [[ "$1" == devpulse ]]; then printf '%s' devpulse.jar; else printf '%s' "devpulse-$1.jar"; fi
+    printf '%s' devpulse.jar
 }
 
 decode_file_path() {
@@ -106,7 +104,7 @@ while (($#)); do
             ;;
         --uninstall) uninstall=true; shift ;;
         --local) local_install=true; shift ;;
-        devpulse|jira)
+        devpulse)
             [[ -z "$tool" ]] || die 'select exactly one tool'
             tool="$1"
             shift
@@ -116,7 +114,7 @@ while (($#)); do
     esac
 done
 
-[[ "$tool" == devpulse || "$tool" == jira ]] || die 'use install.sh devpulse or install.sh jira'
+[[ "$tool" == devpulse ]] || die 'use install.sh devpulse'
 if [[ "$uninstall" == false ]]; then
     if [[ -z "$base_url" ]]; then
         base_url="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/target"
@@ -139,9 +137,7 @@ if [[ "$uninstall" == false ]]; then
         archives=()
         for candidate in "$source_dir"/"$(archive_stem "$tool")"-*.tar.gz; do
             [[ -f "$candidate" ]] || continue
-            # devpulse- is a prefix of devpulse-jira-, so the unified tool must
-            # not claim another tool's archive.
-            if [[ "$tool" == devpulse && "${candidate##*/}" == devpulse-jira-* ]]; then
+            if [[ "${candidate##*/}" == devpulse-jira-* ]]; then
                 continue
             fi
             archives+=("$candidate")

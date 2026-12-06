@@ -8,11 +8,10 @@
 
 ### 0. 准备
 
-在 Git Bash 中从仓库根目录执行。先构建一次，再定义 `jira` 函数，并在临时目录中运行，避免 `.jira` 和导出文件进入仓库。
+在 Git Bash 中运行。先按 [jira-cli 项目说明](https://github.com/jack20170608/jira-cli)安装 CLI，并在临时目录中运行，避免 `.jira` 和导出文件进入仓库。
 
 ```bash
-bash build.sh jira --quiet
-JAR="$PWD/devpulse-tools/jira/target/devpulse-jira.jar" && jira() { java -jar "$JAR" "$@"; }
+command -v jira >/dev/null || { echo "Install Jira CLI from https://github.com/jack20170608/jira-cli" >&2; exit 1; }
 
 export JIRA_API_TOKEN='your-api-token'
 export JIRA_URL='https://your-site.atlassian.net'
@@ -210,12 +209,10 @@ A complete Jira lifecycle command set for manual execution in order, covering in
 
 ### 0. Preparation
 
-Run from the repository root in Git Bash. Build once, define a `jira` function, and work in a temporary directory so `.jira` and exported files stay out of the repository.
+Run in Git Bash. Install the CLI by following the [jira-cli project instructions](https://github.com/jack20170608/jira-cli), then work in a temporary directory so `.jira` and exported files stay out of the repository.
 
 ```bash
-bash build.sh jira --quiet
-JAR="$PWD/devpulse-tools/jira/target/devpulse-jira.jar"
-jira() { java -jar "$JAR" "$@"; }
+command -v jira >/dev/null || { echo "Install Jira CLI from https://github.com/jack20170608/jira-cli" >&2; exit 1; }
 
 export JIRA_API_TOKEN='your-api-token'
 export JIRA_URL='https://your-site.atlassian.net'
