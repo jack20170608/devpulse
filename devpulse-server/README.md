@@ -27,18 +27,21 @@
 任务状态和日志尾部；页面每两秒刷新。看板是只读的，不提供启动或停止按钮。
 日志单次最多返回末尾 64 KiB。
 
-运行历史按工作区分组。选择一次运行后默认显示依赖图：节点按依赖分层，颜色表示状态，
+左栏顶部有一个全局搜索框（快捷键 `/`），同时过滤工作区和运行历史；运行历史固定在工作区列表下方，不再嵌套在每个工作区里。
+运行历史按日期分组，最新运行在前；有搜索词时显示跨工作区的匹配，查看全部工作区时每条运行也会显示所属工作区。
+选择一次运行后默认显示依赖图：节点按依赖分层，颜色表示状态，
 失败与跳过的传播、正在运行的任务和关键路径一眼可见。可切换到 Timeline（甘特式时间线）
-或 Tasks（表格）查看同一批任务；点击节点或表格行，在底部抽屉查看依赖、退出信息、
-产出与日志，启用“Follow”时日志更新后自动滚动到底部。每个面板右上角的箭头可最小化为标题栏，再次点击恢复；
+或 Tasks（表格）查看同一批任务；点击节点、时间线或表格行，在独立右栏的 Details 中查看依赖、
+退出信息和产出，或切到 Log 查看日志。关闭右栏后，中间视图恢复全宽；窄屏上，右栏内容显示在图表下方。
+启用“Follow”时日志更新后自动滚动到底部。
+有折叠按钮的面板可最小化为标题栏，再次点击恢复；
 左侧工作区栏可收起为图标栏，这些状态保存在当前浏览器。勾选 Critical path 高亮最长耗时链，
 可按 Problems 或 Running and pending 过滤；`?view=timeline|tasks` 与 `#<task>` 可直接打开对应视图与任务。
 
 左侧工作区列表会显示近期运行涉及的目录。点击「+」打开目录选择弹窗：从服务端用户主目录开始，
 可以浏览子目录、显示隐藏目录或输入绝对路径。确认后把已有目录加入工作区列表，不会创建目录。
 每行的「⋯」菜单可重命名显示名称、复制目录路径、归档或从列表移除；可通过归档列表恢复。
-这些操作不会更改磁盘目录、工作流或运行历史。选中工作区后，侧栏显示最近三次运行，
-主区会同时切换近期运行与工作流的查看范围；
+这些操作不会更改磁盘目录、工作流或运行历史。选中工作区后，未搜索时运行历史和工作流切换到该范围；搜索时运行历史显示全局匹配；
 “All workspaces”显示全部近期运行，工作流页面则只显示个人工作流。列表与选择保存在当前
 浏览器，不修改服务端配置。在主区顶部切换 Runs 和 Workflows；左下角的 **System information**
 菜单可打开环境诊断和 Devpulse 配置。环境诊断展示 Java、Bash、工具与就绪检查；配置只读展示
@@ -141,12 +144,17 @@ Open the token URL printed at startup to view the latest 100 server-submitted ru
 states, and log tails. The page refreshes every two seconds and is read-only: it does not
 offer start or stop buttons. Each log response contains at most the last 64 KiB.
 
-Run history is grouped by workspace. Select a run to see its dependency graph by default:
+A global search box at the top of the sidebar (shortcut `/`) filters both workspaces and run
+history. Run history is a fixed section below the workspace list rather than being nested under
+each workspace; when a query is present it searches across workspaces, and each row shows its
+workspace when viewing all workspaces. Select a run to see its dependency graph by default:
 nodes are layered by dependency and colored by state, exposing failed/skipped propagation,
 running tasks, and the critical path. Switch to Timeline (Gantt) or Tasks (table) for the
-same run; click a node or row to open a bottom drawer with dependencies, exit information,
-outputs, and logs; Follow scrolls to the bottom when the log updates. The chevron in each
-panel header minimizes it to its title bar, and the workspace sidebar collapses to an icon
+same run; click a node, timeline entry, or table row to open the right panel. Details shows
+dependencies, exit information, and outputs; Log shows task output. Closing the panel gives
+the center view its full width back; on narrow screens, the panel sits below the graph.
+Follow scrolls to the bottom when the log updates. Panels with
+a chevron minimize to their title bar, and the workspace sidebar collapses to an icon
 rail; both states stay in the current browser. Toggle Critical path
 to highlight the longest chain, filter by Problems or Running and pending, and use
 `?view=timeline|tasks` plus `#<task>` to open a view and task directly.
@@ -156,8 +164,8 @@ Browse from the server user's home, show hidden directories, or enter an absolut
 Confirm to add an existing directory to the list; the picker does not create directories.
 Use a row's “⋯” menu to rename its display label, copy the path, archive it, or remove
 it from the list. Archived workspaces can be restored. These actions do not change directories,
-workflows, or run history. The selected workspace shows up to three recent runs in the sidebar and
-scopes both recent runs and workflows in the main panel. “All workspaces” shows all recent
+workflows, or run history. The selected workspace scopes run history and workflows when no search is active; while searching, run history shows global matches.
+“All workspaces” shows all recent
 runs and only personal workflows on the Workflows page. The list and selection stay in the
 current browser without changing the server configuration. Switch between Runs and Workflows at
 the top of the main panel. The bottom-left **System information** menu opens environment

@@ -68,7 +68,7 @@ class RunDashboardTest {
             var dashboard = read(client, base + "/");
             assertThat(dashboard)
                     .contains(
-                            "Follow runs, inspect tasks, and read output.",
+                            "aria-label=\"Run summary\"",
                             "src=\"/logo.svg\"",
                             "rel=\"icon\"",
                             "Run dependency graph",
@@ -77,10 +77,15 @@ class RunDashboardTest {
                             "data-dag-view=\"graph\"",
                             "data-minimize=\"sidebar\"",
                             "data-minimize=\"run-panel\"",
-                            "id=\"dag-drawer\"",
+                            "Close task details",
+                            "aria-controls=\"task-details-panel\"",
+                            "aria-controls=\"task-log-panel\"",
                             "id=\"task-log\"",
                             "data-filter=\"active\"",
                             "Run history",
+                            "id=\"global-search\"",
+                            "run-date-heading",
+                            "run-status-dot",
                             "data-page=\"workflows\"",
                             "aria-label=\"Workspace views\"",
                             "data-system=\"environment\"",
@@ -90,7 +95,18 @@ class RunDashboardTest {
                             "data-workspace-action=\"archive\"",
                             "Workflow source",
                             "Workflow files");
-            assertThat(dashboard).doesNotContain("type=\"password\"", "data-page=\"environment\"");
+            assertThat(dashboard)
+                    .doesNotContain(
+                            "type=\"password\"",
+                            "data-page=\"environment\"",
+                            "search-workspaces",
+                            "toggle-run-tools");
+            assertThat(dashboard.substring(0, dashboard.indexOf("</aside>")))
+                    .containsSubsequence(
+                            "id=\"workspace-list\"", "id=\"runs\"", "id=\"system-menu\"");
+            assertThat(dashboard)
+                    .containsPattern("</section>\\s*<aside id=\"task-inspector\"[^>]* hidden>")
+                    .doesNotContain("id=\"dag-drawer\"");
             assertThat(read(client, base + "/api/runs/" + id + "/logs/missing"))
                     .contains("TARGET_INVALID");
 

@@ -136,9 +136,8 @@
     }
     .run:hover { background: rgba(34, 49, 71, .55); }
     .run.selected { border-left-color: var(--blue); background: #18263a; }
-    .run-top, .run-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .run-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .run-target { overflow: hidden; font-size: 13px; font-weight: 620; text-overflow: ellipsis; white-space: nowrap; }
-    .run-foot { margin-top: 11px; color: #78889e; font-size: 10px; }
     .badge { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid transparent; border-radius: 999px; background: #253247; color: #c4cfdd; font-size: 10px; font-weight: 750; letter-spacing: .035em; }
     .badge.RUNNING, .badge.PENDING, .badge.READY { border-color: #344c70; background: #1c304c; color: #a9ccff; }
     .badge.SUCCESS { border-color: #245745; background: #16392f; color: #80e2ba; }
@@ -216,10 +215,17 @@
     }
     body { background: #fff; }
     .app { display: flex; min-height: 100vh; }
-    .sidebar { display: flex; position: sticky; top: 0; align-self: flex-start; width: 260px; flex: 0 0 260px; min-height: 100vh; max-height: 100vh; overflow-y: auto; flex-direction: column; padding: 21px 14px; border-right: 1px solid #e8e9ed; background: #f7f8fa; }
+    .sidebar { display: flex; position: sticky; top: 0; align-self: flex-start; width: 260px; flex: 0 0 260px; min-height: 100vh; max-height: 100vh; overflow: hidden; flex-direction: column; padding: 21px 14px; border-right: 1px solid #e8e9ed; background: #f7f8fa; }
     .sidebar .brand { padding: 0 8px; font-size: 16px; }
     .sidebar .brand-mark { width: 30px; height: 30px; border: 0; background: #526ddc; color: #fff; }
     .sidebar .brand-logo { width: 30px; height: 30px; border-radius: 9px; background: transparent; }
+    .sidebar-search { display: flex; align-items: center; gap: 7px; margin: 14px 3px 2px; padding: 7px 9px; border: 1px solid #dfe3ea; border-radius: 8px; background: #fff; color: #8a93a2; }
+    .sidebar-search:focus-within { border-color: #b9c4e8; box-shadow: 0 0 0 2px rgba(83, 110, 219, .1); }
+    .sidebar-search .icon { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; }
+    .sidebar-search input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: #2b303a; font-size: 12px; }
+    .sidebar-search input::placeholder { color: #9da3ad; }
+    .search-hint { flex: none; padding: 1px 4px; border: 1px solid #e1e5ec; border-radius: 4px; color: #9aa2b1; font: 10px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .sidebar.collapsed .sidebar-search { display: none; }
     .nav { display: flex; gap: 4px; }
     .nav-button { padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: #656c78; font-size: 13px; font-weight: 560; text-align: left; }
     .nav-button:hover { background: #eceef2; color: #20232b; }
@@ -230,7 +236,7 @@
     .system-trigger[aria-expanded="true"] { background: #e7eaf3; color: #283a8a; }
     .system-menu-panel { position: absolute; z-index: 3; inset: auto 0 calc(100% + 4px); padding: 5px; border: 1px solid #dfe3ea; border-radius: 9px; background: #fff; box-shadow: 0 8px 24px #17264626; }
     .system-menu-panel button { display: block; width: 100%; }
-    .workspace-sidebar { min-height: 0; overflow-y: auto; margin: 24px 0 12px; padding: 16px 3px 3px; border-top: 1px solid #e8e9ed; }
+    .sidebar-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 8px 0 12px; padding: 6px 3px 3px; border-top: 0; }
     .workspace-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 8px; }
     .workspace-toolbar h2 { color: #596577; font-size: 12px; }
     .workspace-toolbar-actions { display: flex; gap: 3px; }
@@ -250,11 +256,6 @@
     .workspace-name { font-size: 12px; font-weight: 650; }
     .workspace-path, .workspace-note { color: #657185; font-size: 11px; }
     .workspace-note { margin: 8px 4px; overflow-wrap: anywhere; }
-    .workspace-recent { display: grid; gap: 2px; margin: 0 0 5px 16px; padding-left: 6px; border-left: 1px solid #dfe4eb; }
-    .workspace-run { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 7px; border: 0; border-radius: 6px; background: transparent; color: #4a5870; text-align: left; }
-    .workspace-run .workspace-name { flex: 1; font-weight: 500; }
-    .workspace-run:hover, .workspace-run[aria-current="true"] { background: #e9edfb; }
-    .workspace-run .badge { padding: 2px 4px; font-size: 8px; }
     .workspace-actions { position: fixed; inset: auto; width: min(230px, calc(100vw - 16px)); max-height: calc(100vh - 16px); margin: 0; padding: 5px; border: 1px solid #dfe3ea; border-radius: 9px; background: #fff; box-shadow: 0 8px 24px #17264626; }
     .workspace-actions button { display: block; width: 100%; }
     .workspace-actions .workspace-remove { color: #a43043; }
@@ -303,7 +304,6 @@
     .run { border-bottom-color: #eff0f3; }
     .run:hover { background: #f8f9fb; }
     .run.selected { border-left-color: #687de0; background: #f3f5fc; }
-    .run-foot { color: #9a9fa9; }
     .badge { background: #f0f1f4; color: #737b87; }
     .badge.RUNNING, .badge.PENDING, .badge.READY { border-color: #d9e3fb; background: #edf3ff; color: #5476c8; }
     .badge.SUCCESS { border-color: #d5efdf; background: #edf9f2; color: #26855a; }
@@ -350,8 +350,8 @@
     @media (max-width: 800px) {
       .app { display: block; }
       .sidebar { position: static; width: 100%; min-height: 0; max-height: none; padding: 13px 16px; border-right: 0; border-bottom: 1px solid #e8e9ed; }
-      .workspace-sidebar { margin: 10px 0; padding-top: 10px; }
-      .workspace-list { max-height: 155px; overflow-y: auto; }
+      .sidebar-content { margin: 10px 0; padding-top: 10px; }
+      .sidebar-content { max-height: 48dvh; }
       .nav-button { width: auto; justify-content: center; gap: 5px; padding: 7px; }
       .topbar { padding: 0 20px; }
       main { padding: 26px 20px 35px; }
@@ -360,15 +360,7 @@
       .workbench-grid { grid-template-columns: 1fr; }
       .workflow-list { max-height: 280px; }
       .environment-grid { grid-template-columns: 1fr; }
-      .topbar .local-state span:last-child { display: none; }
     }
-    .run-workbench { display: grid; grid-template-columns: minmax(208px, .75fr) minmax(285px, 1.65fr) minmax(245px, 1fr); gap: 14px; align-items: start; }
-    .run-workbench > section { min-width: 0; }
-    .run-workbench .content { min-height: 0; }
-    .run-group h3 { margin: 0; overflow: hidden; padding: 14px 14px 7px; color: #535d70; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-    .run-group + .run-group { border-top: 1px solid var(--line); }
-    .run-group .run { padding: 11px 13px; }
-    .run-group .run-foot { margin-top: 7px; color: #656e80; }
     .activity-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
     .activity-toolbar .filter { color: #525c70; }
     .activity-list { position: relative; display: grid; gap: 8px; margin: 0; padding: 0 0 0 18px; list-style: none; }
@@ -391,17 +383,6 @@
     .inspect-content .log-head { margin: 16px 0 8px; }
     .inspect-content pre { max-height: 52vh; background: #171d2b; color: #e0e7f6; }
     .follow-log { display: flex; align-items: center; gap: 4px; color: #555f73; font-size: 11px; }
-    @media (max-width: 1110px) {
-      .run-workbench { grid-template-columns: minmax(208px, .75fr) minmax(0, 1.65fr); }
-      .run-inspector { grid-column: 2; }
-    }
-    @media (max-width: 760px) {
-      .run-workbench { grid-template-columns: minmax(0, 1fr); }
-      .run-inspector { grid-column: auto; }
-      .run-workbench .run-list { max-height: 245px; }
-      .run-workbench .run-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .run-workbench .detail-top { flex-wrap: wrap; }
-    }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
     }
@@ -425,12 +406,12 @@
     .stat.active .stat-value { color: #5872d7; }
     .stat.success .stat-value { color: #238968; }
     .stat.failed .stat-value { color: #c75563; }
-    .run-workbench { display: grid; grid-template-columns: minmax(270px, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
-    .run-panel { position: sticky; top: 16px; }
-    .run-panel .run-list { max-height: calc(100vh - 240px); }
-    .run-group .run { padding: 10px 13px; }
+    .run-workbench { display: grid; grid-template-columns: minmax(0, 1fr); }
+    @media (min-width: 1120px) {
+      .run-workbench:has(.task-inspector:not([hidden])) { grid-template-columns: minmax(0, 1fr) clamp(300px, 26vw, 480px); }
+      .run-workbench .task-inspector { border-top: 0; border-left: 1px solid #e6e8ed; }
+    }
     .run-target { font-size: 12.5px; }
-    .run-foot { margin-top: 6px; }
     .filters { flex-wrap: nowrap; gap: 4px; }
     .filter { padding: 5px 8px; white-space: nowrap; }
     .run-session { overflow: visible; }
@@ -465,9 +446,6 @@
       .run-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 950px) {
-      .run-workbench { grid-template-columns: 1fr; }
-      .run-panel { position: static; }
-      .run-panel .run-list { max-height: 340px; }
       .page-heading { align-items: flex-start; }
       .heading-copy { flex: 1 1 320px; }
       .refresh-button { order: 2; }
@@ -487,9 +465,6 @@
     .run-session .session-split { flex: 1; min-height: 0; }
     .task-pane, .output-pane { max-height: 100%; overflow: auto; }
     .output-pane pre { max-height: none; }
-    #task-inspector > .detail-target { display: inline-block; margin: 0 14px 6px 0; }
-    #task-inspector .run-top { margin-bottom: 7px; }
-    #task-inspector .run-top h2 { font-size: 19px; }
     /* Workflows page, matched to the run workbench. */
     .page-heading { align-items: center; margin-bottom: 14px; }
     .page-heading > .heading-copy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
@@ -512,7 +487,6 @@
     ::-webkit-scrollbar { width: 9px; height: 9px; }
     ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background: #ccd2dc; background-clip: content-box; }
     ::-webkit-scrollbar-track { background: transparent; }
-    #task-inspector > .detail-target { display: inline; margin: 0 10px 0 0; }
     .run-meta { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 10px 0 2px; }
     .meta-card { display: flex; align-items: baseline; gap: 6px; padding: 0; border: 0; border-radius: 0; background: none; }
     .meta-label { font-size: 10px; }
@@ -520,24 +494,25 @@
     .activity-toolbar { margin-bottom: 8px; }
     /* DAG-first run workspace */
     [hidden] { display: none !important; }
-    .dag-workspace { position: relative; display: flex; flex-direction: column; height: calc(100vh - 200px); min-height: 560px; padding: 0; overflow: hidden; }
-    .dag-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 18px 20px 14px; border-bottom: 1px solid #e8e9ed; }
+    .dag-workspace { position: relative; display: flex; flex-direction: column; height: var(--run-pane-height); min-width: 0; padding: 0; overflow: hidden; }
+    .dag-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 16px 6px; }
     .dag-heading { min-width: 0; }
     .dag-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .dag-title-row h2 { margin: 0; font-size: 22px; letter-spacing: -0.03em; }
-    .dag-meta { display: flex; flex-wrap: wrap; gap: 3px 16px; margin: 7px 0 0; color: #7a8290; font-size: 12px; }
+    .dag-title-row h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+    .dag-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 4px 0 0; color: #626d7f; font-size: 11px; }
+    .dag-meta-item span { overflow-wrap: anywhere; }
     .dag-meta-item { display: inline-flex; gap: 5px; min-width: 0; }
     .dag-meta-label { color: #9aa1ad; }
     .dag-actions { display: flex; gap: 8px; flex: 0 0 auto; }
-    .dag-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; padding: 10px 20px; border-bottom: 1px solid #e8e9ed; background: #fbfcfd; font-size: 12px; color: #7a8290; }
+    .dag-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 5px 16px; border-bottom: 1px solid #eef0f3; font-size: 11px; color: #626d7f; }
     .dag-stat { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
-    .dag-stat strong { color: #20242c; font-size: 13px; }
+    .dag-stat strong { color: #20242c; font-size: 11px; }
     .dag-stat.success strong { color: #238968; }
     .dag-stat.active strong { color: #5872d7; }
     .dag-stat.failed strong { color: #c75563; }
     .dag-stat.skipped strong { color: #8b93a1; }
     .dag-crit-stat { margin-left: auto; }
-    .dag-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-bottom: 1px solid #e8e9ed; }
+    .dag-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; padding: 0 16px; border-bottom: 1px solid #e8e9ed; }
     .dag-tabs { display: flex; gap: 4px; }
     .dag-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .dag-check { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #5d6470; white-space: nowrap; }
@@ -594,20 +569,26 @@
     .dag-fail-title strong { color: #20242c; }
     .dag-muted { color: #7a8290; font-size: 11.5px; margin: 0; }
     .dag-fail-text { margin: 0 0 4px; color: #8a3f49; font-size: 11.5px; line-height: 1.45; }
-    .dag-drawer { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; flex-direction: column; max-height: 46%; border-top: 1px solid #e2e6ec; background: #fff; box-shadow: 0 -12px 30px rgba(31, 41, 58, .12); }
-    .dag-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #eef0f4; }
-    .dag-drawer-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .dag-drawer-title h3 { margin: 0; font-size: 15px; letter-spacing: -0.02em; }
-    .dag-drawer-actions { display: flex; align-items: center; gap: 10px; }
-    .dag-drawer-body { overflow: auto; display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 0; overflow: hidden; }
-    .dag-facts { margin: 0; padding: 10px 16px 12px 0; overflow: auto; font-size: 12px; }
-    .dag-facts dt { color: #9aa1ad; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; margin: 8px 16px 1px; }
-    .dag-facts dt:first-child { margin-top: 0; }
-    .dag-facts dd { margin: 0 16px; color: #2f3540; overflow-wrap: anywhere; }
+    .task-inspector { display: flex; flex-direction: column; min-width: 0; min-height: 300px; border-top: 1px solid #e6e8ed; scroll-margin-top: 16px; }
+    .task-inspector .panel-heading { align-items: flex-start; justify-content: space-between; flex: none; padding: 10px 16px 6px; border: 0; }
+    .task-inspector .panel-heading > div { min-width: 0; }
+    .task-inspector .panel-heading h2 { color: #626d7f; font-size: 11px; }
+    .task-inspector-tabs { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid #e8e9ed; }
+    .task-inspector-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px 16px; }
+    .task-inspector-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 9px; }
+    .task-inspector-title h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+    .dag-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: baseline; margin: 0; font-size: 12px; }
+    .dag-facts dt { color: #626d7f; }
+    .dag-facts dd { min-width: 0; margin: 0; color: #2f3540; overflow-wrap: anywhere; }
     .dag-facts dd.dag-error { color: #a33b48; }
-    .dag-log { display: flex; flex-direction: column; min-width: 0; padding: 10px 16px 12px 0; }
+    .dag-log { display: flex; flex-direction: column; gap: 6px; }
+    .task-log-header { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
     .dag-log .log-hint { margin: 0 0 6px; }
-    .dag-log pre { flex: 1; min-height: 90px; max-height: 210px; margin: 0; padding: 10px 12px; border-radius: 7px; background: #12161d; color: #e8edf4; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.5; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .dag-log pre { flex: 1; min-height: 110px; max-height: 55dvh; margin: 0; padding: 10px 12px; border-radius: 7px; background: #12161d; color: #e8edf4; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.5; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+    @media (min-width: 1120px) {
+      .task-inspector { height: var(--run-pane-height); }
+      .dag-log pre { min-height: 0; max-height: none; }
+    }
     .dag-table { flex: 1; overflow: auto; padding: 6px 18px 18px; }
     .dag-task-table { width: 100%; border-collapse: collapse; font-size: 12px; }
     .dag-task-table th { position: sticky; top: 0; background: #fff; text-align: left; color: #9aa1ad; font-size: 10px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; padding: 9px 8px; border-bottom: 1px solid #e8e9ed; }
@@ -640,23 +621,16 @@
       .dag-insight:last-child { grid-column: 1 / -1; border-left: 0; border-top: 1px solid #e8e9ed; }
     }
     @media (max-width: 950px) {
-      .dag-workspace { height: auto; min-height: 640px; }
-      .dag-header { flex-direction: column; }
-      .dag-toolbar { align-items: flex-start; flex-direction: column; }
-      .dag-tools { width: 100%; }
+      .dag-workspace { height: auto; min-height: 560px; }
+      .dag-stage { min-height: 300px; }
       .dag-insights { grid-template-columns: 1fr; }
       .dag-insight + .dag-insight { border-left: 0; border-top: 1px solid #e8e9ed; }
-      .dag-drawer-body { grid-template-columns: 1fr; }
-      .dag-facts { padding-right: 16px; }
-      .dag-log { padding: 0 16px 12px; }
     }
     .dag-timeline { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 20px; }
     .dag-stage > .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
     @media (min-width: 1800px) {
       .sidebar { width: 280px; flex-basis: 280px; }
       main { max-width: none; padding: 40px 48px 56px; }
-      .run-workbench { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
-      .dag-workspace { height: calc(100vh - 196px); }
     }
     .panel-minimize {
       display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
@@ -675,14 +649,54 @@
     .dag-workspace.minimized .dag-header { border-bottom: 0; }
     .sidebar { transition: width .15s ease, flex-basis .15s ease; }
     .sidebar.collapsed { width: 64px; flex-basis: 64px; padding: 14px 10px; }
-    .sidebar.collapsed .brand-name, .sidebar.collapsed .workspace-sidebar, .sidebar.collapsed .system-menu { display: none; }
+    .sidebar.collapsed .brand-name, .sidebar.collapsed .sidebar-content, .sidebar.collapsed .system-menu { display: none; }
     .sidebar.collapsed .brand { flex-direction: column; gap: 10px; padding: 0; }
     .sidebar.collapsed .brand .panel-minimize svg { transform: rotate(180deg); }
     .sidebar .brand .panel-minimize { margin-left: auto; }
+    .run-panel { margin-top: 14px; border: 0; border-top: 1px solid #e8e9ed; border-radius: 0; background: transparent; box-shadow: none; }
+    .run-panel .panel-heading { padding: 8px 4px; border-bottom: 0; }
+    .run-panel .panel-minimize { margin-left: auto; }
+    .run-panel h2 { color: #596577; font-size: 12px; }
+    .run-panel .list-tools { padding: 0 0 5px; }
+    .run-panel .filters { flex-wrap: wrap; }
+    .run-panel .run-list { max-height: clamp(120px, 36dvh, 340px); padding: 2px 0; }
+    .run-date-heading { margin: 0; padding: 12px 9px 5px; color: #687284; font-size: 11px; font-weight: 600; }
+    .run-panel .run { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 9px; border: 0; border-radius: 7px; }
+    .run-panel .run:hover { background: #eef0f4; }
+    .run-panel .run.selected { background: #e8edfb; }
+    .run-label { min-width: 0; }
+    .run-label .run-target, .run-context { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .run-context, .run-time, .run-history-note { color: #626d7f; font-size: 11px; }
+    .run-context { margin-top: 3px; }
+    .run-time { white-space: nowrap; }
+    .run-status-dot { display: block; width: 7px; height: 7px; border-radius: 50%; background: #6f7785; }
+    .run-status-dot.SUCCESS { background: #238968; }
+    .run-status-dot.FAILED, .run-status-dot.INTERRUPTED { background: #c75563; }
+    .run-status-dot.RUNNING, .run-status-dot.PENDING, .run-status-dot.READY { background: #5872d7; }
+    .run-history-note { margin: 0; padding: 8px 4px; }
+    .shell:has(#page-runs:not([hidden])) { --run-pane-height: max(520px, calc(100dvh - 46px)); }
+    .shell:has(#page-runs:not([hidden])) > main { max-width: none; padding: 0; }
+    .topbar { min-height: 46px; padding: 0 16px; gap: 6px 12px; flex-wrap: wrap; }
+    .topbar-tools { display: flex; align-items: center; gap: 10px; }
+    .topbar-tools .stat-strip { flex: none; order: 0; margin: 0; }
+    .topbar-tools .stat { padding: 2px 6px; gap: 4px; }
+    .topbar-tools .stat-value { font-size: 12px; }
+    .topbar-tools .stat-label { font-size: 9px; letter-spacing: 0; }
+    #page-runs .panel { border-radius: 0; box-shadow: none; }
+    #page-runs .dag-workspace { border: 0; }
+    .task-inspector { border-right: 0; border-bottom: 0; border-left: 0; }
+    .dag-tabs .filter, .task-inspector-tabs .filter { padding: 8px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
+    .dag-tabs .filter.selected, .task-inspector-tabs .filter.selected { border-bottom-color: #536edb; background: transparent; color: #354c9b; }
+    @media (max-width: 600px) {
+      .topbar { padding-block: 5px; }
+      .dag-header, .dag-toolbar { padding-inline: 10px; }
+      .dag-actions { flex-wrap: wrap; justify-content: flex-end; }
+      .dag-tools { padding-bottom: 5px; }
+    }
     @media (max-width: 800px) {
       .sidebar.collapsed { width: 100%; flex-basis: auto; padding: 13px 16px; }
       .sidebar.collapsed .brand { flex-direction: row; }
-      .sidebar.collapsed .brand-name, .sidebar.collapsed .workspace-sidebar, .sidebar.collapsed .system-menu { display: block; }
+      .sidebar.collapsed .brand-name, .sidebar.collapsed .sidebar-content, .sidebar.collapsed .system-menu { display: block; }
       .sidebar .brand .panel-minimize { display: none; }
     }
   </style>
@@ -691,6 +705,13 @@
 <div class="app">
 <aside class="sidebar" data-panel="sidebar" aria-label="Workbench navigation">
   <div class="brand"><img class="brand-mark brand-logo" src="/logo.svg" alt="" width="30" height="30"><span class="brand-name">devpulse</span><button class="panel-minimize" type="button" data-minimize="sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4 6 8l4 4"/></svg></button></div>
+  <div class="sidebar-search">
+    <label class="sr-only" for="global-search">Search workspaces and runs</label>
+    <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5"/></svg>
+    <input id="global-search" type="search" placeholder="Search workspaces and runs…" autocomplete="off">
+    <kbd class="search-hint" aria-hidden="true">/</kbd>
+  </div>
+  <div class="sidebar-content">
   <section class="workspace-sidebar" aria-labelledby="workspace-title">
     <div class="workspace-toolbar">
       <h2 id="workspace-title">Workspaces</h2>
@@ -703,11 +724,28 @@
         </button>
       </div>
     </div>
-    <label class="sr-only" for="search-workspaces">Search workspaces</label>
-    <input id="search-workspaces" type="search" placeholder="Search workspaces…" autocomplete="off">
-    <div id="workspace-list" class="workspace-list" role="group" aria-label="Workspace selection"></div>
+    <div id="workspace-list" class="workspace-list" role="group" aria-label="Workspaces"></div>
     <p id="workspace-note" class="workspace-note" role="status" hidden></p>
   </section>
+  <section class="panel run-panel" data-panel="run-panel" aria-labelledby="runs-title">
+    <div class="panel-heading">
+      <h2 id="runs-title">Run history</h2>
+      <button class="panel-minimize" type="button" data-minimize="run-panel" aria-expanded="true" aria-label="Minimize run history" title="Minimize run history">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
+      </button>
+    </div>
+    <div id="run-tools" class="list-tools">
+      <div class="filters" role="group" aria-label="Filter runs">
+        <button class="filter selected" type="button" data-filter="all" aria-pressed="true">All</button>
+        <button class="filter" type="button" data-filter="active" aria-pressed="false">Active</button>
+        <button class="filter" type="button" data-filter="failed" aria-pressed="false">Failed</button>
+        <button class="filter" type="button" data-filter="success" aria-pressed="false">Passed</button>
+      </div>
+    </div>
+    <div id="runs" class="run-list"><p class="empty">Loading recent runs...</p></div>
+    <p id="updated" class="run-history-note">Connecting…</p>
+  </section>
+  </div>
   <div id="system-menu" class="system-menu">
     <button id="system-trigger" class="nav-button system-trigger" type="button" aria-expanded="false" aria-controls="system-entries">
       <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1"/></svg>
@@ -729,52 +767,33 @@
       <button class="nav-button" type="button" data-page="workflows">Workflows</button>
     </nav>
   </div>
-  <div class="local-state"><span class="local-dot" aria-hidden="true"></span><span>devpulse server · local dashboard</span></div>
+  <div class="topbar-tools">
+    <div id="run-overview" class="topbar-tools">
+      <section class="stat-strip" aria-label="Run summary">
+        <div class="stat"><span class="stat-label">Runs</span><strong id="summary-total" class="stat-value">—</strong></div>
+        <div class="stat active"><span class="stat-label">Active</span><strong id="summary-active" class="stat-value">—</strong></div>
+        <div class="stat success"><span class="stat-label">Passed</span><strong id="summary-success" class="stat-value">—</strong></div>
+        <div class="stat failed"><span class="stat-label">Failed</span><strong id="summary-failed" class="stat-value">—</strong></div>
+      </section>
+      <button id="refresh-button" class="icon-button" type="button" aria-label="Refresh dashboard" title="Refresh dashboard">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.8V5h-2.2"/></svg>
+      </button>
+    </div>
+    <div class="local-state" title="devpulse server · local dashboard">
+      <span class="local-dot" aria-hidden="true"></span>
+      <span class="sr-only">devpulse server · local dashboard</span>
+    </div>
+  </div>
 </header>
 <main>
   <div id="error" class="error" role="alert" hidden></div>
   <div id="page-runs">
-  <section class="page-heading" aria-labelledby="page-title">
-    <div class="heading-copy">
-      <h1 id="page-title">Runs</h1>
-      <p class="subtitle">Follow runs, inspect tasks, and read output.</p>
-    </div>
-    <section class="stat-strip" aria-label="Run summary">
-      <div class="stat"><span class="stat-label">Runs</span><strong id="summary-total" class="stat-value">—</strong></div>
-      <div class="stat active"><span class="stat-label">Active</span><strong id="summary-active" class="stat-value">—</strong></div>
-      <div class="stat success"><span class="stat-label">Passed</span><strong id="summary-success" class="stat-value">—</strong></div>
-      <div class="stat failed"><span class="stat-label">Failed</span><strong id="summary-failed" class="stat-value">—</strong></div>
-    </section>
-    <button id="refresh-button" class="refresh-button" type="button" aria-label="Refresh dashboard">
-      <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.8V5h-2.2"/></svg>
-      <span class="refresh-label">Refresh</span>
-    </button>
-  </section>
+  <h1 class="sr-only">Runs</h1>
   <div class="run-workbench">
-    <section class="panel run-panel" data-panel="run-panel" aria-labelledby="runs-title">
-      <div class="panel-heading">
-        <h2 id="runs-title">Run history</h2>
-        <small id="updated" class="updated">Connecting...</small>
-        <button class="panel-minimize" type="button" data-minimize="run-panel" aria-expanded="true" aria-label="Minimize run history" title="Minimize run history">
-          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
-        </button>
-      </div>
-      <div class="list-tools">
-        <label class="sr-only" for="search">Search runs</label>
-        <input id="search" class="search" type="search" placeholder="Search target or ID..." autocomplete="off">
-        <div class="filters" role="group" aria-label="Filter runs">
-          <button class="filter selected" type="button" data-filter="all" aria-pressed="true">All</button>
-          <button class="filter" type="button" data-filter="active" aria-pressed="false">Active</button>
-          <button class="filter" type="button" data-filter="failed" aria-pressed="false">Failed</button>
-          <button class="filter" type="button" data-filter="success" aria-pressed="false">Passed</button>
-        </div>
-      </div>
-      <div id="runs" class="run-list"><p class="empty">Loading recent runs...</p></div>
-    </section>
     <section class="panel dag-workspace" data-panel="dag-workspace" aria-labelledby="dag-title">
       <header class="dag-header">
         <div class="dag-heading">
-          <div class="dag-title-row"><h2 id="dag-title">Select a run</h2><span id="dag-state"></span></div>
+          <div class="dag-title-row"><h2 id="dag-title" tabindex="-1">Select a run</h2><span id="dag-state"></span></div>
           <p id="dag-meta" class="dag-meta"></p>
         </div>
         <div class="dag-actions">
@@ -787,9 +806,9 @@
       <div id="dag-stats" class="dag-stats" hidden></div>
       <div class="dag-toolbar">
         <div class="dag-tabs" role="tablist" aria-label="Run views">
-          <button class="filter selected" type="button" role="tab" data-dag-view="graph" aria-selected="true">Graph</button>
-          <button class="filter" type="button" role="tab" data-dag-view="timeline" aria-selected="false">Timeline</button>
-          <button class="filter" type="button" role="tab" data-dag-view="tasks" aria-selected="false">Tasks</button>
+          <button class="filter selected" type="button" role="tab" data-dag-view="graph" aria-controls="dag-canvas" aria-selected="true">Graph</button>
+          <button class="filter" type="button" role="tab" data-dag-view="timeline" aria-controls="dag-timeline" aria-selected="false" tabindex="-1">Timeline</button>
+          <button class="filter" type="button" role="tab" data-dag-view="tasks" aria-controls="dag-table" aria-selected="false" tabindex="-1">Tasks</button>
         </div>
         <div class="dag-tools">
           <label class="dag-check"><input id="dag-critical" type="checkbox" checked> Critical path</label>
@@ -804,29 +823,39 @@
         </div>
       </div>
       <div class="dag-stage">
-        <div id="dag-canvas" class="dag-canvas" hidden><svg id="dag-svg" role="img" aria-label="Run dependency graph"></svg></div>
+        <div id="dag-canvas" class="dag-canvas" role="tabpanel" aria-label="Graph" hidden><svg id="dag-svg" role="group" aria-label="Run dependency graph"></svg></div>
         <div id="dag-timeline" class="dag-timeline" role="tabpanel" aria-label="Run timeline" hidden></div>
         <div id="dag-table" class="dag-table" role="tabpanel" aria-label="Task table" hidden></div>
         <div id="dag-empty" class="empty"><strong>Select a run</strong>Its dependency graph and logs will appear here.</div>
       </div>
       <div id="dag-insights" class="dag-insights" hidden></div>
-      <div id="dag-drawer" class="dag-drawer" hidden>
-        <div class="dag-drawer-head">
-          <div class="dag-drawer-title"><h3 id="dag-task-name"></h3><span id="dag-task-state"></span></div>
-          <div class="dag-drawer-actions">
-            <label class="follow-log"><input id="follow-log" type="checkbox" checked> Follow</label>
-            <button id="copy-log" class="icon-button" type="button" title="Copy output" aria-label="Copy output">
-              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>
-            </button>
-            <button id="dag-drawer-close" class="icon-button" type="button" aria-label="Close task details">×</button>
-          </div>
-        </div>
-        <div class="dag-drawer-body">
-          <dl id="dag-task-facts" class="dag-facts"></dl>
-          <div class="dag-log"><p id="log-hint" class="log-hint" hidden></p><pre id="task-log" tabindex="0" aria-label="Task log output"></pre></div>
-        </div>
-      </div>
     </section>
+    <aside id="task-inspector" class="panel task-inspector" aria-labelledby="task-inspector-title" hidden>
+      <header class="panel-heading">
+        <div>
+          <h2 id="task-inspector-title" tabindex="-1">Task details</h2>
+          <div class="task-inspector-title"><h3 id="dag-task-name"></h3><span id="dag-task-state"></span></div>
+        </div>
+        <button id="task-inspector-close" class="icon-button" type="button" aria-label="Close task details">×</button>
+      </header>
+      <div class="task-inspector-tabs" role="tablist" aria-label="Task inspector views">
+        <button id="task-details-tab" class="filter selected" type="button" role="tab" data-task-view="details" aria-controls="task-details-panel" aria-selected="true">Details</button>
+        <button id="task-log-tab" class="filter" type="button" role="tab" data-task-view="log" aria-controls="task-log-panel" aria-selected="false" tabindex="-1">Log</button>
+      </div>
+      <div id="task-details-panel" class="task-inspector-body" role="tabpanel" aria-labelledby="task-details-tab" tabindex="0">
+        <dl id="dag-task-facts" class="dag-facts"></dl>
+      </div>
+      <div id="task-log-panel" class="task-inspector-body dag-log" role="tabpanel" aria-labelledby="task-log-tab" hidden>
+        <div class="task-log-header">
+          <label class="follow-log"><input id="follow-log" type="checkbox" checked> Follow</label>
+          <button id="copy-log" class="icon-button" type="button" title="Copy output" aria-label="Copy output">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>
+          </button>
+        </div>
+        <p id="log-hint" class="log-hint" hidden></p>
+        <pre id="task-log" tabindex="0" aria-label="Task log output"></pre>
+      </div>
+    </aside>
   </div>
   </div>
   <div id="page-workflows" hidden>
@@ -922,6 +951,7 @@
   let snapshot = null, dagView = "graph", dagCritical = true, dagFilter = "all", runRequest = 0, logRequest = 0;
   let dagState = null, dagScale = 1, dagTx = 0, dagTy = 0, dagDrag = null;
   let latestRuns = [], activeFilter = "all";
+  let linkedTask = location.hash.slice(1);
   const $ = id => document.getElementById(id);
   const el = (tag, text, cls) => {
     const node = document.createElement(tag);
@@ -930,6 +960,8 @@
     return node;
   };
   const badge = state => el("span", state, "badge " + state);
+  const runHistoryDate = new Intl.DateTimeFormat(undefined, {year: "numeric", month: "short", day: "numeric"});
+  const runHistoryClock = new Intl.DateTimeFormat(undefined, {hour: "numeric", minute: "2-digit"});
   const time = value => value ? new Date(value).toLocaleString() : "—";
   const shortTime = value => value ? new Date(value).toLocaleString([], {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) : "—";
   const ago = value => {
@@ -986,32 +1018,58 @@
     return workspace ? latestRuns.filter(item => item.workspace === workspace) : latestRuns;
   }
 
+  function runTimestamp(run) {
+    const started = Date.parse(run.startedAt);
+    if (Number.isFinite(started)) return started;
+    const queued = Date.parse(run.queuedAt);
+    return Number.isFinite(queued) ? queued : -Infinity;
+  }
+
+  function runMatches(item, query) {
+    if (!query) return true;
+    const state = item.run.state;
+    const haystack = [item.run.target, item.run.id, item.workspace, workspaceLabel(item.workspace), state].join(" ").toLowerCase();
+    return haystack.includes(query);
+  }
+
   function filteredRuns() {
-    const query = $("search").value.trim().toLowerCase();
-    return workspaceRuns().filter(item => {
+    const query = $("global-search").value.trim().toLowerCase();
+    const runs = query ? latestRuns : workspaceRuns();
+    return runs.filter(item => {
       const state = item.run.state;
       const matchesFilter = activeFilter === "all"
         || (activeFilter === "active" && isActive(state))
         || (activeFilter === "failed" && isFailed(state))
         || (activeFilter === "success" && state === "SUCCESS");
-      const haystack = [item.run.target, item.run.id, item.workspace, state].join(" ").toLowerCase();
-      return matchesFilter && (!query || haystack.includes(query));
-    });
+      return matchesFilter && runMatches(item, query);
+    }).sort((a, b) => runTimestamp(b.run) - runTimestamp(a.run));
   }
 
   function renderSummary() {
-    const runs = workspaceRuns();
+    const runs = $("global-search").value.trim() ? latestRuns : workspaceRuns();
     $("summary-total").textContent = runs.length;
     $("summary-active").textContent = runs.filter(item => isActive(item.run.state)).length;
     $("summary-success").textContent = runs.filter(item => item.run.state === "SUCCESS").length;
     $("summary-failed").textContent = runs.filter(item => isFailed(item.run.state)).length;
   }
 
-  function renderList() {
-    const items = filteredRuns();
+  function renderList(items = filteredRuns()) {
     const list = $("runs");
-    const hasRuns = workspaceRuns().length > 0;
-    const nextListKey = JSON.stringify([items, hasRuns, selectedRun, activeFilter, $("search").value]);
+    const hasRuns = ($("global-search").value.trim() ? latestRuns : workspaceRuns()).length > 0;
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    const todayLabel = runHistoryDate.format(today), yesterdayLabel = runHistoryDate.format(yesterday);
+    const rows = items.map(({run, workspace: path}) => {
+      const started = runTimestamp(run);
+      const date = Number.isFinite(started) ? new Date(started) : null;
+      const day = date ? runHistoryDate.format(date) : "";
+      const heading = !date ? "Undated" : day === todayLabel ? "Today" : day === yesterdayLabel ? "Yesterday" : day;
+      return {run, path, heading, started: date ? started : null,
+        stamp: date ? runHistoryClock.format(date) : "",
+        context: query || !workspace ? workspaceLabel(path) : ""};
+    });
+    const nextListKey = JSON.stringify([workspace, rows, hasRuns, selectedRun]);
     const listScroll = list.scrollTop;
     if (nextListKey === listKey) return;
     const focused = list.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
@@ -1025,36 +1083,35 @@
           : "Start a workflow and its runs will appear here."));
       list.append(empty);
     }
-    const groups = new Map();
-    for (const item of items) {
-      if (!groups.has(item.workspace)) {
-        const group = el("section", null, "run-group");
-        const name = el("h3", workspaceName(item.workspace));
-        name.title = item.workspace;
-        group.append(name);
+    let group, currentHeading;
+    for (const {run, path, heading, started, stamp, context} of rows) {
+      if (heading !== currentHeading) {
+        currentHeading = heading;
+        group = el("section");
+        group.append(el("h3", heading, "run-date-heading"));
         list.append(group);
-        groups.set(item.workspace, group);
       }
-      const run = item.run;
       const button = el("button", null, "run" + (run.id === selectedRun ? " selected" : ""));
       button.type = "button";
       button.dataset.focus = "run:" + run.id;
       button.setAttribute("aria-pressed", String(run.id === selectedRun));
-      const top = el("div", null, "run-top");
-      top.append(el("span", run.target, "run-target"), badge(run.state));
-      button.append(top);
-      const foot = el("div", null, "run-foot");
-      const started = run.startedAt || run.queuedAt;
-      const stamp = el("span", ago(started));
-      stamp.title = time(started);
-      foot.append(stamp, el("span", run.id.slice(0, 8)));
-      button.append(foot);
+      button.title = [run.target, run.state, started === null ? "—" : time(new Date(started)), path, run.id].join(" · ");
+      const status = el("span", null, "run-status-dot " + run.state);
+      status.setAttribute("aria-hidden", "true");
+      const label = el("span", null, "run-label");
+      label.append(el("span", run.target, "run-target"), el("span", run.state, "sr-only"));
+      if (context) label.append(el("span", context, "run-context"));
+      button.append(status, label, el("span", stamp, "run-time"));
       button.onclick = () => {
-        if (!selectRun(run.id)) return;
-        renderList();
-        renderRun().catch(showError);
+        const changed = selectRun(run.id);
+        if (page !== "runs") showPage("runs");
+        if (changed) {
+          renderList();
+          renderRun().catch(showError);
+        }
+        if (matchMedia("(max-width: 800px)").matches) $("dag-title").focus();
       };
-      groups.get(item.workspace).append(button);
+      group.append(button);
     }
     listKey = nextListKey;
     list.scrollTop = listScroll;
@@ -1071,7 +1128,7 @@
     logRequest++;
     $("dag-state").replaceChildren();
     $("dag-meta").replaceChildren();
-    $("dag-drawer").hidden = true;
+    $("task-inspector").hidden = true;
     $("dag-insights").hidden = true;
     if (id) {
       $("dag-title").textContent = "Loading run...";
@@ -1104,10 +1161,16 @@
     if (nextDetailKey !== detailKey) {
       detailKey = nextDetailKey;
       snapshot = observed.snapshot;
-      if (selectedTask && !snapshot.tasks.some(task => task.name === selectedTask)) selectedTask = null;
       renderDag(snapshot, observed.warning);
-      const wanted = decodeURIComponent(location.hash.slice(1));
-      if (wanted && dagState?.byName.has(wanted)) openDagTask(wanted);
+      if (linkedTask) {
+        const wanted = linkedTask;
+        linkedTask = "";
+        try {
+          openDagTask(decodeURIComponent(wanted), false);
+        } catch (error) {
+          if (!(error instanceof URIError)) throw error;
+        }
+      }
     }
     if (selectedTask) await loadTaskLog();
   }
@@ -1281,8 +1344,7 @@
     for (const task of dagState.tasks) {
       const point = nodes.get(task.name);
       if (!point) continue;
-      const group = svgNode("g", {class: `dag-node ${stateClass(task.state)}`, transform: `translate(${point.x},${point.y})`, tabindex: "0", role: "button", "aria-label": `${task.name}, ${task.state}`});
-      group.dataset.name = task.name;
+      const group = svgNode("g", {class: `dag-node ${stateClass(task.state)}`, transform: `translate(${point.x},${point.y})`, role: "button", "aria-label": `${task.name}, ${task.state}`});
       group.append(svgNode("rect", {class: "box", width: DAG.NW, height: DAG.NH, rx: "9"}));
       group.append(svgNode("circle", {class: "ring", cx: DAG.NW - 12, cy: 12, r: 5}));
       group.append(svgNode("circle", {class: "dot", cx: 14, cy: 16, r: 3.5}));
@@ -1290,8 +1352,7 @@
       group.append(svgNode("text", {class: "meta", x: 14, y: 39}, taskSub(task)));
       const needs = task.needs || [];
       group.append(svgNode("text", {class: "needs", x: 14, y: 53}, needs.length ? "needs " + needs[0] + (needs.length > 1 ? " +" + (needs.length - 1) : "") : "root"));
-      group.addEventListener("click", event => { event.stopPropagation(); openDagTask(task.name); });
-      group.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openDagTask(task.name); } });
+      bindTaskSelection(group, task.name);
       group.addEventListener("mouseenter", () => highlightDag(task.name));
       group.addEventListener("mouseleave", () => highlightDag(null));
       viewport.append(group);
@@ -1325,7 +1386,12 @@
 
   function markDagSelected() {
     for (const node of $("dag-svg").querySelectorAll(".dag-node")) {
-      node.classList.toggle("sel", node.dataset.name === selectedTask);
+      const selected = node.dataset.name === selectedTask;
+      node.classList.toggle("sel", selected);
+      node.setAttribute("aria-pressed", String(selected));
+    }
+    for (const row of document.querySelectorAll(".dag-tl-row, .dag-task-table tr[data-name]")) {
+      row.classList.toggle("selected", row.dataset.name === selectedTask);
     }
   }
 
@@ -1391,26 +1457,47 @@
     if (task.state === "SKIPPED") add("Skipped", "a dependency did not succeed");
   }
 
-  function openDagTask(name) {
-    if (!dagState || !dagState.byName.has(name)) return;
-    selectedTask = name;
-    paintDagTask(dagState.byName.get(name));
-    $("dag-drawer").hidden = false;
-    $("dag-insights").hidden = true;
-    $("task-log").textContent = "Loading output...";
-    $("log-hint").hidden = true;
-    markDagSelected();
-    loadTaskLog();
-    setTimeout(dagFit, 80);
+  function bindTaskSelection(node, name) {
+    node.dataset.name = name;
+    node.setAttribute("tabindex", "0");
+    node.setAttribute("aria-controls", "task-inspector");
+    node.addEventListener("click", () => openDagTask(name));
+    node.addEventListener("keydown", event => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      openDagTask(name);
+    });
   }
 
-  function closeDagDrawer() {
-    if (!selectedTask) return;
-    selectedTask = null;
-    $("dag-drawer").hidden = true;
+  function openDagTask(name, reveal = true) {
+    if (!dagState || !dagState.byName.has(name)) return;
+    if (selectedTask !== name) {
+      $("task-log").textContent = "Loading output...";
+      $("log-hint").hidden = true;
+      $("task-details-panel").scrollTop = 0;
+      $("task-log").scrollTop = 0;
+    }
+    selectedTask = name;
+    paintDagTask(dagState.byName.get(name));
+    const inspector = $("task-inspector");
+    inspector.hidden = false;
     markDagSelected();
-    if (dagView === "graph") $("dag-insights").hidden = false;
-    dagFit();
+    if (reveal) {
+      $("task-inspector-title").focus({preventScroll: true});
+      if (matchMedia("(max-width: 1119px)").matches) inspector.scrollIntoView({block: "start"});
+      loadTaskLog();
+    }
+  }
+
+  function closeTaskInspector() {
+    if (!selectedTask) return;
+    const view = $(dagView === "graph" ? "dag-svg" : dagView === "tasks" ? "dag-table" : "dag-timeline");
+    const trigger = [...view.querySelectorAll("[data-name]")].find(node => node.dataset.name === selectedTask);
+    selectedTask = null;
+    logRequest++;
+    $("task-inspector").hidden = true;
+    markDagSelected();
+    (trigger?.getClientRects().length ? trigger : $("dag-title")).focus();
   }
 
   function renderDag(run, warning) {
@@ -1469,13 +1556,11 @@
       $("dag-stats").append(note);
     }
     if (selectedTask && !dagState.byName.has(selectedTask)) selectedTask = null;
-    if (!selectedTask) $("dag-drawer").hidden = true;
+    $("task-inspector").hidden = !selectedTask;
     renderDagView();
     renderDagInsights();
     if (selectedTask) {
       paintDagTask(dagState.byName.get(selectedTask));
-      $("dag-drawer").hidden = false;
-      $("dag-insights").hidden = true;
     }
   }
 
@@ -1489,7 +1574,7 @@
     $("dag-canvas").hidden = true;
     $("dag-timeline").hidden = true;
     $("dag-table").hidden = true;
-    $("dag-drawer").hidden = true;
+    $("task-inspector").hidden = true;
     $("dag-insights").hidden = true;
     $("dag-empty").hidden = false;
     $("dag-empty").replaceChildren(placeholder("Select a run", "Its dependency graph and logs will appear here."));
@@ -1514,7 +1599,7 @@
       host.hidden = true;
       return;
     }
-    host.hidden = Boolean(selectedTask) || dagView !== "graph";
+    host.hidden = dagView !== "graph";
     if (host.hidden) return;
     const {crit, run, tasks, byName} = dagState;
     const critCell = el("div", null, "dag-insight");
@@ -1611,7 +1696,7 @@
         track.append(queued);
       }
       row.append(label, track);
-      row.addEventListener("click", () => openDagTask(task.name));
+      bindTaskSelection(row, task.name);
       host.append(row);
     }
   }
@@ -1623,6 +1708,7 @@
       const selected = tab.dataset.dagView === view;
       tab.classList.toggle("selected", selected);
       tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
     }
     if (!dagState) return;
     renderDagView();
@@ -1663,7 +1749,7 @@
       row.append(el("td", taskSeconds(task) == null ? "—" : formatSeconds(taskSeconds(task))));
       row.append(el("td", task.exitCode == null ? "—" : String(task.exitCode)));
       row.append(el("td", String(task.attempts ?? 0)));
-      row.addEventListener("click", () => openDagTask(task.name));
+      bindTaskSelection(row, task.name);
       body.append(row);
     }
     table.append(thead, body);
@@ -1711,10 +1797,12 @@
       updateVisibleRuns();
       await renderRun();
       $("error").hidden = true;
-      $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
+      $("updated").textContent = "Updates automatically";
+      $("updated").title = "Last updated " + new Date().toLocaleTimeString();
     } catch (error) {
       showError(error);
       $("updated").textContent = "Refresh failed";
+      $("updated").removeAttribute("title");
     } finally {
       busy = false;
     }
@@ -1724,7 +1812,7 @@
     const visible = filteredRuns();
     const changed = !visible.some(item => item.run.id === selectedRun)
       && selectRun(visible[0]?.run.id || null);
-    renderList();
+    renderList(visible);
     return changed;
   }
 
@@ -1743,14 +1831,46 @@
       if (updateVisibleRuns()) renderRun().catch(showError);
     });
   });
-  $("search").addEventListener("input", () => {
+  $("global-search").addEventListener("input", () => {
+    renderSummary();
+    renderWorkspaces();
     if (updateVisibleRuns()) renderRun().catch(showError);
   });
+  $("global-search").addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !event.target.value) return;
+    event.preventDefault();
+    event.target.value = "";
+    renderSummary();
+    renderWorkspaces();
+    if (updateVisibleRuns()) renderRun().catch(showError);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+    const tag = event.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target.isContentEditable) return;
+    event.preventDefault();
+    $("global-search").focus();
+  });
   $("refresh-button").addEventListener("click", refresh);
-  const dagTabs = document.querySelectorAll("[data-dag-view]");
-  for (const tab of dagTabs) {
-    tab.addEventListener("click", () => setDagView(tab.dataset.dagView));
+
+  function bindTabs(tabs, select) {
+    for (const [index, tab] of tabs.entries()) {
+      tab.addEventListener("click", () => select(tab));
+      tab.addEventListener("keydown", event => {
+        let next;
+        if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+        else if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = tabs.length - 1;
+        else return;
+        event.preventDefault();
+        select(tabs[next]);
+        tabs[next].focus();
+      });
+    }
   }
+
+  bindTabs(document.querySelectorAll("[data-dag-view]"), tab => setDagView(tab.dataset.dagView));
   $("dag-critical").addEventListener("change", event => {
     dagCritical = event.target.checked;
     applyDagCritical();
@@ -1797,10 +1917,20 @@
     dagDrag = null;
     dagCanvas.classList.remove("dragging");
   });
-  dagCanvas.addEventListener("click", event => {
-    if (!event.target.closest(".dag-node")) closeDagDrawer();
+  $("task-inspector-close").addEventListener("click", closeTaskInspector);
+  const taskTabs = document.querySelectorAll("[data-task-view]");
+  bindTabs(taskTabs, selectedTab => {
+    for (const tab of taskTabs) {
+      const selected = tab === selectedTab;
+      tab.classList.toggle("selected", selected);
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      $(tab.getAttribute("aria-controls")).hidden = !selected;
+    }
+    if (selectedTab.dataset.taskView === "log" && $("follow-log").checked) {
+      $("task-log").scrollTop = $("task-log").scrollHeight;
+    }
   });
-  $("dag-drawer-close").addEventListener("click", closeDagDrawer);
   $("follow-log").addEventListener("change", event => {
     if (event.target.checked) $("task-log").scrollTop = $("task-log").scrollHeight;
   });
@@ -1817,7 +1947,7 @@
       $("copy-log").title = "Could not copy output";
     }
   });
-  window.addEventListener("resize", () => { if (dagView === "graph") dagFit(); });
+  new ResizeObserver(dagFit).observe(dagCanvas);
 
   const workspaceKey = "devpulse.workspace-list.v1";
   function readWorkspaces() {
@@ -1873,25 +2003,26 @@
 
   function renderWorkspaces() {
     const list = $("workspace-list");
-    const query = $("search-workspaces").value.trim().toLowerCase();
+    const query = $("global-search").value.trim().toLowerCase();
     const available = new Set([...savedWorkspaces, ...latestRuns.map(item => item.workspace)]);
     if (workspace) available.add(workspace);
+    const matchingRunWorkspaces = new Set(latestRuns.filter(item => runMatches(item, query)).map(item => item.workspace));
     const visible = [...available].filter(path => !hiddenWorkspaces.has(path)
       && archivedWorkspaces.has(path) === showArchived
-      && (path + " " + workspaceLabel(path)).toLowerCase().includes(query));
-    const recent = workspace ? workspaceRuns().slice(0, 3).map(item => item.run) : [];
-    const key = JSON.stringify([page, workspace, workspaceLabels.get(workspace), showArchived,
-      visible.map(path => [path, workspaceLabels.get(path)]), query, selectedRun,
-      recent.map(run => [run.id, run.target, run.state])]);
+      && (!query || (path + " " + workspaceLabel(path)).toLowerCase().includes(query) || matchingRunWorkspaces.has(path)));
+    const key = JSON.stringify([workspace, workspaceLabels.get(workspace), showArchived,
+      visible.map(path => [path, workspaceLabels.get(path)]), query]);
     if (key === workspaceListKey) return;
     workspaceListKey = key;
-    const focused = list.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
-    const scrollTop = list.scrollTop;
+    const active = document.activeElement;
+    const focused = list.contains(active) ? active.dataset.focus : null;
+    const sidebarContent = list.closest(".sidebar-content");
+    const scrollTop = sidebarContent.scrollTop;
     if ($("workspace-actions").matches(":popover-open")) $("workspace-actions").hidePopover();
     list.replaceChildren();
     const scope = $("workspace-scope");
-    scope.textContent = workspace ? workspaceLabel(workspace) : "All workspaces";
-    scope.title = workspace;
+    scope.textContent = query ? "Search results" : workspace ? workspaceLabel(workspace) : "All workspaces";
+    scope.title = query ? query : workspace;
     for (const path of ["", ...visible]) {
       const selected = path === workspace;
       const row = el("div", null, "workspace-row" + (selected ? " selected" : ""));
@@ -1922,33 +2053,10 @@
         row.append(more);
       }
       list.append(row);
-      if (path && selected && recent.length) {
-        const children = el("div", null, "workspace-recent");
-        children.setAttribute("role", "group");
-        children.setAttribute("aria-label", "Recent runs for " + workspaceLabel(path));
-        for (const run of recent) {
-          const item = el("button", null, "workspace-run");
-          item.type = "button";
-          item.dataset.focus = "recent:" + run.id;
-          item.title = run.target + " · " + time(run.startedAt || run.queuedAt);
-          if (run.id === selectedRun && page === "runs") item.setAttribute("aria-current", "true");
-          item.append(el("span", run.target, "workspace-name"), badge(run.state));
-          item.onclick = () => {
-            $("search").value = "";
-            setRunFilter("all");
-            selectRun(run.id);
-            showPage("runs");
-            renderList();
-            renderRun().catch(showError);
-          };
-          children.append(item);
-        }
-        list.append(children);
-      }
     }
     if (!visible.length) list.append(el("p", query ? "No matching workspaces."
       : showArchived ? "No archived workspaces." : "Add a folder or run a workflow to get started.", "workspace-note"));
-    list.scrollTop = scrollTop;
+    sidebarContent.scrollTop = scrollTop;
     if (focused) [...list.querySelectorAll("[data-focus]")].find(node => node.dataset.focus === focused)?.focus({preventScroll: true});
   }
 
@@ -1965,6 +2073,7 @@
 
   function showPage(name) {
     page = name;
+    $("run-overview").hidden = name !== "runs";
     for (const button of document.querySelectorAll("[data-page]")) {
       const selected = button.dataset.page === name;
       button.classList.toggle("selected", selected);
@@ -1985,6 +2094,7 @@
   function openWorkspace(value) {
     if (value !== workspace) {
       workspace = value;
+      $("global-search").value = "";
       if (value) setArchiveFilter(archivedWorkspaces.has(value));
       workflowId = null;
       workflowSource = null;
@@ -2054,6 +2164,7 @@
       workspaceLabels.delete(renamePath);
     }
     saveWorkspaceChange(value ? "Workspace renamed in this list." : "Default display name restored.");
+    if (updateVisibleRuns()) renderRun().catch(showError);
     workspaceNameDialog.close();
   });
 
@@ -2344,7 +2455,6 @@
   for (const button of document.querySelectorAll("[data-page]")) {
     button.addEventListener("click", () => showPage(button.dataset.page));
   }
-  $("search-workspaces").addEventListener("input", renderWorkspaces);
   $("show-archived").addEventListener("click", () => {
     setArchiveFilter(!showArchived);
     renderWorkspaces();
@@ -2428,7 +2538,7 @@
     hiddenWorkspaces.delete(path);
     archivedWorkspaces.delete(path);
     setArchiveFilter(false);
-    $("search-workspaces").value = "";
+    $("global-search").value = "";
     openWorkspace(path);
     saveWorkspaceChange("Workspace added to this list.");
     workspacePicker.close();
