@@ -10,6 +10,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -24,7 +25,9 @@ class UserWorkflowCommandTest {
         var oldHome = System.getProperty("user.home");
         try {
             System.setProperty("user.home", temp.resolve("home").toString());
-            var workspace = Files.createDirectory(temp.resolve("workspace"));
+            var workspace = Files.createDirectory(temp.resolve("workspace with spaces"));
+            var workspaceMarker = UUID.randomUUID().toString();
+            Files.writeString(workspace.resolve("workspace-marker.txt"), workspaceMarker);
             var init = command(new WorkflowCommand());
             assertThat(init.line().execute("create", "morning", "--source", "user")).isZero();
             var file = WorkflowFiles.userDirectory().resolve("morning.yaml");
@@ -44,7 +47,9 @@ class UserWorkflowCommandTest {
                     .as(templateReview.err().toString())
                     .isZero();
             Files.writeString(
-                    file, "tasks:\n  - id: check\n    spec:\n      run: 'pwd > location.txt'\n");
+                    file,
+                    "tasks:\n  - id: check\n    spec:\n"
+                            + "      run: 'cat workspace-marker.txt > location.txt'\n");
 
             var review = command(new WorkflowCommand());
             assertThat(
@@ -77,8 +82,9 @@ class UserWorkflowCommandTest {
                         .isZero();
                 var result = JsonParser.parseString(run.out().toString()).getAsJsonObject();
                 assertThat(result.get("workflowSource").getAsString()).isEqualTo("user");
-                assertThat(Files.readString(workspace.resolve("location.txt")).trim())
-                        .isEqualTo(workspace.toRealPath().toString());
+                // Verify relative I/O in the workspace, not shell-specific path formatting.
+                assertThat(Files.readString(workspace.resolve("location.txt")))
+                        .isEqualTo(workspaceMarker);
                 var record = context.store().runs(null, 10).getFirst();
                 assertThat(record.workflowPath()).isEqualTo(file.toString());
             }

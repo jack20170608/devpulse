@@ -22,6 +22,7 @@ class DaemonRunApiTest {
             throws Exception {
         var workflow = directory.resolve("daemon.yaml");
         Files.writeString(directory.resolve("marker"), "ready");
+        // Stop cooperatively: Git Bash's kill expects an MSYS PID, not a Windows PID.
         Files.writeString(
                 workflow,
                 """
@@ -29,11 +30,11 @@ class DaemonRunApiTest {
                 tasks:
                   - id: service
                     spec:
-                      run: "while :; do :; done"
+                      run: "while test ! -f stopped-marker; do :; done"
                       ready:
                         cmd: "test -f marker"
                         interval: 100ms
-                      stop: 'test -f marker && touch stopped-marker && kill "$DEVPULSE_DAEMON_PID"'
+                      stop: 'test -f marker && touch stopped-marker'
                 """);
         var settings =
                 new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
@@ -60,6 +61,8 @@ class DaemonRunApiTest {
                 assertThat(state).contains("\"state\":\"SUCCESS\"").contains("\"state\":\"READY\"");
                 var daemons = context.store().daemons(id);
                 assertThat(daemons).hasSize(1);
+                var daemon = daemons.values().iterator().next().getFirst();
+                assertThat(DaemonManager.mayBeRunning(daemon)).isTrue();
                 assertThat(request(client, base + "/api/runs/" + id + "/daemons", null).body())
                         .contains("READY");
                 var serverStop =
@@ -85,6 +88,7 @@ class DaemonRunApiTest {
                 assertThat(stopped.statusCode()).isEqualTo(200);
                 assertThat(stopped.body()).contains("service").contains("\"failures\":[]");
                 assertThat(directory.resolve("stopped-marker")).exists();
+                assertThat(DaemonManager.mayBeRunning(daemon)).isFalse();
                 assertThat(settings.runs().resolve(id).resolve("plan.conf")).exists();
                 assertThat(directory.resolve(".devpulse")).doesNotExist();
                 assertThat(
