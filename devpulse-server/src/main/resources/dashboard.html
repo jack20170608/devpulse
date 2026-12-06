@@ -476,6 +476,11 @@
     .workbench-grid { grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
     .workbench-grid > .panel:first-child { position: sticky; top: 16px; }
     .workflow-list { padding: 8px; }
+    .workflow-group { padding: 6px 0; }
+    .workflow-group + .workflow-group { border-top: 1px solid #eceef1; }
+    .workflow-group h3 { margin: 4px 8px 6px; color: #596577; font-size: 12px; }
+    .workflow-graph { overflow: auto; max-height: 55vh; border: 1px solid #e5e8ed; border-radius: 8px; }
+    .workflow-graph svg { display: block; min-width: 100%; font-size: 12px; fill: #374151; }
     .workflow-item { border: 0; border-left: 3px solid transparent; border-radius: 8px; }
     .workflow-item + .workflow-item { margin-top: 2px; }
     .workflow-item:hover { background: #f7f8fb; }
@@ -485,6 +490,10 @@
     .workflow-content { margin: 0; padding: 16px 18px; border: 1px solid #182235; border-radius: 10px; background: #0f1722; color: #d8e2f0; font: 12px/1.7 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 62vh; overflow: auto; }
     .section-actions { display: flex; align-items: center; gap: 10px; }
     #workflow-detail h2 { margin: 0 0 4px; font-size: 22px; }
+    .workflow-detail-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    #run-workflow { align-self: center; background: #354c9b; color: #fff; }
+    #run-workflow:not(:disabled):hover { background: #283a80; }
+    #run-workflow:disabled { opacity: .55; cursor: default; }
     #workflow-detail .section-heading { margin-top: 22px; }
     /* Quiet scrollbars and separated task facts. */
     * { scrollbar-width: thin; scrollbar-color: #ccd2dc transparent; }
@@ -1030,7 +1039,11 @@
   const isComplete = state => ["SUCCESS", "FAILED", "SKIPPED", "CANCELLED", "INTERRUPTED"].includes(state);
 
   async function get(path) {
-    const response = await fetch(path, {cache: "no-store"});
+    return requestJson(path, {cache: "no-store"});
+  }
+
+  async function requestJson(path, options) {
+    const response = await fetch(path, options);
     if (!response.ok) {
       const body = await response.json().catch(() => null);
       throw new Error(body?.error?.message || `Request failed (${response.status})`);
@@ -1128,6 +1141,7 @@
       if (context) label.append(el("span", context, "run-context"));
       button.append(status, label, el("span", stamp, "run-time"));
       button.onclick = () => {
+        awaitingSubmittedRun = null;
         const changed = selectRun(run.id);
         if (page !== "runs") showPage("runs");
         if (changed) {
@@ -1551,8 +1565,7 @@
     $("dag-browse").hidden = false;
     $("dag-browse").onclick = () => {
       if (hiddenWorkspaces.delete(run.workspace)) saveWorkspaces();
-      openWorkspace(run.workspace);
-      showPage("workflows");
+      openWorkspace(run.workspace, "workflows");
     };
     const counts = {done: 0, running: 0, failed: 0, skipped: 0, pending: 0};
     for (const task of tasks) {
@@ -1841,7 +1854,10 @@
 
   function updateVisibleRuns() {
     const visible = filteredRuns();
-    const changed = !visible.some(item => item.run.id === selectedRun)
+    if (awaitingSubmittedRun && visible.some(item => item.run.id === awaitingSubmittedRun)) {
+      awaitingSubmittedRun = null;
+    }
+    const changed = !awaitingSubmittedRun && !visible.some(item => item.run.id === selectedRun)
       && selectRun(visible[0]?.run.id || null);
     renderList(visible);
     return changed;
@@ -2105,7 +2121,7 @@
         button.append(folderIcon());
       }
       button.append(entry);
-      button.onclick = () => openWorkspace(path);
+      button.onclick = () => openWorkspace(path, path ? "workflows" : page);
       row.append(button);
       if (path) {
         const more = el("button", null, "workspace-icon");
@@ -2161,12 +2177,13 @@
   }
 
   function workflowPath(id, source) {
-    return "/api/workflows/" + encodeURIComponent(id) + "?source=" + encodeURIComponent(source)
+    return "/api/workflows/" + encodeURIComponent(id) + "?preview=true&source=" + encodeURIComponent(source)
       + (workspace ? "&workspace=" + encodeURIComponent(workspace) : "");
   }
 
-  function openWorkspace(value) {
+  function openWorkspace(value, destination = page) {
     if (value !== workspace) {
+      awaitingSubmittedRun = null;
       workspace = value;
       $("global-search").value = "";
       if (value) setArchiveFilter(archivedWorkspaces.has(value));
@@ -2175,10 +2192,52 @@
       saveWorkspaces();
       renderSummary();
       updateSearchSummary();
-      if (updateVisibleRuns() && page === "runs") renderRun().catch(showError);
-      if (page === "workflows") loadWorkflows();
+      if (updateVisibleRuns() && page === "runs" && destination === page) renderRun().catch(showError);
     }
-    renderWorkspaces();
+    if (destination === "workflows" || destination !== page) showPage(destination);
+    else renderWorkspaces();
+  }
+
+  let workflowSubmitting = false, awaitingSubmittedRun = null;
+
+  function updateWorkflowRunButton() {
+    const button = $("run-workflow");
+    if (!button) return;
+    button.disabled = workflowSubmitting || button.dataset.runnable !== "true";
+    button.textContent = workflowSubmitting ? "Submitting…" : "Run workflow";
+  }
+
+  async function submitWorkflow(directory, source, name) {
+    if (!directory || workflowSubmitting) return;
+    workflowSubmitting = true;
+    updateWorkflowRunButton();
+    $("workflow-error").hidden = true;
+    try {
+      const {runId} = await requestJson("/api/runs", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-Devpulse-Client": "dashboard"},
+        body: JSON.stringify({execution: {directory}, workflow: {source, name}})
+      });
+      if (typeof runId !== "string" || !runId) {
+        throw new Error("The server did not return a run ID. Check run history before trying again.");
+      }
+      openWorkspace(directory, "runs");
+      $("global-search").value = "";
+      setRunFilter("all");
+      awaitingSubmittedRun = runId;
+      selectRun(runId);
+      updateVisibleRuns();
+      updateSearchSummary();
+      if (minimizedPanels.has("dag-workspace")) applyPanelMinimized("dag-workspace", false);
+      $("dag-title").focus();
+      renderRun().catch(showError);
+    } catch (error) {
+      if (page === "workflows") pageError("workflow-error", error);
+      else showError(error);
+    } finally {
+      workflowSubmitting = false;
+      updateWorkflowRunButton();
+    }
   }
 
   function setArchiveFilter(active) {
@@ -2263,8 +2322,7 @@
           break;
         case "runs":
         case "workflows":
-          openWorkspace(path);
-          if (page !== button.dataset.workspaceAction) showPage(button.dataset.workspaceAction);
+          openWorkspace(path, button.dataset.workspaceAction);
           break;
         case "archive":
           if (archivedWorkspaces.delete(path)) {
@@ -2311,36 +2369,19 @@
       if (request !== workflowRequest || requestedWorkspace !== workspace) return;
       const workflows = data.workflows || [];
       if (!workflows.some(item => item.id === workflowId && item.source === workflowSource)) {
-        workflowId = workflows[0]?.id || null;
-        workflowSource = workflows[0]?.source || null;
+        workflowId = workflowSource = null;
       }
       $("workflow-count").textContent = workflows.length + (workflows.length === 1 ? " workflow" : " workflows");
       const list = $("workflows");
       list.replaceChildren();
-      if (!requestedWorkspace) {
-        list.append(el("p", "Showing personal workflows. Select a workspace to see its project workflows.", "workspace-note"));
+      if (requestedWorkspace) {
+        const directory = (data.workspace || requestedWorkspace).replace(/[\\/]$/, "");
+        appendWorkflowGroup(list, workflows, "project", "Project workflows",
+          "No YAML workflows found in " + directory + (directory.includes("\\") ? "\\" : "/") + ".workflow");
+      } else {
+        list.append(el("p", "Select a workspace to see its project workflows.", "workspace-note"));
       }
-      if (!workflows.length) list.append(placeholder("No workflow files", "Create a project or user workflow to see it here."));
-      for (const item of workflows) {
-        const selected = item.id === workflowId && item.source === workflowSource;
-        const button = el("button", null, "workflow-item" + (selected ? " selected" : ""));
-        button.type = "button";
-        button.setAttribute("aria-pressed", String(selected));
-        button.append(el("span", item.id, "workflow-name"),
-          el("span", item.source, "workflow-sub"),
-          el("span", item.path, "workflow-sub"));
-        button.onclick = () => {
-          workflowId = item.id;
-          workflowSource = item.source;
-          for (const other of list.querySelectorAll(".workflow-item")) {
-            const selected = other === button;
-            other.classList.toggle("selected", selected);
-            other.setAttribute("aria-pressed", String(selected));
-          }
-          loadWorkflowDetail();
-        };
-        list.append(button);
-      }
+      appendWorkflowGroup(list, workflows, "user", "Personal workflows", "No personal workflows found.");
       if (workflowId) await loadWorkflowDetail();
       else clearWorkflowDetail("Select a workflow", "Its source will appear here.");
     } catch (error) {
@@ -2349,6 +2390,70 @@
       clearWorkflowDetail("No workflow selected", "Choose a valid workspace to continue.");
       pageError("workflow-error", error);
     }
+  }
+
+  function appendWorkflowGroup(list, workflows, source, title, emptyMessage) {
+    const group = el("section", null, "workflow-group");
+    group.setAttribute("aria-label", title);
+    group.append(el("h3", title));
+    const files = workflows.filter(item => item.source === source);
+    if (!files.length) group.append(el("p", emptyMessage, "workspace-note"));
+    for (const item of files) {
+      const selected = item.id === workflowId && item.source === workflowSource;
+      const button = el("button", null, "workflow-item" + (selected ? " selected" : ""));
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(selected));
+      button.append(el("span", item.id, "workflow-name"), el("span", item.path, "workflow-sub"));
+      button.onclick = () => {
+        workflowId = item.id;
+        workflowSource = item.source;
+        for (const other of list.querySelectorAll(".workflow-item")) {
+          const selected = other === button;
+          other.classList.toggle("selected", selected);
+          other.setAttribute("aria-pressed", String(selected));
+        }
+        loadWorkflowDetail();
+      };
+      group.append(button);
+    }
+    list.append(group);
+  }
+
+  function workflowGraph(tasks) {
+    const {nodes, width, height} = layoutDag(tasks);
+    const graph = el("div", null, "workflow-graph");
+    graph.tabIndex = 0;
+    graph.setAttribute("role", "region");
+    graph.setAttribute("aria-label", "Workflow dependency graph");
+    const svg = svgNode("svg", {width, height, role: "img",
+      "aria-label": tasks.map(task => task.name + (task.needs.length ? " needs " + task.needs.join(", ") : "")).join("; ")});
+    const defs = svgNode("defs");
+    const marker = svgNode("marker", {id: "workflow-arrow", viewBox: "0 0 8 8", refX: "7", refY: "4", markerWidth: "6", markerHeight: "6", orient: "auto"});
+    marker.append(svgNode("path", {d: "M0 0 L8 4 L0 8 z", fill: "#8996aa"}));
+    defs.append(marker);
+    svg.append(defs);
+    for (const task of tasks) {
+      const to = nodes.get(task.name);
+      for (const dependency of task.needs) {
+        const from = nodes.get(dependency);
+        const x1 = from.x + DAG.NW, x2 = to.x;
+        const y1 = from.y + DAG.NH / 2, y2 = to.y + DAG.NH / 2;
+        const middle = (x1 + x2) / 2;
+        svg.append(svgNode("path", {d: `M${x1} ${y1} C${middle} ${y1}, ${middle} ${y2}, ${x2} ${y2}`,
+          class: "dag-edge", "marker-end": "url(#workflow-arrow)"}));
+      }
+    }
+    for (const task of tasks) {
+      const {x, y} = nodes.get(task.name);
+      const node = svgNode("g", {class: "dag-node", transform: `translate(${x},${y})`});
+      node.append(svgNode("title", {}, task.name),
+        svgNode("rect", {class: "box", width: DAG.NW, height: DAG.NH, rx: 8}),
+        svgNode("text", {x: DAG.NW / 2, y: DAG.NH / 2, "text-anchor": "middle", "dominant-baseline": "central"},
+          task.name.length > 20 ? task.name.slice(0, 19) + "…" : task.name));
+      svg.append(node);
+    }
+    graph.append(svg);
+    return graph;
   }
 
   async function loadWorkflowDetail() {
@@ -2363,9 +2468,31 @@
       const workflow = data.workflow;
       const detail = $("workflow-detail");
       detail.replaceChildren();
-      detail.append(el("h2", id));
+      const header = el("div", null, "workflow-detail-header");
+      const metadata = el("div");
       const description = el("div", workflow.source + " · " + workflow.path, "detail-target");
-      detail.append(description);
+      metadata.append(el("h2", id), description);
+      const run = el("button", null, "workspace-button");
+      run.id = "run-workflow";
+      run.type = "button";
+      const runnable = Boolean(requestedWorkspace && data.preview?.tasks?.length && !data.preview.error);
+      run.dataset.runnable = String(runnable);
+      run.onclick = () => submitWorkflow(requestedWorkspace, sourceKind, id);
+      header.append(metadata, run);
+      detail.append(header);
+      updateWorkflowRunButton();
+      if (!requestedWorkspace) {
+        detail.append(el("p", "Select a workspace to run this workflow.", "workspace-note"));
+      }
+      if (data.preview?.error) {
+        const error = el("p", "Invalid workflow: " + data.preview.error, "error");
+        error.setAttribute("role", "alert");
+        detail.append(error);
+      } else if (data.preview?.tasks?.length) {
+        const tasks = data.preview.tasks;
+        detail.append(el("h3", `Dependency graph · ${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`, "section-heading"),
+          workflowGraph(tasks));
+      }
       const heading = el("div", null, "section-heading");
       const actions = el("div", null, "section-actions");
       const copy = el("button", null, "icon-button");
@@ -2392,8 +2519,7 @@
       detail.append(source);
     } catch (error) {
       if (request !== workflowDetailRequest || id !== workflowId || requestedWorkspace !== workspace || sourceKind !== workflowSource) return;
-      clearWorkflowDetail("Could not load workflow", "Try refreshing the workspace.");
-      pageError("workflow-error", error);
+      clearWorkflowDetail("Could not load " + id, error.message || String(error));
     }
   }
 
@@ -2614,7 +2740,7 @@
     archivedWorkspaces.delete(path);
     setArchiveFilter(false);
     $("global-search").value = "";
-    openWorkspace(path);
+    openWorkspace(path, "workflows");
     saveWorkspaceChange("Workspace added to this list.");
     workspacePicker.close();
   });

@@ -24,7 +24,7 @@
 ### 运行看板（开发中）
 
 通过启动时打印的 token URL 打开本地看板，可查看服务端提交的最近 100 次运行、
-任务状态和日志尾部；页面每两秒刷新。看板是只读的，不提供启动或停止按钮。
+任务状态和日志尾部；运行页面每两秒刷新。看板可以启动工作流，但不提供停止按钮。
 日志单次最多返回末尾 64 KiB。
 
 左栏顶部有一个全局搜索框（快捷键 `/`），同时过滤工作区和运行历史；搜索有 120ms 防抖，并显示匹配数量。
@@ -48,7 +48,13 @@
 浏览器，不修改服务端配置。在主区顶部切换 Runs 和 Workflows；左下角的 **System information**
 菜单可打开环境诊断和 Devpulse 配置。环境诊断展示 Java、Bash、工具与就绪检查；配置只读展示
 当前服务端的生效设置、启动配置文件与设置来源。修改配置仍用 `devpulse server config`。
-看板不支持提交任务或修改工作流。
+看板不支持修改工作流。
+
+点击或添加工作区会打开 **Workflows**，先列出该目录 `.workflow/` 下的 `.yaml` 文件，
+再单独显示个人工作流。点击文件后才校验并显示任务数、依赖图和只读 YAML；无效文件只在自己的
+详情中报错，不影响列表。用 **Refresh** 重新读取磁盘，不需要导入文件或同步数据库。
+选定一个工作区和通过校验的工作流后，点击 **Run workflow**，服务端会在该工作区运行它，
+看板会打开这次运行的详情。同一工作区已有活动运行时，服务端会拒绝新的提交。
 
 默认情况下，浏览器需要启动 token。使用 `devpulse server start --no-browser-auth`
 可关闭随机 token 与浏览器认证，直接访问根 URL。此选项下读取 API 无需凭证；
@@ -143,8 +149,8 @@ It registers no CLI command; `devpulse server run|status|stop` come from the uni
 ### Run dashboard (in progress)
 
 Open the token URL printed at startup to view the latest 100 server-submitted runs, task
-states, and log tails. The page refreshes every two seconds and is read-only: it does not
-offer start or stop buttons. Each log response contains at most the last 64 KiB.
+states, and log tails. The Runs page refreshes every two seconds. The dashboard can
+start workflows but does not offer a stop button. Each log response contains at most the last 64 KiB.
 
 A global search box at the top of the sidebar (shortcut `/`) filters both workspaces and run
 history; it debounces input and shows match counts. Workspaces are grouped into **Pinned**
@@ -176,7 +182,16 @@ the top of the main panel. The bottom-left **System information** menu opens env
 diagnostics and Devpulse configuration. Diagnostics show Java, Bash, tools, and readiness
 checks; the read-only configuration shows the running server's effective settings, startup
 file, and setting sources. Use `devpulse server config` to change settings. The dashboard
-cannot submit runs or edit workflows.
+cannot edit workflows.
+
+Selecting or adding a workspace opens **Workflows**. The page lists `.yaml` files from
+its `.workflow/` directory first and personal workflows separately. Selecting a file
+validates it and shows its task count, dependency graph, and read-only YAML. An invalid
+file reports its error in its own details without affecting the list. Use **Refresh**
+to reread files from disk; no import or database sync is needed.
+After selecting a workspace and a valid workflow, click **Run workflow**. The server
+runs it in that workspace, and the dashboard opens the new run. The server rejects
+submissions when the workspace already has an active run.
 
 By default, browsers need the per-boot token. `devpulse server start --no-browser-auth`
 disables the random token and browser authentication, so the dashboard is available at the

@@ -1,0 +1,218 @@
+# 巡检演示：所有读数都是样例，不连接真实系统。
+# Inspection demo: all readings are fixtures; no live systems are contacted.
+name: Operations inspection demo
+
+tasks:
+  - id: inventory
+    kind: bash
+    spec:
+      run: |
+        printf '%s\n' 'SIMULATION: no live probes will run.' \
+          'Servers: ops-a01, ops-a02, ops-a03' \
+          'Data stores: postgres-primary, postgres-replica, redis-cache' \
+          'Services: gateway, orders, billing'
+
+  - id: server-reachability
+    kind: bash
+    needs: [inventory]
+    spec:
+      run: |
+        printf '%s\n' 'ops-a01 reachable (9 ms)' 'ops-a02 reachable (11 ms)' 'ops-a03 reachable (13 ms)'
+
+  - id: server-load
+    kind: bash
+    needs: [server-reachability]
+    spec:
+      run: |
+        printf '%s\n' 'ops-a01 CPU 27%, memory 52%' 'ops-a02 CPU 43%, memory 64%' 'ops-a03 CPU 35%, memory 59%'
+
+  - id: server-disk
+    kind: bash
+    needs: [server-load]
+    outputs: [status]
+    spec:
+      run: |
+        disk_used=87
+        status=OK
+        if ((disk_used >= 95)); then status=CRITICAL
+        elif ((disk_used >= 85)); then status=WARN
+        fi
+        printf 'ops-a02 /var: %s%% used (%s; warning at 85%%, critical at 95%%)\n' "$disk_used" "$status"
+        printf 'status=%s\n' "$status" >> "$DEVPULSE_OUTPUT"
+
+  - id: postgres-connect
+    kind: bash
+    needs: [inventory]
+    spec:
+      run: |
+        printf '%s\n' 'postgres-primary: SELECT 1 succeeded (18 ms)'
+
+  - id: postgres-replication
+    kind: bash
+    needs: [postgres-connect]
+    spec:
+      run: |
+        printf '%s\n' 'postgres-replica replay lag: 2 s (budget: 10 s)'
+
+  - id: postgres-backup
+    kind: bash
+    needs: [postgres-replication]
+    outputs: [status]
+    spec:
+      run: |
+        backup_age_hours=9
+        status=OK
+        if ((backup_age_hours >= 48)); then status=CRITICAL
+        elif ((backup_age_hours >= 24)); then status=WARN
+        fi
+        printf 'Last verified PostgreSQL backup: %s hours ago (%s)\n' "$backup_age_hours" "$status"
+        printf 'status=%s\n' "$status" >> "$DEVPULSE_OUTPUT"
+
+  - id: redis-connect
+    kind: bash
+    needs: [inventory]
+    spec:
+      run: |
+        printf '%s\n' 'redis-cache: PING returned PONG (3 ms)'
+
+  - id: redis-memory
+    kind: bash
+    needs: [redis-connect]
+    spec:
+      run: |
+        printf '%s\n' 'redis-cache: 62% of maxmemory in use'
+
+  - id: redis-evictions
+    kind: bash
+    needs: [redis-memory]
+    outputs: [status]
+    spec:
+      run: |
+        evictions=0
+        status=OK
+        if ((evictions > 0)); then status=WARN; fi
+        printf 'redis-cache: %s evictions in the last 5 minutes (%s)\n' "$evictions" "$status"
+        printf 'status=%s\n' "$status" >> "$DEVPULSE_OUTPUT"
+
+  - id: gateway-health
+    kind: bash
+    needs: [inventory]
+    spec:
+      run: |
+        printf '%s\n' 'gateway GET /healthz: 200 (24 ms)'
+
+  - id: orders-readiness
+    kind: bash
+    needs: [gateway-health]
+    spec:
+      run: |
+        printf '%s\n' 'orders GET /readyz: 200; all 3 replicas ready'
+
+  - id: billing-latency
+    kind: bash
+    needs: [orders-readiness]
+    outputs: [status]
+    spec:
+      run: |
+        latency_ms=180
+        status=OK
+        if ((latency_ms >= 1000)); then status=CRITICAL
+        elif ((latency_ms >= 300)); then status=WARN
+        fi
+        printf 'billing p95 over the last 5 minutes: %s ms (%s)\n' "$latency_ms" "$status"
+        printf 'status=%s\n' "$status" >> "$DEVPULSE_OUTPUT"
+
+  - id: dns-resolution
+    kind: bash
+    needs: [inventory]
+    spec:
+      run: |
+        printf '%s\n' 'gateway.example.test resolved to 192.0.2.10'
+
+  - id: edge-tls
+    kind: bash
+    needs: [dns-resolution]
+    spec:
+      run: |
+        printf '%s\n' 'gateway.example.test: certificate valid for another 42 days'
+
+  - id: edge-errors
+    kind: bash
+    needs: [edge-tls]
+    outputs: [status]
+    spec:
+      run: |
+        errors=3
+        status=OK
+        if ((errors >= 100)); then status=CRITICAL
+        elif ((errors >= 20)); then status=WARN
+        fi
+        printf 'Ingress: %s HTTP 5xx responses out of 1000 requests (%s)\n' "$errors" "$status"
+        printf 'status=%s\n' "$status" >> "$DEVPULSE_OUTPUT"
+
+  - id: infrastructure-summary
+    kind: bash
+    needs: [server-disk, postgres-backup, redis-evictions]
+    env:
+      SERVERS: ${needs.server-disk.outputs.status}
+      POSTGRES: ${needs.postgres-backup.outputs.status}
+      REDIS: ${needs.redis-evictions.outputs.status}
+    outputs: [summary]
+    spec:
+      run: |
+        summary="Servers=$SERVERS PostgreSQL=$POSTGRES Redis=$REDIS"
+        printf '%s\n' "$summary"
+        printf 'summary=%s\n' "$summary" >> "$DEVPULSE_OUTPUT"
+
+  - id: application-summary
+    kind: bash
+    needs: [billing-latency, edge-errors]
+    env:
+      SERVICES: ${needs.billing-latency.outputs.status}
+      INGRESS: ${needs.edge-errors.outputs.status}
+    outputs: [summary]
+    spec:
+      run: |
+        summary="Services=$SERVICES Ingress=$INGRESS"
+        printf '%s\n' "$summary"
+        printf 'summary=%s\n' "$summary" >> "$DEVPULSE_OUTPUT"
+
+  - id: inspection-report
+    kind: bash
+    needs: [infrastructure-summary, application-summary]
+    env:
+      INFRASTRUCTURE: ${needs.infrastructure-summary.outputs.summary}
+      APPLICATIONS: ${needs.application-summary.outputs.summary}
+    outputs: [severity, warnings, critical]
+    spec:
+      run: |
+        warnings=0
+        critical=0
+        read -r -a domains <<< "$INFRASTRUCTURE $APPLICATIONS"
+        printf '%s\n' '=== Operations inspection (simulated) ==='
+        for domain in "${domains[@]}"; do
+          printf '%s: %s\n' "${domain%%=*}" "${domain#*=}"
+          case "${domain#*=}" in
+            OK) ;;
+            WARN) warnings=$((warnings + 1)) ;;
+            CRITICAL) critical=$((critical + 1)) ;;
+            *) printf 'Unknown status: %s\n' "$domain" >&2; exit 1 ;;
+          esac
+        done
+        severity=OK
+        if ((critical > 0)); then severity=CRITICAL
+        elif ((warnings > 0)); then severity=WARN
+        fi
+        printf 'severity=%s\nwarnings=%s\ncritical=%s\n' "$severity" "$warnings" "$critical" >> "$DEVPULSE_OUTPUT"
+
+  - id: inspection-gate
+    kind: bash
+    needs: [inspection-report]
+    env:
+      SEVERITY: ${needs.inspection-report.outputs.severity}
+      WARNINGS: ${needs.inspection-report.outputs.warnings}
+      CRITICAL: ${needs.inspection-report.outputs.critical}
+    spec:
+      run: |
+        printf 'Inspection closed: %s (%s warnings, %s critical findings).\n' "$SEVERITY" "$WARNINGS" "$CRITICAL"
+        if [[ "$SEVERITY" == CRITICAL ]]; then exit 1; fi

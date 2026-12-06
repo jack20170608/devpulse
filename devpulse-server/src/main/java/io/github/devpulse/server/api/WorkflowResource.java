@@ -62,7 +62,8 @@ public final class WorkflowResource {
             @PathParam("id") String id,
             @QueryParam("workspace") String workspace,
             @QueryParam("source") String source,
-            @QueryParam("revision") String revision) {
+            @QueryParam("revision") String revision,
+            @QueryParam("preview") boolean includePreview) {
         if (revision != null) {
             throw new ApiException(400, "USAGE", "Workflow revisions are no longer supported.");
         }
@@ -77,7 +78,7 @@ public final class WorkflowResource {
         } catch (IOException | IllegalArgumentException exception) {
             throw new ApiException(404, "TARGET_INVALID", exception.getMessage());
         }
-        return response(root, file);
+        return response(root, file, includePreview);
     }
 
     @PUT
@@ -149,7 +150,7 @@ public final class WorkflowResource {
                     Files.deleteIfExists(temporary);
                 }
             }
-            return response(root, file);
+            return response(root, file, false);
         } catch (ConfigException exception) {
             throw new ApiException(422, "CONFIG_INVALID", exception.getMessage());
         } catch (FileAlreadyExistsException exception) {
@@ -177,7 +178,8 @@ public final class WorkflowResource {
         }
     }
 
-    private static Response response(java.nio.file.Path root, java.nio.file.Path file) {
+    private static Response response(
+            java.nio.file.Path root, java.nio.file.Path file, boolean includePreview) {
         try {
             var content = Files.readString(file, StandardCharsets.UTF_8);
             var detail =
@@ -187,11 +189,28 @@ public final class WorkflowResource {
                             file.toString(),
                             ContentHash.sha256(content),
                             content);
-            return Response.ok(new WorkflowDto.Envelope("workflow", detail))
+            return Response.ok(
+                            new WorkflowDto.Envelope(
+                                    "workflow",
+                                    detail,
+                                    includePreview ? preview(root, file, content) : null))
                     .header("ETag", etag(content))
                     .build();
         } catch (IOException exception) {
             throw new ApiException(500, "INFRASTRUCTURE", exception.getMessage());
+        }
+    }
+
+    private static WorkflowDto.Preview preview(
+            java.nio.file.Path root, java.nio.file.Path file, String content) {
+        try {
+            var tasks =
+                    PulseConfiguration.load(root, file, content).plan().tasks().stream()
+                            .map(task -> new WorkflowDto.Task(task.name(), task.needs()))
+                            .toList();
+            return new WorkflowDto.Preview(tasks, null);
+        } catch (ConfigException | IOException | IllegalArgumentException exception) {
+            return new WorkflowDto.Preview(null, exception.getMessage());
         }
     }
 

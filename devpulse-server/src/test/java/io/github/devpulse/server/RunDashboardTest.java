@@ -100,6 +100,8 @@ class RunDashboardTest {
                             "data-workspace-action=\"rename\"",
                             "data-workspace-action=\"archive\"",
                             "Workflow source",
+                            "Run workflow",
+                            "Select a workspace to run this workflow.",
                             "Workflow files");
             assertThat(dashboard)
                     .doesNotContain(
