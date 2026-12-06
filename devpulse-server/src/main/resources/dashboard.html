@@ -644,7 +644,7 @@
     .panel-heading > .updated { margin-left: auto; }
     .panel-heading > .updated + .panel-minimize { margin-left: 4px; }
     .panel-minimize svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; transition: transform .15s ease; }
-    .panel.minimized > :not(.panel-heading) { display: none !important; }
+    .panel.minimized > :not(.panel-heading):not(.dag-header) { display: none !important; }
     .panel.minimized .panel-heading { border-bottom: 0; }
     .panel.minimized .panel-minimize svg { transform: rotate(180deg); }
     .dag-workspace.minimized { height: auto; min-height: 0; }
