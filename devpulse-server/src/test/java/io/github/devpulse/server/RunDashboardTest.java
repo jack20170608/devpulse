@@ -87,6 +87,8 @@ class RunDashboardTest {
                             "id=\"search-summary\"",
                             "id=\"toggle-run-filters\"",
                             "run-workbench.has-inspector",
+                            "dsh-icon-panel-left",
+                            "dsh-icon-close",
                             "not(.panel-heading):not(.dag-header)",
                             "run-date-heading",
                             "run-status-dot",
