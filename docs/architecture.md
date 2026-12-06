@@ -20,11 +20,9 @@
 | [`devpulse-execution`](devpulse-execution/architecture.md) | 执行内核：配置解析、计划、指纹、运行编排与运行记录 |
 | [`devpulse-server`](devpulse-server/architecture.md) | 本地服务端：回环 HTTP、JAX-RS + Jackson、工作流文件与健康/环境端点 |
 | [`devpulse-cli`](devpulse-cli/architecture.md) | 统一 CLI：入口装配、Pulse 命令与呈现 |
-| [`devpulse-tools/jira`](devpulse-tools/jira/architecture.md) | Jira REST、连接配置与内容转换 |
-| [`devpulse-dist`](devpulse-dist/architecture.md) | 工具归档、校验与安装 |
+| [`devpulse-dist`](devpulse-dist/architecture.md) | devpulse 归档、校验与安装 |
 | [`devpulse-dependencies`](devpulse-dependencies/architecture.md) | 外部依赖与构建版本继承 |
 | [`devpulse-bom`](devpulse-bom/architecture.md) | 内部可消费模块版本 |
-| [`devpulse-tools`](devpulse-tools/architecture.md) | 独立工具的 Maven 聚合（当前仅 Jira） |
 
 ### 专题文档
 
@@ -37,7 +35,7 @@
 
 ### 依赖与文档边界
 
-独立工具不互相依赖；Pulse 直接复用 core 的环境采集与 Bash 能力，其工作流也依赖 core。Jira 独立运行。CLI 模块把 Pulse 命令与服务端子命令装配成一个可执行文件，发行模块打包 CLI 与 Jira；core 不注册命令或动态加载工具。Java 任务与 Bash 工作流共享 DAG 调度，Bash Adapter 负责进程、日志和历史；Daemon 支持就绪及健康监测，由用户管理停止。
+Jira CLI 已迁移至独立的 [jira-cli 项目](https://github.com/jack20170608/jira-cli)，不再属于本 Maven reactor。CLI 模块把 Pulse 命令与服务端子命令装配成一个可执行文件，发行模块只打包 CLI；core 不注册命令或动态加载工具。Java 任务与 Bash 工作流共享 DAG 调度，Bash Adapter 负责进程、日志和历史；Daemon 支持就绪及健康监测，由用户管理停止。
 
 技术栈及仓库约束见 [Copilot 仓库指令](../.github/copilot-instructions.md)。原使用说明路径保留双语迁移页，不重复维护正文。
 
@@ -59,11 +57,9 @@ The former monolithic architecture document has been split by Maven module; this
 | [`devpulse-execution`](devpulse-execution/architecture.md) | Execution kernel: configuration, plan, fingerprints, run orchestration, and run records |
 | [`devpulse-server`](devpulse-server/architecture.md) | Local server: loopback HTTP, JAX-RS + Jackson, workflow files, health and environment endpoints |
 | [`devpulse-cli`](devpulse-cli/architecture.md) | Unified CLI: entry assembly, Pulse commands, and presentation |
-| [`devpulse-tools/jira`](devpulse-tools/jira/architecture.md) | Jira REST, connection configuration, and content conversion |
-| [`devpulse-dist`](devpulse-dist/architecture.md) | Tool archives, checksums, and installation |
+| [`devpulse-dist`](devpulse-dist/architecture.md) | devpulse archive, checksums, and installation |
 | [`devpulse-dependencies`](devpulse-dependencies/architecture.md) | External dependencies and inherited build versions |
 | [`devpulse-bom`](devpulse-bom/architecture.md) | Consumable internal module versions |
-| [`devpulse-tools`](devpulse-tools/architecture.md) | Maven aggregation of independent tools (Jira today) |
 
 ### Topic guides
 
@@ -76,6 +72,6 @@ The former monolithic architecture document has been split by Maven module; this
 
 ### Dependency and documentation boundaries
 
-Standalone tools do not depend on each other. Pulse directly reuses core's environment collection and Bash support, and its workflows also depend on core. Jira runs independently. The compatibility CLI combines Pulse commands; distribution packages only Pulse/Jira. Core neither registers commands nor dynamically loads tools. Java tasks and Bash workflows share DAG scheduling; the Bash Adapter handles processes, logs, and history. Daemons support readiness/health monitoring and user-managed stopping.
+The Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli) and is no longer part of this Maven reactor. The CLI combines Pulse commands; distribution packages only the CLI. Core neither registers commands nor dynamically loads tools. Java tasks and Bash workflows share DAG scheduling; the Bash Adapter handles processes, logs, and history. Daemons support readiness/health monitoring and user-managed stopping.
 
 See the [Copilot repository instructions](../.github/copilot-instructions.md) for the technology stack and repository constraints. Former usage paths retain bilingual migration pages rather than duplicate content.

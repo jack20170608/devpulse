@@ -7,16 +7,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 devpulse is a local DevOps toolbox built on Java 21 and Maven. It ships independent CLIs:
 
 - **Pulse** — runs workflows defined in `.workflow/<id>.yaml` through Bash, with a DAG scheduler, run history, and local daemons.
-- **Jira** — standalone Jira REST client (issue create/view/update/transition, comments, attachments).
 - **`devpulse`** — the unified CLI: `init`, `run`, `review`, `status`, `stop`, `doctor`. The `run` command executes Pulse's task graph.
 
-Java 21+ is required to build and run. Actual Bash execution (Pulse, `doctor`) also requires Bash; on Windows use Git Bash, never CMD/PowerShell/WSL as a substitute. `init`, `review`, `--dry-run`, history queries, and Jira do not need Bash.
+The Jira CLI is maintained in the standalone [jira-cli repository](https://github.com/jack20170608/jira-cli). Java 21+ is required to build and run this repository. Actual Bash execution (Pulse, `doctor`) also requires Bash; on Windows use Git Bash, never CMD/PowerShell/WSL as a substitute. `init`, `review`, `--dry-run`, and history queries do not need Bash.
 
 ## Commands
 
 ```bash
 bash build.sh                 # build all modules
-bash build.sh cli|jira|dist [--clean] [--quiet]
+bash build.sh cli|dist [--clean] [--quiet]
 bash run.sh --help            # rebuild the CLI, then run it
 
 bash verify.sh                # THE machine gate: Spotless check + full compile + all tests + SpotBugs
@@ -28,10 +27,9 @@ mvn spotless:apply            # apply google-java-format instead of hand-formatt
 
 Build outputs:
 - CLI binary: `devpulse-cli/target/devpulse.jar`
-- Standalone tool: `devpulse-tools/jira/target/devpulse-jira.jar` (Pulse's commands ship inside `devpulse.jar`)
-- Release archives: `devpulse-dist/target/` (devpulse and Jira)
+- Release archive: `devpulse-dist/target/devpulse-<version>.tar.gz`
 
-Run a single test (artifact ID `pulse`/`jira` is unprefixed; keep `-am` so reactor dependencies build):
+Run a single test (keep `-am` so reactor dependencies build):
 
 ```bash
 mvn --batch-mode -pl :devpulse-storage -am test -Dtest=RunStoreTest -Dsurefire.failIfNoSpecifiedTests=false
@@ -40,7 +38,7 @@ mvn --batch-mode -pl :bash -am test -Dtest=BashTaskAdapterTest -Dsurefire.failIf
 mvn --batch-mode -pl :pulse -am test -Dtest=PulseConfigurationTest -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
-Integration scripts: `integration-test/jira/run-jira.sh` runs the built Jira JAR. `integration-test/jira/jira-creation-test.bash` performs live Jira reads/writes with an installed `jira` CLI — never run it without explicit authorization and a configured Jira instance. Neither is part of `verify.sh`. CI (`.github/workflows/verify.yml`) runs `bash verify.sh` on JDK 21 and 25.
+Legacy Jira unit-test, API, and integration test assets remain in this repository but are no longer part of the Maven reactor; the Jira application and runnable tests live in [jira-cli](https://github.com/jack20170608/jira-cli). CI (`.github/workflows/verify.yml`) runs `bash verify.sh` on JDK 21 and 25.
 
 ## Architecture
 
@@ -50,9 +48,9 @@ The root `pom.xml` is the only place the project version is defined (`<revision>
 
 Dependency direction:
 - Shared libraries: `devpulse-common` (HTTP/TLS helpers), `devpulse-storage` (run persistence), `devpulse-core` (pure DAG engine, JDK only), `devpulse-plugin/bash` (Bash process execution, daemons, environment collection, and the `TaskHistory` seam), `devpulse-execution` (YAML configuration, plan assembly, fingerprints, run records, and `RunService`), `devpulse-server` (loopback HTTP daemon).
-- `devpulse-cli` is the unified CLI: the entry point, Pulse's commands and the server subcommand, packaged as one executable. `devpulse-tools` aggregates independent tools and currently holds only `jira`. Tools may depend on shared libraries but **never on each other**.
+- `devpulse-cli` is the unified CLI: the entry point, Pulse's commands and the server subcommand, packaged as one executable. The Jira CLI is maintained outside this repository in [jira-cli](https://github.com/jack20170608/jira-cli).
 - Libraries register no CLI commands and there is no dynamic plugin loading.
-- `devpulse-dist` packages the CLI and Jira. `devpulse-poc` is an experimental module, not shipped.
+- `devpulse-dist` packages the CLI. `devpulse-poc` is an experimental module, not shipped.
 
 Core does not read Pulse YAML, run processes, or touch persistence: it owns graph planning and scheduling only. `devpulse-plugin/bash` owns process execution and daemons, `devpulse-execution` owns YAML config, plan assembly, run records, and presentation hand-off.
 
@@ -71,10 +69,6 @@ Run state lives in `.devpulse/state.mv.db` (H2 via JDBI); `.devpulse/runs/<run-i
 ### Bash runtime boundaries
 
 `BashShell` locates/validates Bash and executes via `bash --noprofile --norc -s --` with the script on stdin. It never falls back to `sh`, CMD, PowerShell, or WSL, strips `BASH_ENV`, `ENV`, and `BASH_FUNC_*`, and supports no interactive input. Daemons require a `ready.cmd`; identity uses PID plus process start time; readiness is not a cross-process checkpoint; daemons are never auto-stopped (users run `stop`), and liveness checks are on demand, not a background scheduler.
-
-### Tool-specific notes
-
-- **Jira**: connection config is HOCON, selected whole-file from `--config`, `./.jira/local_jira_config.conf`, or `~/.jira/local_jira_config.conf` (no merging). Only `JIRA_API_TOKEN` comes from the environment. Cloud defaults to REST v3 (ADF descriptions), Data Center to v2; Markdown conversion is covered by golden-file tests.
 
 ## Conventions
 

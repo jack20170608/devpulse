@@ -35,7 +35,7 @@ devpulse 的长期方向是探索一个**面向企业内部工作的个人工作
 
 它应尽量减少跨系统重复查找、复制和登记，同时保留原系统作为其数据和审批的权威来源。个人化体现在工作上下文、关注范围和偏好；它不意味着绕过企业权限，也不要求采用某个特定模型或 Agent 框架。
 
-这是目标方向，而不是说现有 devpulse 已具备这些能力。现有的本地任务执行、运行记录和 Jira 工具可作为候选基础，是否以及如何复用应由具体场景验证。当前能力及原有任务执行器定位仍见[产品定位与竞品分析](positioning.md)。具体的设计决定与分阶段计划见[产品提案与实施计划](workbench-proposal.md)。
+这是目标方向，而不是说现有 devpulse 已具备这些能力。现有的本地任务执行和运行记录，以及独立的 [Jira CLI](https://github.com/jack20170608/jira-cli)，可作为候选基础；是否以及如何复用应由具体场景验证。当前能力及原有任务执行器定位仍见[产品定位与竞品分析](positioning.md)。具体的设计决定与分阶段计划见[产品提案与实施计划](workbench-proposal.md)。
 
 ### 设计原则与能力假设
 
@@ -74,7 +74,7 @@ devpulse 的长期方向是探索一个**面向企业内部工作的个人工作
 - 工作台允许保存什么数据、保存在哪里、保留多久？哪些模型和部署方式获批？
 - 哪些流程规则由部门负责，哪些可由个人调整？规则变化时，进行中的事项如何处理？
 - 哪些操作允许自动执行，哪些必须预览、确认、审批或留存审计记录？
-- devpulse 现有的调度和 Jira 能力在哪些场景确实降低成本，哪些部分应该独立或暂不复用？
+- devpulse 现有的调度能力和独立 [Jira CLI](https://github.com/jack20170608/jira-cli) 在哪些场景确实降低成本，哪些部分应该独立或暂不复用？
 
 ## English
 
@@ -109,7 +109,7 @@ The long-term direction for devpulse is to explore a **personal workbench for en
 
 It should reduce repetitive cross-system searches, copying, and data entry while keeping the original systems authoritative for their data and approvals. Personalization means adapting to the user's work context, interests, and preferences; it does not mean bypassing enterprise permissions or requiring a particular model or agent framework.
 
-This is a target direction, not a claim about current devpulse capabilities. Existing local task execution, run records, and the Jira tool are candidates for reuse; whether and how to reuse them must be validated against concrete scenarios. For current capabilities and the original task-runner positioning, see [positioning and competitive landscape](positioning.md). For the design decisions and phased plan, see the [product proposal and implementation plan](workbench-proposal.md).
+This is a target direction, not a claim about current devpulse capabilities. Existing local task execution and run records, along with the standalone [Jira CLI](https://github.com/jack20170608/jira-cli), are candidates for reuse; whether and how to reuse them must be validated against concrete scenarios. For current capabilities and the original task-runner positioning, see [positioning and competitive landscape](positioning.md). For the design decisions and phased plan, see the [product proposal and implementation plan](workbench-proposal.md).
 
 ### Design principles and capability hypotheses
 
@@ -148,4 +148,4 @@ This is a **validation scenario, not the only workflow or an agreed implementati
 - What data may the workbench retain, where and for how long? Which models and deployment options are approved?
 - Which workflow rules belong to departments and which can individuals change? What happens to in-progress work when rules change?
 - Which actions may run automatically, and which require preview, confirmation, approval, or an audit record?
-- Where do existing devpulse scheduling and Jira capabilities actually reduce effort, and what should remain separate or not yet be reused?
+- Where do devpulse's scheduling capabilities and the standalone [Jira CLI](https://github.com/jack20170608/jira-cli) actually reduce effort, and what should remain separate or not yet be reused?

@@ -4,10 +4,9 @@ set -euo pipefail
 
 unset JAVA_TOOL_OPTIONS
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT=${SCRIPT_DIR}/../../
+if ! command -v jira >/dev/null 2>&1; then
+	echo "Jira CLI moved to https://github.com/jack20170608/jira-cli; install it before running this helper." >&2
+	exit 1
+fi
 
-#bash "$PROJECT_ROOT/build.sh" jira --quiet
-
-exec java -jar \
-	"$PROJECT_ROOT/devpulse-tools/jira/target/devpulse-jira.jar" "$@"
+exec jira "$@"

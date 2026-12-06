@@ -21,7 +21,6 @@
         <jackson.version>3.2.3</jackson.version>
         <h2.version>2.5.252</h2.version>
         <slf4j-nop.version>2.0.17</slf4j-nop.version>
-        <commonmark.version>0.24.0</commonmark.version>
         <freemarker.version>2.3.34</freemarker.version>
         <tamboui.version>0.6.0</tamboui.version>
         <junit.version>6.1.3</junit.version>
@@ -115,16 +114,6 @@
                 <version>${tamboui.version}</version> <!-- or latest version -->
                 <type>pom</type>
                 <scope>import</scope>
-            </dependency>
-            <dependency>
-                <groupId>org.commonmark</groupId>
-                <artifactId>commonmark</artifactId>
-                <version>${commonmark.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.commonmark</groupId>
-                <artifactId>commonmark-ext-gfm-tables</artifactId>
-                <version>${commonmark.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.freemarker</groupId>

@@ -153,7 +153,7 @@ tasks:
 
 判断标准：描述“调用什么”的可以加，描述“怎么计算”的交给 `bash`。
 
-**接口描述**：每个系统一份文件，声明基础地址、所需环境变量和命名操作（如 `scan.trigger`、`jenkins.build-status`）。流程引用命名操作，复杂度留在共享层。文件可通过 Git 或直接复制分享。现有 Jira 模块长期可收敛为一份接口描述，是否收敛在该阶段评估。
+**接口描述**：每个系统一份文件，声明基础地址、所需环境变量和命名操作（如 `scan.trigger`、`jenkins.build-status`）。流程引用命名操作，复杂度留在共享层。文件可通过 Git 或直接复制分享。独立的 [Jira CLI](https://github.com/jack20170608/jira-cli) 长期可收敛为一份接口描述，是否收敛在该阶段评估。
 
 #### 6.5 `manual` 节点
 
@@ -202,7 +202,7 @@ tasks:
 | 工作流配置 | `.workflow/<id>.yaml`，任务字段 `id`、`kind`、`needs`、`spec`；只接受 `kind: bash` |
 | 运行记录与日志 | 已有（H2 + JDBI） |
 | 本地服务与界面 | 已有运行、工作流查询接口和只读工作台 |
-| Jira 客户端 | 已有，独立工具 |
+| Jira 客户端 | 已有，见独立的 [jira-cli 项目](https://github.com/jack20170608/jira-cli) |
 | 重试与复用 | 仅交付 `retry --dry-run`；复用索引只写不读 |
 | Bash 底层测试 | `BashShellTest` 整类禁用 |
 | 节点输出、参数、非 Bash 节点、MCP、触发器 | 无 |
@@ -307,7 +307,7 @@ tasks:
 - MCP 端点的认证方式，以及与 `--no-browser-auth` 的关系。
 - 长驻进程是否也需要输出（例如动态端口）。
 - 接口描述文件的存放位置：工作区、用户目录，还是两者都支持及其优先级。
-- 现有 Jira 模块是否收敛为接口描述。
+- 独立 [Jira CLI](https://github.com/jack20170608/jira-cli) 是否收敛为接口描述。
 
 ## English
 
@@ -458,7 +458,7 @@ Build it only after `bash` with `curl` has proven sufficient but tedious. Its pu
 
 The test: describing "what to call" may be added; describing "how to compute" goes to `bash`.
 
-**API descriptions**: one file per system declaring the base URL, required environment variables, and named operations (such as `scan.trigger` or `jenkins.build-status`). Workflows reference named operations, which keeps complexity in the shared layer. Files are shared through Git or by copying. In the long run the existing Jira module could shrink to an API description; evaluate that in this phase.
+**API descriptions**: one file per system declaring the base URL, required environment variables, and named operations (such as `scan.trigger` or `jenkins.build-status`). Workflows reference named operations, which keeps complexity in the shared layer. Files are shared through Git or by copying. In the long run the standalone [Jira CLI](https://github.com/jack20170608/jira-cli) could shrink to an API description; evaluate that in this phase.
 
 #### 6.5 The `manual` node
 
@@ -507,7 +507,7 @@ No login. Keep the existing loopback binding, Host validation, and browser token
 | Workflow configuration | `.workflow/<id>.yaml`; task fields `id`, `kind`, `needs`, `spec`; only `kind: bash` accepted |
 | Run records and logs | Exist (H2 + JDBI) |
 | Local server and UI | Run and workflow query APIs and a read-only workbench exist |
-| Jira client | Exists as a standalone tool |
+| Jira client | Exists in the standalone [jira-cli project](https://github.com/jack20170608/jira-cli) |
 | Retry and reuse | Only `retry --dry-run` is delivered; the reuse index is written but never read |
 | Low-level Bash tests | `BashShellTest` is disabled as a whole |
 | Node outputs, parameters, non-Bash nodes, MCP, triggers | None |
@@ -612,4 +612,4 @@ Before adding any capability, answer in order:
 - How the MCP endpoint authenticates, and how that relates to `--no-browser-auth`.
 - Whether daemons also need outputs (for example, a dynamic port).
 - Where API description files live: the workspace, the user directory, or both, and their precedence.
-- Whether the existing Jira module shrinks to an API description.
+- Whether the standalone [Jira CLI](https://github.com/jack20170608/jira-cli) shrinks to an API description.

@@ -8,7 +8,7 @@
 
 ### 这个模块是什么
 
-`devpulse-plugin` 是一个 **POM 聚合模块**，不产出任何代码，只负责把执行插件收在同一个父 POM 下，与 `devpulse-tools` 聚合独立工具的形态一致。当前包含一个插件：
+`devpulse-plugin` 是一个 **POM 聚合模块**，不产出任何代码，只负责把执行插件收在同一个父 POM 下。当前包含一个插件：
 
 ```
 devpulse-plugin/          聚合（packaging=pom，artifactId=devpulse-plugin）
@@ -20,7 +20,7 @@ devpulse-plugin/          聚合（packaging=pom，artifactId=devpulse-plugin）
 ### 插件必须遵守的三条规则
 
 1. **只依赖 `devpulse-core`**（必要时额外依赖 `devpulse-storage`）。聚合 POM 已经声明了 core，插件模块继承即可。
-2. **插件之间不互相依赖。** 与 `devpulse-tools` 的"工具不可互相依赖"是同一条规则；共享代码放进 core 或独立库，不放进另一个插件。
+2. **插件之间不互相依赖。** 共享代码放进 core 或独立库，不放进另一个插件。
 3. **不依赖 `devpulse-execution` 或任何 CLI 模块。** 依赖方向必须保持 `execution → plugin`，插件才能脱离主程序单独测试。
 
 ### 插件与执行层的接缝
@@ -49,7 +49,7 @@ devpulse-plugin/          聚合（packaging=pom，artifactId=devpulse-plugin）
 
 ### What this module is
 
-`devpulse-plugin` is a **POM aggregation module**. It produces no code; it only groups execution plugins under one parent POM, mirroring how `devpulse-tools` aggregates independent tools. It currently holds one plugin:
+`devpulse-plugin` is a **POM aggregation module**. It produces no code; it only groups execution plugins under one parent POM. It currently holds one plugin:
 
 ```
 devpulse-plugin/          aggregation (packaging=pom, artifactId=devpulse-plugin)
@@ -61,7 +61,7 @@ In the root reactor it sits after `devpulse-core` and before `devpulse-execution
 ### Three rules every plugin follows
 
 1. **Depend on `devpulse-core` only** (plus `devpulse-storage` when genuinely needed). The aggregation POM already declares core, so plugins inherit it.
-2. **Plugins never depend on each other.** This is the same rule as "tools must not depend on one another" in `devpulse-tools`; shared code goes into core or a standalone library, never into another plugin.
+2. **Plugins never depend on each other.** Shared code goes into core or a standalone library, never into another plugin.
 3. **Never depend on `devpulse-execution` or any CLI module.** The direction must stay `execution → plugin`, so a plugin can be tested without the host.
 
 ### The seam between plugins and the execution layer
