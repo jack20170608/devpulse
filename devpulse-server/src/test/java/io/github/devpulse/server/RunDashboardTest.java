@@ -69,6 +69,8 @@ class RunDashboardTest {
             assertThat(dashboard)
                     .contains(
                             "Follow runs, inspect tasks, and read output.",
+                            "src=\"/logo.svg\"",
+                            "rel=\"icon\"",
                             "Run dependency graph",
                             "Run timeline",
                             "Task table",
@@ -91,6 +93,18 @@ class RunDashboardTest {
             assertThat(dashboard).doesNotContain("type=\"password\"", "data-page=\"environment\"");
             assertThat(read(client, base + "/api/runs/" + id + "/logs/missing"))
                     .contains("TARGET_INVALID");
+
+            var logo =
+                    client.send(
+                            HttpRequest.newBuilder(URI.create(base + "/logo.svg"))
+                                    .header("X-Devpulse-Client", "test")
+                                    .GET()
+                                    .build(),
+                            HttpResponse.BodyHandlers.ofString());
+            assertThat(logo.statusCode()).isEqualTo(200);
+            assertThat(logo.headers().firstValue("Content-Type").orElseThrow())
+                    .contains("image/svg+xml");
+            assertThat(logo.body()).contains("<svg").contains("devpulse");
         }
     }
 

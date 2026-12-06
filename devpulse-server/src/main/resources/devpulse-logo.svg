@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title">
+  <title id="title">devpulse</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7286f4"/>
+      <stop offset="1" stop-color="#4056c9"/>
+    </linearGradient>
+  </defs>
+  <rect width="96" height="96" rx="24" fill="url(#tile)"/>
+  <path d="M18 52h16l7-20 10 36 7-18h20"
+        fill="none" stroke="#ffffff" stroke-width="6"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="18" cy="52" r="4.5" fill="#b9f4d8"/>
+  <circle cx="78" cy="52" r="4.5" fill="#b9f4d8"/>
+</svg>
