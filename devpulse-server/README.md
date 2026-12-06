@@ -27,8 +27,10 @@
 任务状态和日志尾部；页面每两秒刷新。看板是只读的，不提供启动或停止按钮。
 日志单次最多返回末尾 64 KiB。
 
-左栏顶部有一个全局搜索框（快捷键 `/`），同时过滤工作区和运行历史；运行历史固定在工作区列表下方，不再嵌套在每个工作区里。
-运行历史按日期分组，最新运行在前；有搜索词时显示跨工作区的匹配，查看全部工作区时每条运行也会显示所属工作区。
+左栏顶部有一个全局搜索框（快捷键 `/`），同时过滤工作区和运行历史；搜索有 120ms 防抖，并显示匹配数量。
+工作区按 **Pinned**（手动加入）和 **Recent**（近期运行出现）分组；运行历史固定在工作区列表下方，
+不再嵌套在每个工作区里。运行历史按日期分组，最新运行在前；有搜索词时显示跨工作区的匹配，
+查看全部工作区时每条运行也会显示所属工作区。Run history 的筛选栏默认折叠，用标题旁的筛选按钮展开。
 选择一次运行后默认显示依赖图：节点按依赖分层，颜色表示状态，
 失败与跳过的传播、正在运行的任务和关键路径一眼可见。可切换到 Timeline（甘特式时间线）
 或 Tasks（表格）查看同一批任务；点击节点、时间线或表格行，在独立右栏的 Details 中查看依赖、
@@ -145,9 +147,11 @@ states, and log tails. The page refreshes every two seconds and is read-only: it
 offer start or stop buttons. Each log response contains at most the last 64 KiB.
 
 A global search box at the top of the sidebar (shortcut `/`) filters both workspaces and run
-history. Run history is a fixed section below the workspace list rather than being nested under
-each workspace; when a query is present it searches across workspaces, and each row shows its
-workspace when viewing all workspaces. Select a run to see its dependency graph by default:
+history; it debounces input and shows match counts. Workspaces are grouped into **Pinned**
+(explicitly added) and **Recent** (seen in recent runs). Run history is a fixed section below the
+workspace list rather than being nested under each workspace; when a query is present it searches
+across workspaces, and each row shows its workspace when viewing all workspaces. The Run history
+filter bar is collapsed by default and opens from the filter button beside its heading. Select a run to see its dependency graph by default:
 nodes are layered by dependency and colored by state, exposing failed/skipped propagation,
 running tasks, and the critical path. Switch to Timeline (Gantt) or Tasks (table) for the
 same run; click a node, timeline entry, or table row to open the right panel. Details shows

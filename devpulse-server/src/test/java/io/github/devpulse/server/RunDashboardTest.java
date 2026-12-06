@@ -84,6 +84,8 @@ class RunDashboardTest {
                             "data-filter=\"active\"",
                             "Run history",
                             "id=\"global-search\"",
+                            "id=\"search-summary\"",
+                            "id=\"toggle-run-filters\"",
                             "run-date-heading",
                             "run-status-dot",
                             "data-page=\"workflows\"",

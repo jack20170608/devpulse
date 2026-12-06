@@ -224,6 +224,7 @@
     .sidebar-search .icon { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; }
     .sidebar-search input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: #2b303a; font-size: 12px; }
     .sidebar-search input::placeholder { color: #9da3ad; }
+    .search-summary { margin: 5px 5px 0; color: #8792a3; font-size: 10px; line-height: 1.4; }
     .search-hint { flex: none; padding: 1px 4px; border: 1px solid #e1e5ec; border-radius: 4px; color: #9aa2b1; font: 10px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; }
     .sidebar.collapsed .sidebar-search { display: none; }
     .nav { display: flex; gap: 4px; }
@@ -245,6 +246,8 @@
     .workspace-icon[aria-pressed="true"], .workspace-icon[aria-expanded="true"] { background: #e9edfb; color: #354c9b; }
     .workspace-sidebar input { width: 100%; padding: 8px; border: 1px solid #dfe3ea; border-radius: 7px; background: #fff; color: #394252; font-size: 12px; }
     .workspace-list { display: grid; gap: 3px; margin-top: 7px; }
+    .workspace-group-title { margin: 9px 8px 3px; color: #8790a0; font-size: 10px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+    .workspace-group-title:first-of-type { margin-top: 2px; }
     .workspace-row { display: flex; align-items: center; min-width: 0; border-radius: 7px; }
     .workspace-row:hover { background: #eef0f4; }
     .workspace-row.selected { background: #e9edfb; }
@@ -655,7 +658,9 @@
     .sidebar .brand .panel-minimize { margin-left: auto; }
     .run-panel { margin-top: 14px; border: 0; border-top: 1px solid #e8e9ed; border-radius: 0; background: transparent; box-shadow: none; }
     .run-panel .panel-heading { padding: 8px 4px; border-bottom: 0; }
-    .run-panel .panel-minimize { margin-left: auto; }
+    .run-filter-toggle { margin-left: auto; }
+    #toggle-run-filters[aria-expanded="true"], #toggle-run-filters.has-filters { background: #e9edfb; color: #354c9b; }
+    .run-panel .panel-minimize { margin-left: 3px; }
     .run-panel h2 { color: #596577; font-size: 12px; }
     .run-panel .list-tools { padding: 0 0 5px; }
     .run-panel .filters { flex-wrap: wrap; }
@@ -711,6 +716,7 @@
     <input id="global-search" type="search" placeholder="Search workspaces and runs…" autocomplete="off">
     <kbd class="search-hint" aria-hidden="true">/</kbd>
   </div>
+  <p id="search-summary" class="search-summary" role="status" hidden></p>
   <div class="sidebar-content">
   <section class="workspace-sidebar" aria-labelledby="workspace-title">
     <div class="workspace-toolbar">
@@ -730,11 +736,14 @@
   <section class="panel run-panel" data-panel="run-panel" aria-labelledby="runs-title">
     <div class="panel-heading">
       <h2 id="runs-title">Run history</h2>
+      <button id="toggle-run-filters" class="workspace-icon run-filter-toggle" type="button" aria-expanded="false" aria-controls="run-tools" aria-label="Filter runs" title="Filter runs">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M5 8h6M7 12h2"/></svg>
+      </button>
       <button class="panel-minimize" type="button" data-minimize="run-panel" aria-expanded="true" aria-label="Minimize run history" title="Minimize run history">
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
       </button>
     </div>
-    <div id="run-tools" class="list-tools">
+    <div id="run-tools" class="list-tools" hidden>
       <div class="filters" role="group" aria-label="Filter runs">
         <button class="filter selected" type="button" data-filter="all" aria-pressed="true">All</button>
         <button class="filter" type="button" data-filter="active" aria-pressed="false">Active</button>
@@ -1794,6 +1803,7 @@
       latestRuns = data.runs || [];
       renderWorkspaces();
       renderSummary();
+      updateSearchSummary();
       updateVisibleRuns();
       await renderRun();
       $("error").hidden = true;
@@ -1816,6 +1826,12 @@
     return changed;
   }
 
+  function syncFilterButton() {
+    const button = $("toggle-run-filters");
+    button.classList.toggle("has-filters", activeFilter !== "all");
+    button.setAttribute("aria-expanded", String(!$("run-tools").hidden));
+  }
+
   function setRunFilter(value) {
     activeFilter = value;
     for (const filter of document.querySelectorAll("[data-filter]")) {
@@ -1823,26 +1839,49 @@
       filter.classList.toggle("selected", selected);
       filter.setAttribute("aria-pressed", String(selected));
     }
+    syncFilterButton();
   }
 
+  function setRunFilters(visible) {
+    $("run-tools").hidden = !visible;
+    syncFilterButton();
+  }
+
+  $("toggle-run-filters").addEventListener("click", () => setRunFilters($("run-tools").hidden));
   document.querySelectorAll("[data-filter]").forEach(button => {
     button.addEventListener("click", () => {
       setRunFilter(button.dataset.filter);
       if (updateVisibleRuns()) renderRun().catch(showError);
     });
   });
-  $("global-search").addEventListener("input", () => {
+  function updateSearchSummary() {
+    const query = $("global-search").value.trim();
+    const summary = $("search-summary");
+    if (!query) {
+      summary.hidden = true;
+      return;
+    }
+    const workspaces = document.querySelectorAll("#workspace-list .workspace-row").length - 1;
+    const runs = filteredRuns().length;
+    summary.textContent = `${workspaces} workspace${workspaces === 1 ? "" : "s"} · ${runs} run${runs === 1 ? "" : "s"}`;
+    summary.hidden = false;
+  }
+  function applySearch() {
     renderSummary();
     renderWorkspaces();
     if (updateVisibleRuns()) renderRun().catch(showError);
+    updateSearchSummary();
+  }
+  $("global-search").addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(applySearch, 120);
   });
   $("global-search").addEventListener("keydown", event => {
     if (event.key !== "Escape" || !event.target.value) return;
     event.preventDefault();
+    clearTimeout(searchTimer);
     event.target.value = "";
-    renderSummary();
-    renderWorkspaces();
-    if (updateVisibleRuns()) renderRun().catch(showError);
+    applySearch();
   });
   document.addEventListener("keydown", event => {
     if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -1962,7 +2001,7 @@
   const workspaceLabels = new Map(Object.entries(preferences.labels || {}).filter(([, label]) => typeof label === "string" && label));
   let showArchived = false, actionPath = "", actionTrigger = null, renamePath = "";
   let page = "runs", workspace = typeof preferences.selected === "string" ? preferences.selected : "";
-  let workflowId = null, workflowSource = null, workspaceListKey = "";
+  let workflowId = null, workflowSource = null, workspaceListKey = "", searchTimer = 0;
   let workflowRequest = 0, workflowDetailRequest = 0;
   let systemView = "", systemRequest = 0;
 
@@ -2010,8 +2049,14 @@
     const visible = [...available].filter(path => !hiddenWorkspaces.has(path)
       && archivedWorkspaces.has(path) === showArchived
       && (!query || (path + " " + workspaceLabel(path)).toLowerCase().includes(query) || matchingRunWorkspaces.has(path)));
+    const visibleSet = new Set(visible);
+    const pinned = [...savedWorkspaces].filter(path => visibleSet.has(path));
+    const recent = [...available].filter(path => path && !savedWorkspaces.has(path) && visibleSet.has(path));
+    const groups = showArchived
+      ? [["Archived", [...visible]]]
+      : [["Pinned", pinned], ["Recent", recent]];
     const key = JSON.stringify([workspace, workspaceLabels.get(workspace), showArchived,
-      visible.map(path => [path, workspaceLabels.get(path)]), query]);
+      groups.map(([label, items]) => [label, items.map(path => [path, workspaceLabels.get(path)])]), query]);
     if (key === workspaceListKey) return;
     workspaceListKey = key;
     const active = document.activeElement;
@@ -2023,7 +2068,8 @@
     const scope = $("workspace-scope");
     scope.textContent = query ? "Search results" : workspace ? workspaceLabel(workspace) : "All workspaces";
     scope.title = query ? query : workspace;
-    for (const path of ["", ...visible]) {
+
+    function appendRow(path) {
       const selected = path === workspace;
       const row = el("div", null, "workspace-row" + (selected ? " selected" : ""));
       const button = el("button", null, "workspace-select");
@@ -2053,6 +2099,13 @@
         row.append(more);
       }
       list.append(row);
+    }
+
+    appendRow("");
+    for (const [label, paths] of groups) {
+      if (!paths.length) continue;
+      list.append(el("h3", label, "workspace-group-title"));
+      for (const path of paths.sort((a, b) => workspaceLabel(a).localeCompare(workspaceLabel(b)))) appendRow(path);
     }
     if (!visible.length) list.append(el("p", query ? "No matching workspaces."
       : showArchived ? "No archived workspaces." : "Add a folder or run a workflow to get started.", "workspace-note"));
@@ -2100,6 +2153,7 @@
       workflowSource = null;
       saveWorkspaces();
       renderSummary();
+      updateSearchSummary();
       if (updateVisibleRuns() && page === "runs") renderRun().catch(showError);
       if (page === "workflows") loadWorkflows();
     }
