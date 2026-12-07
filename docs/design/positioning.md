@@ -1,6 +1,8 @@
 # 产品定位与竞品分析 / Positioning and competitive landscape
 
-**状态 / Status**：设计参考，随产品演进更新 / Design reference, updated as the product evolves
+**状态 / Status**：执行引擎层设计参考，随产品演进更新 / Design reference for the execution-engine layer, updated as the product evolves
+
+**适用范围 / Scope**：本文只约束执行引擎（DAG、Bash、daemon、运行记录），不约束工作台层。产品定位的唯一权威是 [产品定位：个人执行工作台](product-positioning.md)。/ This document governs the execution engine only (DAG, Bash, daemons, run records); the single authority on product positioning is [product positioning: personal execution workbench](product-positioning.md).
 
 [项目首页](../../readme.MD) | [中文](#中文) | [English](#english)
 
@@ -8,7 +10,7 @@
 
 ### 1. 一句话定位
 
-本文描述现有本地任务执行器的定位；正在探索的更广泛产品方向见[个人工作台：痛点与产品方向](personal-workbench.md)，尚待验证。
+本文描述现有本地执行引擎的定位；产品整体定位见[产品定位：个人执行工作台](product-positioning.md)。[个人工作台：痛点与产品方向](personal-workbench.md) 是问题研究，不是当前产品范围。
 
 devpulse 是**不需要容器、用原生 Bash 执行、带长驻进程管理的本地任务图**。
 
@@ -55,7 +57,9 @@ devpulse 是**不需要容器、用原生 Bash 执行、带长驻进程管理的
 
 结论：唯一清晰的空位是"**无容器 + 原生 Bash + 单二进制 + 长驻进程管理**"这个组合。这个组合目前没有完整对手。
 
-### 5. 产品设计准则
+### 5. 产品设计准则（执行引擎层）
+
+以下准则只用于执行引擎；工作台层的新功能判断见[产品定位：个人执行工作台](product-positioning.md)第 7 节。
 
 **必须坚持（差异化资产）**
 
@@ -100,7 +104,7 @@ devpulse 是**不需要容器、用原生 Bash 执行、带长驻进程管理的
 
 ### 1. Positioning in one sentence
 
-This document describes the existing local task runner. The broader direction under exploration is described in [personal workbench: problems and product direction](personal-workbench.md) and remains to be validated.
+This document describes the existing local execution engine. The overall product positioning is in [product positioning: personal execution workbench](product-positioning.md). [Personal workbench: problems and product direction](personal-workbench.md) is problem research, not current product scope.
 
 devpulse is a **local task graph that needs no container runtime, executes through native Bash, and manages long-running processes**.
 
@@ -147,7 +151,9 @@ It does not replace the shell. It replaces the orchestration logic you hand-writ
 
 The only clear gap is the combination of **no container runtime, native Bash, a single binary, and long-running process management**. Nothing currently covers that combination end to end.
 
-### 5. Product design rules
+### 5. Product design rules (execution engine)
+
+These rules govern the execution engine only. For the workbench-layer decision test, see section 7 of [product positioning: personal execution workbench](product-positioning.md).
 
 **Hold on to (the differentiators)**
 

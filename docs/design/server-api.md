@@ -22,7 +22,7 @@ devpulse server stop     请求优雅停止，超时后退出
 | 项 | 内容 |
 |---|---|
 | 锁文件 | `~/.devpulse/server.json`，含 `pid`、`port`、`bootId`、`version`、`startedAt` |
-| 端口 | 绑定 `127.0.0.1:0`，由系统分配，写回锁文件（避免端口冲突） |
+| 端口 | 默认绑定 `127.0.0.1:12580`，写回锁文件；端口被占用即报错，不静默换端口 |
 | 数据 | 中央库 `~/.devpulse/server.mv.db`（v3 单库） |
 | 大文件 | 仍留在工作区的 `.devpulse/runs/<id>/`，服务端只写路径 |
 
@@ -33,7 +33,7 @@ devpulse server stop     请求优雅停止，超时后退出
 | 项 | 决定 |
 |---|---|
 | 协议 | loopback HTTP/1.1 + JSON；事件用 SSE |
-| 绑定 | 仅 `127.0.0.1` |
+| 绑定 | 仅 `127.0.0.1`，默认端口 12580；端口被占用即报错，不静默换端口 |
 | 认证 | 默认浏览器用启动 token 换取 HttpOnly Cookie；CLI 用 `X-Devpulse-Client` 头；无账号 |
 | 防 DNS rebinding | 校验 `Host` 头必须是 `127.0.0.1:<port>` 或 `localhost:<port>` |
 | 版本握手 | 请求头 `X-Devpulse-Version`；0.x 阶段要求完全一致，否则 409 |
@@ -194,7 +194,7 @@ Style rules and current gaps are in [rest-api-style.md](rest-api-style.md).
 
 ### 1. Process model
 
-`devpulse server run` stays in the foreground; `start` spawns that child and waits for readiness; `status` reads the lock file and probes health; `stop` asks for a graceful shutdown. There is one instance per user, described by `~/.devpulse/server.json` (pid, port, bootId, version, startedAt). The server binds `127.0.0.1:0` and records the assigned port, so a second install never fights over a fixed port. The central database lives at `~/.devpulse/server.mv.db`; run directories stay inside each workspace.
+`devpulse server run` stays in the foreground; `start` spawns that child and waits for readiness; `status` reads the lock file and probes health; `stop` asks for a graceful shutdown. There is one instance per user, described by `~/.devpulse/server.json` (pid, port, bootId, version, startedAt). The server binds `127.0.0.1:12580` by default and records the port in the lock file; a busy port is an error rather than a silent fallback to another port. The central database lives at `~/.devpulse/server.mv.db`; run directories stay inside each workspace.
 
 A stale lock is a lock whose pid is gone or whose health probe fails; `status` reports it as not running and clears it.
 

@@ -10,7 +10,7 @@
 
 `devpulse-dependencies` 是仅生成 POM 的外部依赖版本管理模块，继承根 `devpulse-parent`。通过属性和 `dependencyManagement` 集中管理 picocli、Typesafe Config、SnakeYAML Engine、终端库、内嵌 Maven 等第三方依赖，供子模块声明实际所需依赖；依赖管理本身不会将所有依赖加入运行时。
 
-core、插件聚合模块、兼容 CLI、发行模块及内部 BOM 通过本地相对父 POM 路径继承它。内部代码依赖仍需根 reactor 的 `--also-make` 构建，不能将父 POM 解析成功视为兄弟 JAR 已经可用。
+core、插件聚合模块、CLI、发行模块及内部 BOM 通过本地相对父 POM 路径继承它。内部代码依赖仍需根 reactor 的 `--also-make` 构建，不能将父 POM 解析成功视为兄弟 JAR 已经可用。
 
 ### 项目与构建版本
 

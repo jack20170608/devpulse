@@ -4,7 +4,7 @@
 
 ## 中文
 
-**状态：产品方向草案，待真实工作流程验证。** 本文记录目标用户表达的背景和痛点，以及讨论中提出的产品假设；不代表功能已经实现，也不预设技术架构或发布日期。
+**状态：问题研究与长期方向，不是当前产品范围。** 本文记录目标用户表达的背景和痛点，以及讨论中提出的企业场景假设；不代表功能已经实现。当前产品定位见[产品定位：个人执行工作台](product-positioning.md)。
 
 ### 用户与工作环境
 
@@ -17,7 +17,7 @@
 1. **工作分散。** 每天需要在多个系统和消息通道间切换，查找信息、完成操作并跟进结果。用户希望在一个工作台中可视化和自动化地完成日常工作。
 2. **安全限制下自动化不完整。** 大模型和 Skill 可以协助处理部分工作，但企业内部数据安全及系统访问限制使很多步骤仍须人工执行。产品需要让自动与人工步骤衔接，而不是假定所有数据都能交给模型。
 3. **流程没有统一答案。** 不同部门的开发、测试、审批和发布流程不同；工作台需要兼容差异，而不是强迫所有人使用同一套固定步骤。
-4. **单一任务调度或看板的价值不足。** 本地任务执行和运行日志是潜在能力，但仅扩充执行看板不足以覆盖需求到运维的整体工作。个人 Agent 有潜力，但不应仅因有聊天界面或 Skill 就认定问题已经解决。
+4. **仅有任务调度或看板不足以覆盖更广的企业工作。** 本地任务执行和运行日志是必要的基础，但只扩充执行看板，无法覆盖需求到运维的跨系统协作。个人 Agent 有潜力，但不应仅因有聊天界面或 Skill 就认定问题已经解决。当前产品先做执行工作台；本文记录的是更长期的企业场景研究。
 
 ### 已确认的约束与事实
 
@@ -35,7 +35,7 @@ devpulse 的长期方向是探索一个**面向企业内部工作的个人工作
 
 它应尽量减少跨系统重复查找、复制和登记，同时保留原系统作为其数据和审批的权威来源。个人化体现在工作上下文、关注范围和偏好；它不意味着绕过企业权限，也不要求采用某个特定模型或 Agent 框架。
 
-这是目标方向，而不是说现有 devpulse 已具备这些能力。现有的本地任务执行和运行记录，以及独立的 [Jira CLI](https://github.com/jack20170608/jira-cli)，可作为候选基础；是否以及如何复用应由具体场景验证。当前能力及原有任务执行器定位仍见[产品定位与竞品分析](positioning.md)。具体的设计决定与分阶段计划见[产品提案与实施计划](workbench-proposal.md)。
+这是长期研究目标，而不是说现有 devpulse 已具备这些能力。当前产品定位见[产品定位：个人执行工作台](product-positioning.md)；执行引擎的边界见[产品定位与竞品分析](positioning.md)。现有的本地任务执行与运行记录是基础；Jira 等集成的复用需按具体场景验证。具体的设计决定与分阶段计划见[产品提案与实施计划](workbench-proposal.md)。
 
 ### 设计原则与能力假设
 
@@ -78,7 +78,7 @@ devpulse 的长期方向是探索一个**面向企业内部工作的个人工作
 
 ## English
 
-**Status: product direction draft, pending validation against real workflows.** This document records the target user's stated context and problems, alongside product hypotheses from the discussion. It does not claim that the capabilities exist or prescribe an architecture or release date.
+**Status: problem research and a longer-term direction, not current product scope.** This document records the target user's stated context and problems, alongside enterprise-scenario hypotheses from the discussion. It does not claim that the capabilities exist. For current product positioning, see [product positioning: personal execution workbench](product-positioning.md).
 
 ### User and working environment
 
@@ -91,7 +91,7 @@ Information and actions are spread across tools such as Jira for defect tracking
 1. **Work is fragmented.** Daily work requires switching between systems and communication channels to find information, perform actions, and follow up on results. The user wants one workbench to visualize and automate daily work.
 2. **Security constraints make automation incomplete.** LLMs and skills can help with parts of the work, but enterprise data security and access restrictions leave many steps requiring human action. The product needs to bridge automated and manual work rather than assume all data can be sent to a model.
 3. **There is no single workflow.** Development, testing, approval, and release processes differ across departments. The workbench needs to accommodate those differences rather than impose one fixed sequence.
-4. **A task scheduler or dashboard alone is not enough.** Local task execution and run logs are potentially useful capabilities, but expanding the execution dashboard alone does not cover work from requirements through operations. Personal agents are promising, but a chat UI or skills alone do not prove the problem is solved.
+4. **A task scheduler or dashboard alone is not enough for the broader enterprise problem.** Local task execution and run logs are the necessary base, but expanding the execution dashboard alone does not cover cross-system work from requirements through operations. Personal agents are promising, but a chat UI or skills alone do not prove the problem is solved. The current product starts with the execution workbench; this document records the longer-term enterprise research.
 
 ### Confirmed constraints and facts
 
@@ -109,7 +109,7 @@ The long-term direction for devpulse is to explore a **personal workbench for en
 
 It should reduce repetitive cross-system searches, copying, and data entry while keeping the original systems authoritative for their data and approvals. Personalization means adapting to the user's work context, interests, and preferences; it does not mean bypassing enterprise permissions or requiring a particular model or agent framework.
 
-This is a target direction, not a claim about current devpulse capabilities. Existing local task execution and run records, along with the standalone [Jira CLI](https://github.com/jack20170608/jira-cli), are candidates for reuse; whether and how to reuse them must be validated against concrete scenarios. For current capabilities and the original task-runner positioning, see [positioning and competitive landscape](positioning.md). For the design decisions and phased plan, see the [product proposal and implementation plan](workbench-proposal.md).
+This is a longer-term direction, not a claim about current devpulse capabilities. For current product positioning, see [product positioning: personal execution workbench](product-positioning.md). Existing local task execution and run records are the base; reuse of integrations such as Jira must be validated against concrete scenarios. For the design decisions and phased plan, see the [product proposal and implementation plan](workbench-proposal.md). The execution-engine trade-offs remain in [positioning and competitive landscape](positioning.md).
 
 ### Design principles and capability hypotheses
 

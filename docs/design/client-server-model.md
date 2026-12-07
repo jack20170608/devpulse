@@ -14,7 +14,7 @@
 | `devpulse-server` | 本地常驻进程：唯一执行者与唯一写入者，持有中央数据库，向所有客户端广播事件 |
 | Web UI | 第三种客户端，走同一套 HTTP/SSE |
 
-与当前实现的关键差异：今天的 `pulse` 在 CLI 进程内 `new WorkflowRun(...)` 执行并直接写库。改成服务端后，**客户端断开不影响运行**，这是这次拆分唯一不可替代的价值。
+当前实现已按此模型落地：CLI 通过 `ServerHistory` 调 `/api/runs` 提交，服务端执行并写库，CLI 不再自己执行 Bash 或直接访问数据库。服务端拆分不可替代的价值是**客户端断开不影响运行**。
 
 ### 2. 已定决策
 
@@ -243,7 +243,7 @@ CREATE TABLE run_event (
 | `devpulse-server` | Long-running local process: the only executor and the only writer, owns the central database, broadcasts events to every client |
 | Web UI | A third client over the same HTTP/SSE surface |
 
-The one capability this split buys that nothing else does: a client can disconnect and the run keeps going.
+The current implementation follows this model: the CLI submits through `ServerHistory` to `/api/runs`, the server executes and writes, and the CLI runs no Bash and touches no database. The one capability this split buys that nothing else does: a client can disconnect and the run keeps going.
 
 ### 2. Decisions taken
 

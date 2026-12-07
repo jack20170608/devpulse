@@ -19,7 +19,7 @@
 | [`devpulse-storage`](design/relational-storage.md) | 运行状态的关系型存储、schema 迁移与复用索引 |
 | [`devpulse-execution`](devpulse-execution/architecture.md) | 执行内核：配置解析、计划、指纹、运行编排与运行记录 |
 | [`devpulse-server`](devpulse-server/architecture.md) | 本地服务端：回环 HTTP、JAX-RS + Jackson、工作流文件与健康/环境端点 |
-| [`devpulse-cli`](devpulse-cli/architecture.md) | 统一 CLI：入口装配、Pulse 命令与呈现 |
+| [`devpulse-cli`](devpulse-cli/architecture.md) | 统一 CLI：入口装配、workflow 命令与呈现 |
 | [`devpulse-dist`](devpulse-dist/architecture.md) | devpulse 归档、校验与安装 |
 | [`devpulse-dependencies`](devpulse-dependencies/architecture.md) | 外部依赖与构建版本继承 |
 | [`devpulse-bom`](devpulse-bom/architecture.md) | 内部可消费模块版本 |
@@ -31,11 +31,12 @@
 | [GraalVM 原生镜像踩坑清单](research/native-image-pitfalls.md) | 打包原生可执行文件时的元数据、资源、构建期初始化与平台差异 |
 | [数据库层资料汇编](research/database-layer-research.md) | 持久层设计与实现的外部资料索引 |
 | [core + plugin 演进预研](research/core-plugin-evolution.md) | 何时引入执行器 SPI、三条路线对比与反模式清单 |
+| [产品定位：个人执行工作台](design/product-positioning.md) | 产品定位与边界的唯一权威 |
 | [REST API 风格规范](design/rest-api-style.md) | URL/方法/状态码、并发、错误、分页、版本与现状差距 |
 
 ### 依赖与文档边界
 
-Jira CLI 已迁移至独立的 [jira-cli 项目](https://github.com/jack20170608/jira-cli)，不再属于本 Maven reactor。CLI 模块把 Pulse 命令与服务端子命令装配成一个可执行文件，发行模块只打包 CLI；core 不注册命令或动态加载工具。Java 任务与 Bash 工作流共享 DAG 调度，Bash Adapter 负责进程、日志和历史；Daemon 支持就绪及健康监测，由用户管理停止。
+Jira CLI 已迁移至独立的 [jira-cli 项目](https://github.com/jack20170608/jira-cli)，不再属于本 Maven reactor。执行链路是 CLI → 本地服务端 → `devpulse-execution` → `devpulse-core` / `devpulse-plugin/bash` / `devpulse-storage`；CLI 把 workflow 命令与服务端子命令装配成一个可执行文件，发行模块只打包 CLI。core 不注册命令或动态加载工具。Bash 插件负责进程、日志和历史；Daemon 支持就绪及健康监测，由用户管理停止。产品定位见[个人执行工作台](design/product-positioning.md)。
 
 技术栈及仓库约束见 [Copilot 仓库指令](../.github/copilot-instructions.md)。原使用说明路径保留双语迁移页，不重复维护正文。
 
@@ -56,7 +57,7 @@ The former monolithic architecture document has been split by Maven module; this
 | [`devpulse-storage`](design/relational-storage.md) | Relational run state, schema migrations, and the reuse index |
 | [`devpulse-execution`](devpulse-execution/architecture.md) | Execution kernel: configuration, plan, fingerprints, run orchestration, and run records |
 | [`devpulse-server`](devpulse-server/architecture.md) | Local server: loopback HTTP, JAX-RS + Jackson, workflow files, health and environment endpoints |
-| [`devpulse-cli`](devpulse-cli/architecture.md) | Unified CLI: entry assembly, Pulse commands, and presentation |
+| [`devpulse-cli`](devpulse-cli/architecture.md) | Unified CLI: entry assembly, workflow commands, and presentation |
 | [`devpulse-dist`](devpulse-dist/architecture.md) | devpulse archive, checksums, and installation |
 | [`devpulse-dependencies`](devpulse-dependencies/architecture.md) | External dependencies and inherited build versions |
 | [`devpulse-bom`](devpulse-bom/architecture.md) | Consumable internal module versions |
@@ -68,10 +69,11 @@ The former monolithic architecture document has been split by Maven module; this
 | [GraalVM native image pitfalls](research/native-image-pitfalls.md) | Metadata, resources, build-time initialization, and platform differences when packaging a native executable |
 | [Database layer resources](research/database-layer-research.md) | External reading list for persistence design and implementation |
 | [Evolving core into a plugin host](research/core-plugin-evolution.md) | When to introduce an executor SPI, three options compared, and anti-patterns |
+| [Product positioning: personal execution workbench](design/product-positioning.md) | The only authority on product positioning and boundaries |
 | [REST API style guide](design/rest-api-style.md) | URLs, methods, status codes, concurrency, errors, paging, versioning, and current gaps |
 
 ### Dependency and documentation boundaries
 
-The Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli) and is no longer part of this Maven reactor. The CLI combines Pulse commands; distribution packages only the CLI. Core neither registers commands nor dynamically loads tools. Java tasks and Bash workflows share DAG scheduling; the Bash Adapter handles processes, logs, and history. Daemons support readiness/health monitoring and user-managed stopping.
+The Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli) and is no longer part of this Maven reactor. The execution path is CLI → local server → `devpulse-execution` → `devpulse-core` / `devpulse-plugin/bash` / `devpulse-storage`. The CLI assembles workflow commands and the server subcommand into one executable; distribution packages only the CLI. Core neither registers commands nor dynamically loads tools. The Bash plugin handles processes, logs, and history; daemons support readiness/health monitoring and user-managed stopping. For product positioning, see [personal execution workbench](design/product-positioning.md).
 
 See the [Copilot repository instructions](../.github/copilot-instructions.md) for the technology stack and repository constraints. Former usage paths retain bilingual migration pages rather than duplicate content.

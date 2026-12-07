@@ -8,9 +8,9 @@
 
 ### 项目简介
 
-devpulse 是一个面向开发者和运维工程师的本地 DevOps 工具箱，使用项目或用户级 YAML 工作流描述脚本、CLI 任务及其依赖，无需搭建远程 CI/CD 平台。
+devpulse 是一个面向开发者和运维工程师的个人执行工作台：单用户、本地优先，使用项目或用户级 YAML 工作流描述脚本、CLI 任务及其依赖，无需搭建远程 CI/CD 平台。产品定位见 [产品定位：个人执行工作台](../docs/design/product-positioning.md)。
 
-**当前状态**：`devpulse` 按 `workflow`、`run`、`daemon`、`server` 分组，支持批任务、本地长驻进程和本地 Web 服务端。Jira CLI 已迁移至独立的 [jira-cli 项目](https://github.com/jack20170608/jira-cli)。本仓库不内置 AI 调用；仅执行显式配置的长驻进程就绪检查，不自动探测 Docker 等工具的守护进程。
+**当前状态**：`devpulse` 按 `workflow`、`run`、`daemon`、`server` 分组，支持批任务、本地长驻进程和本地 Web 服务端。Jira CLI 已迁移至独立的 [jira-cli 项目](https://github.com/jack20170608/jira-cli)。不内置模型调用或 Agent 循环；ACP 宿主与 MCP 端点是规划中的接入方式，当前尚未实现。仅执行显式配置的长驻进程就绪检查，不自动探测 Docker 等工具的守护进程。
 
 ### 环境与构建
 
@@ -71,7 +71,7 @@ devpulse run start "$HOME/.devpulse/workflows/morning.yaml" --detach
 
 ### 各命令使用说明
 
-工作流命令与 YAML 配置见 [Pulse 命令层](../docs/devpulse-cli/pulse-commands.md)。Jira CLI 已独立迁移，详见 [jira-cli 项目](https://github.com/jack20170608/jira-cli)。
+工作流命令与 YAML 配置见 [Workflow 命令层](../docs/devpulse-cli/pulse-commands.md)。Jira CLI 已独立迁移，详见 [jira-cli 项目](https://github.com/jack20170608/jira-cli)。
 
 [架构设计](../docs/devpulse-cli/architecture.md)
 
@@ -81,9 +81,9 @@ devpulse run start "$HOME/.devpulse/workflows/morning.yaml" --detach
 
 ### Overview
 
-devpulse is a local DevOps toolbox for developers and operations engineers. It describes scripts, CLI tasks, and their dependencies using project or user-level YAML workflows, without requiring a remote CI/CD platform.
+devpulse is a personal execution workbench for developers and operations engineers: single-user, local-first, describing scripts, CLI tasks, and their dependencies with project or user-level YAML workflows, without requiring a remote CI/CD platform. For product positioning, see [product positioning: personal execution workbench](../docs/design/product-positioning.md).
 
-**Current status**: `devpulse` groups its commands into `workflow`, `run`, `daemon`, and `server`, supporting batch tasks, local long-running processes, and the local web server. The Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli). This repository has no built-in AI calls. Pulse runs explicitly configured daemon readiness checks, not automatic health checks for tool daemons such as Docker.
+**Current status**: `devpulse` groups its commands into `workflow`, `run`, `daemon`, and `server`, supporting batch tasks, local long-running processes, and the local web server. The Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli). It has no built-in model calls or agent loop; ACP hosting and MCP endpoints are planned integrations, not implemented yet. It runs explicitly configured daemon readiness checks, not automatic health checks for tool daemons such as Docker.
 
 ### Requirements and build
 
@@ -144,6 +144,6 @@ devpulse run start "$HOME/.devpulse/workflows/morning.yaml" --detach
 
 ### Command guides
 
-See the [Pulse command layer](../docs/devpulse-cli/pulse-commands.md) for workflow commands and YAML configuration. The Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli).
+See the [workflow command layer](../docs/devpulse-cli/pulse-commands.md) for workflow commands and YAML configuration. The Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli).
 
 [Architecture](../docs/devpulse-cli/architecture.md)

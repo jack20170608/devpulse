@@ -1,6 +1,6 @@
 # 个人 DevOps 工作台：产品提案与实施计划 / Personal DevOps workbench: product proposal and implementation plan
 
-**状态 / Status**：方向已确认，细节为草案；阶段 0 和 1 已完成 / Direction agreed, details are drafts; phases 0 and 1 complete
+**状态 / Status**：执行工作台方向已确认，细节为草案；阶段 0 和 1 已完成。产品定位的权威文档是[产品定位：个人执行工作台](product-positioning.md)。 / Execution-workbench direction agreed, details are drafts; phases 0 and 1 complete. The authority on positioning is [product positioning: personal execution workbench](product-positioning.md).
 
 [项目首页](../../readme.MD) | [中文](#中文) | [English](#english)
 
@@ -12,7 +12,7 @@
 
 ### 1. 一句话
 
-devpulse 是软件 DevOps 工程师装在自己机器上的个人工作台：用可自定义的 DAG 流程把 Jira、Jenkins、扫描、监控等内部系统的日常操作串起来，自动步骤与人工步骤同等对待，每次运行留下可回查的记录，并作为大模型的受控执行层。
+devpulse 是软件 DevOps 工程师装在自己机器上的**个人执行工作台**：用可自定义的 DAG 工作流编排本地脚本和需要人工/接口参与的步骤，自动步骤与人工步骤同等对待，每次运行留下可回查的记录；Jira、Jenkins、扫描、监控等内部系统按需接入，并作为大模型的受控执行层。
 
 ### 2. 要解决的问题
 
@@ -39,13 +39,13 @@ devpulse 是软件 DevOps 工程师装在自己机器上的个人工作台：用
 - 本地流程编排：DAG、并行、失败只影响后继、长驻进程。
 - 节点间传值、运行参数、人工节点、接口调用节点。
 - 本地工作台界面：发起运行、查看状态、输出、日志和待处理的人工步骤。
-- 大模型接入：编写流程、通过 MCP 调用流程、作为流程节点。
+- 大模型接入：编写流程、通过 MCP 调用流程、作为流程节点；工作台可作为 ACP 客户端宿主本地 agent，负责会话、权限、展示和回放。
 
 **不做**
 
 - 团队级模板治理、审批流引擎、权限模型。
 - 表达式语言、流程内循环和条件分支（交给 `bash` 节点）。
-- 内置聊天界面、自研 Agent 循环或工具调用框架。
+- 自研 Agent 循环、工具调用框架或模型路由；不内置通用聊天产品（ACP 宿主是会话容器，不是聊天功能）。
 - 拖拽式流程编辑器（由大模型生成 YAML 取代）。
 - 容器隔离、远程执行、沙箱。
 
@@ -61,7 +61,7 @@ devpulse 是软件 DevOps 工程师装在自己机器上的个人工作台：用
 | D6 | 上游输出以**环境变量**注入下游，不做脚本文本替换 | 接口返回值是不可信数据，文本替换等于命令注入 |
 | D7 | 凭证只来自环境变量；流程文件只写变量名；值不落盘、不进日志、不进模型 | 流程可共享，凭证不泄露 |
 | D8 | `http` 节点只描述一次调用；需要计算逻辑的交给 `bash` | 防止 YAML 长成编程语言 |
-| D9 | 大模型接入顺序：编写流程，然后 MCP，最后流程内节点 | 前两项不需要 devpulse 内置模型调用 |
+| D9 | 大模型接入顺序：编写流程，然后 MCP，最后流程内节点；ACP 宿主可与这三步并行 | 前三步都不需要 devpulse 内置模型调用；ACP 接的是外部 agent，不是裸模型 |
 | D10 | core 保持零依赖，不感知 YAML、进程、HTTP 或模型 | 现有架构边界，新节点类型都在 core 之外实现 |
 | D11 | 每个阶段由真实使用驱动；没有被日常使用的能力不继续扩展 | 受益者是个人，投入必须对应实际使用 |
 
@@ -169,12 +169,14 @@ tasks:
 | A. 编写流程 | skill、工作流 JSON Schema、`review` 的机器可读错误；Agent 生成 YAML 并自我修正 | 否 |
 | B. 调用流程 | 本地服务提供 MCP 端点：列出流程、带参数运行、查询状态、读取输出与日志摘要 | 否 |
 | C. 流程内节点 | `kind: llm`，调用 OpenAI 兼容的 HTTP 接口，地址、密钥、模型名来自环境变量 | 是 |
+| D. 会话宿主 | 工作台作为 ACP 客户端连接本地 agent（JSON-RPC over stdio）；负责会话、权限、展示和回放，agent 自己调用模型 | 否 |
 
 - A 降低 DIY 门槛，取代拖拽编辑器。
 - B 解决 Agent 难以收敛的问题：Agent 调用确定的流程并得到结构化结果，而不是自由执行多步操作。MCP 只暴露已登记的流程，不提供任意命令执行。
 - C 的约束：输入只来自上游输出；回答必须符合声明的输出键，否则任务失败；提示词与回答入库；写操作之前放置 `manual` 节点；敏感数据只发往获批的模型端点，端点由使用者通过环境变量决定。
 - C 的过渡做法：用 `bash` 节点调用 Agent 命令行。
-- 根 `readme.MD` 目前声明“不内置 AI 调用”。A 和 B 不改变这一点；实施 C 时必须同步更新该声明。
+- D 与 B 的分工：ACP 管“模型/agent 怎么进来”，MCP 管“agent 怎么碰执行”；两者可同时存在。ACP 默认只绑定回环，权限请求交给工作台确认；不把 ACP 做成通用聊天产品。
+- 根 `readme.MD` 明确 devpulse 不内置模型调用或 Agent 循环；A、B、D 都遵守这一点，实施 C 时必须同步更新该声明。
 
 #### 6.7 事件与触发器
 
@@ -317,7 +319,7 @@ The YAML syntax, field names, and API names here are **illustrative drafts** and
 
 ### 1. In one sentence
 
-devpulse is a personal workbench that a software DevOps engineer installs on their own machine: user-defined DAG workflows chain daily operations across internal systems such as Jira, Jenkins, scanners, and monitoring; automated and manual steps are treated equally; every run leaves a queryable record; and it serves as a controlled execution layer for LLMs.
+devpulse is a **personal execution workbench** that a software DevOps engineer installs on their own machine: user-defined DAG workflows orchestrate local scripts and steps that need human or API participation; automated and manual steps are treated equally; every run leaves a queryable record; internal systems such as Jira, Jenkins, scanners, and monitoring are integrated as needed; and it serves as a controlled execution layer for LLMs.
 
 ### 2. Problems to solve
 
@@ -344,13 +346,13 @@ devpulse is a personal workbench that a software DevOps engineer installs on the
 - Local workflow orchestration: DAG, parallelism, failures affecting only descendants, daemons.
 - Value passing between nodes, run parameters, manual nodes, API-call nodes.
 - A local workbench UI: start runs, view status, outputs, logs, and pending manual steps.
-- LLM integration: authoring workflows, invoking workflows through MCP, and acting as a workflow node.
+- LLM integration: authoring workflows, invoking workflows through MCP, and acting as a workflow node; the workbench may host a local agent as an ACP client, owning the session, permissions, display, and replay.
 
 **Out of scope**
 
 - Team-level template governance, an approval engine, a permission model.
 - An expression language, in-workflow loops, and conditional branches (use a `bash` node).
-- A built-in chat UI, a custom agent loop, or a tool-calling framework.
+- A self-built agent loop, tool-calling framework, or model router; no general chat product (ACP hosting is a session container, not a chat feature).
 - A drag-and-drop workflow editor (replaced by LLM-generated YAML).
 - Container isolation, remote execution, sandboxing.
 
@@ -366,7 +368,7 @@ devpulse is a personal workbench that a software DevOps engineer installs on the
 | D6 | Upstream outputs reach downstream nodes as **environment variables**, never by script text substitution | API responses are untrusted; text substitution is command injection |
 | D7 | Credentials come only from environment variables; workflow files hold variable names; values are never persisted, logged, or sent to a model | Workflows are shareable and credentials do not leak |
 | D8 | An `http` node describes exactly one call; anything needing computation goes to `bash` | Prevents YAML from becoming a programming language |
-| D9 | LLM integration order: authoring, then MCP, then in-workflow nodes | The first two need no model calls inside devpulse |
+| D9 | LLM integration order: authoring, then MCP, then in-workflow nodes; ACP hosting can proceed in parallel | The first three need no model calls inside devpulse; ACP connects an agent, not a bare model |
 | D10 | Core stays dependency-free and unaware of YAML, processes, HTTP, or models | Existing architectural boundary; new node kinds live outside core |
 | D11 | Each phase is driven by real use; capabilities that are not used daily are not extended | The beneficiary is an individual, so investment must match actual use |
 
@@ -474,12 +476,14 @@ The test: describing "what to call" may be added; describing "how to compute" go
 | A. Authoring workflows | A skill, a workflow JSON Schema, and machine-readable `review` errors; the agent generates YAML and corrects itself | No |
 | B. Invoking workflows | The local server exposes MCP tools: list workflows, run with parameters, query status, read outputs and log summaries | No |
 | C. In-workflow node | `kind: llm` calls an OpenAI-compatible HTTP endpoint; URL, key, and model name come from environment variables | Yes |
+| D. Session host | The workbench acts as an ACP client to a local agent (JSON-RPC over stdio); it owns the session, permissions, display, and replay, while the agent calls its own model | No |
 
 - A lowers the do-it-yourself barrier and replaces a drag-and-drop editor.
 - B addresses agents failing to converge: the agent calls a deterministic workflow and receives structured results instead of improvising many steps. MCP exposes only registered workflows and offers no arbitrary command execution.
 - Constraints for C: input comes only from upstream outputs; the answer must match the declared output keys or the task fails; prompts and answers are stored; a `manual` node precedes write actions; sensitive data goes only to approved model endpoints, which the user selects through environment variables.
 - A stopgap for C: call an agent command line from a `bash` node.
-- Root `readme.MD` currently states that devpulse includes no AI calls. A and B do not change that; implementing C requires updating the statement.
+- D and B are complementary: ACP is how an agent enters the workbench; MCP is how an agent touches execution. Both may coexist. ACP binds to loopback by default and routes permission requests to the workbench for confirmation; it is not a general chat product.
+- Root `readme.MD` states that devpulse has no built-in model calls or agent loop; A, B, and D keep that true, and implementing C requires updating the statement.
 
 #### 6.7 Events and triggers
 
