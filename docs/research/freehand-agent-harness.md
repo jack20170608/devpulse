@@ -67,6 +67,8 @@ while True:
 - **状态只有 transcript**：上下文是磁盘文件，框架先写盘，模型可改；改完下一轮就发模型的版本。
 - **反馈只有 meter**：每轮追加上下文、token、成本、耗时，模型看着账单自己决定继续深挖还是收尾。
 
+配套的极简复刻脚本 [freehand-minimal-harness.py](freehand-minimal-harness.py) 用约 250 行 Python 标准库实现了同样的骨架：一个循环、一个 bash、可编辑 transcript、每轮 meter；加 `--demo` 可离线运行。
+
 在这套骨架之上，四个决定权被交给模型：
 
 | 决策 | 主流 harness | Freehand |
@@ -149,6 +151,7 @@ devpulse 的定位是个人执行工作台：单用户、本地优先，工作�
 - [Freehand: The Bitter Lesson Comes to Agent Harnesses](https://arxiv.org/abs/2612.02442)
 - [freehand-ai on PyPI](https://pypi.org/project/freehand-ai/)
 - [AgentOpt series](https://microsoft.github.io/SkillOpt/agentopt/)
+- 本仓库的极简复刻：[freehand-minimal-harness.py](freehand-minimal-harness.py)（仅演示核心设计，不是 Freehand 官方代码）
 
 ## English
 
@@ -210,6 +213,8 @@ Three invariants:
 - **Only a loop**: no planner, subagent, tool router or RAG; the model ends the task by not calling a tool.
 - **The only state is the transcript**: context is a file on disk; the framework writes it, the model edits it, and the next turn sends the model's version.
 - **The only feedback is the meter**: context, tokens, cost and elapsed time after every turn; the model reads its own bill and decides whether to dig deeper or wrap up.
+
+A companion 250-line, standard-library Python replica, [freehand-minimal-harness.py](freehand-minimal-harness.py), implements the same skeleton: one loop, one bash tool, an editable transcript and a per-turn meter; it also runs offline with `--demo`.
 
 On top of that skeleton, four decisions go to the model:
 
@@ -293,3 +298,4 @@ devpulse is a personal execution workbench: single-user, local-first, with Works
 - [Freehand: The Bitter Lesson Comes to Agent Harnesses](https://arxiv.org/abs/2612.02442)
 - [freehand-ai on PyPI](https://pypi.org/project/freehand-ai/)
 - [AgentOpt series](https://microsoft.github.io/SkillOpt/agentopt/)
+- A minimal replica in this repository: [freehand-minimal-harness.py](freehand-minimal-harness.py) (demonstrates the core design only; not official Freehand code)
