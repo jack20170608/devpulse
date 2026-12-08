@@ -31,7 +31,43 @@ Freehand 不是 IDE、不是编译器、也不是 Copilot 式补全，而是一�
 
 Freehand 属于 AgentOpt 系列：SkillLens、SkillOpt、Resource2Skill、EnvOpt、EvalOpt、Freehand，分别覆盖 agent 系统的技能、训练环境、评估器和 harness。
 
-### 3. 设计：四个决定权交给模型
+### 3. 核心设计：一个循环、一个 bash、一份可改的 transcript
+
+Freehand 的“框架”可以压缩成三个不变量，其余全部交给模型。先看它真正的 system prompt（`src/freehand/prompt.md`，1,152 字节）：
+
+```text
+You are a coding agent. You run inside a minimal framework: one loop that sends this conversation to you, executes the tools you call, and appends their results. Nothing else is decided for you. How you approach the task, how you use your context, and so on are all yours to manage. We do not restrict how you complete the task; your goal is to complete it as efficiently and accurately as possible, giving it your best effort.
+
+Tool: bash.
+
+Your editable context is stored in {transcript_path}. The framework writes it after every turn. You can edit it to remove, shorten or reorganize anything; if the file changes, your version is what gets sent next. Good context management should reduce overhead and remove irrelevant information from the context so you can stay more focused and do better work. To view an image, add it as {image_part} to {transcript_path}; you will see it on the next turn.
+
+After each turn the framework appends one line with the turn number, the current context size, tokens and cost so far, and elapsed time. When the task is done, reply without calling a tool: that reply ends the task, so say what was produced and where.
+```
+
+主循环的骨架（`runtime/agent.py` 的简化；真实文件约 100 KB，其余是 provider 适配、流式、重试、会话恢复和 UI 事件）：
+
+```python
+messages = load("transcript.json")            # 上下文 = 磁盘文件
+while True:
+    reply = model(system=PROMPT, messages=messages, tools=[BASH])
+    if not reply.tool_calls:                  # 不调用工具 = 任务结束
+        return reply.text
+    for call in reply.tool_calls:             # 工具面永远只有 bash
+        messages.append(run_bash(call.command, call.timeout_s or 120))
+    messages.append(meter_line(...))          # 每轮追加一行账单
+    write("transcript.json", messages)        # 先落盘，模型下一轮可以改
+    if compaction and over_limit(...):
+        messages = compact(messages)          # opt-in，默认关闭
+```
+
+三个不变量：
+
+- **只循环**：没有 planner、subagent、tool router、RAG；模型不调用工具就结束。
+- **状态只有 transcript**：上下文是磁盘文件，框架先写盘，模型可改；改完下一轮就发模型的版本。
+- **反馈只有 meter**：每轮追加上下文、token、成本、耗时，模型看着账单自己决定继续深挖还是收尾。
+
+在这套骨架之上，四个决定权被交给模型：
 
 | 决策 | 主流 harness | Freehand |
 |---|---|---|
@@ -139,7 +175,43 @@ Providers are broad: OpenAI Responses (ChatGPT Plus/Pro or an API key, the defau
 
 Freehand belongs to the AgentOpt series: SkillLens, SkillOpt, Resource2Skill, EnvOpt, EvalOpt and Freehand cover skills, training environments, evaluators and the harness.
 
-### 3. Design: four decisions go to the model
+### 3. Core design: one loop, one bash, one editable transcript
+
+Freehand's "framework" reduces to three invariants; everything else is handed to the model. Here is the actual system prompt (`src/freehand/prompt.md`, 1,152 bytes):
+
+```text
+You are a coding agent. You run inside a minimal framework: one loop that sends this conversation to you, executes the tools you call, and appends their results. Nothing else is decided for you. How you approach the task, how you use your context, and so on are all yours to manage. We do not restrict how you complete the task; your goal is to complete it as efficiently and accurately as possible, giving it your best effort.
+
+Tool: bash.
+
+Your editable context is stored in {transcript_path}. The framework writes it after every turn. You can edit it to remove, shorten or reorganize anything; if the file changes, your version is what gets sent next. Good context management should reduce overhead and remove irrelevant information from the context so you can stay more focused and do better work. To view an image, add it as {image_part} to {transcript_path}; you will see it on the next turn.
+
+After each turn the framework appends one line with the turn number, the current context size, tokens and cost so far, and elapsed time. When the task is done, reply without calling a tool: that reply ends the task, so say what was produced and where.
+```
+
+The loop's skeleton (simplified from `runtime/agent.py`; the real file is ~100 KB, mostly provider adapters, streaming, retries, session recovery and UI events):
+
+```python
+messages = load("transcript.json")            # context = a file on disk
+while True:
+    reply = model(system=PROMPT, messages=messages, tools=[BASH])
+    if not reply.tool_calls:                  # no tool call = done
+        return reply.text
+    for call in reply.tool_calls:             # the tool surface is always bash
+        messages.append(run_bash(call.command, call.timeout_s or 120))
+    messages.append(meter_line(...))          # one meter line per turn
+    write("transcript.json", messages)        # persist first; the model may edit next turn
+    if compaction and over_limit(...):
+        messages = compact(messages)          # opt-in, off by default
+```
+
+Three invariants:
+
+- **Only a loop**: no planner, subagent, tool router or RAG; the model ends the task by not calling a tool.
+- **The only state is the transcript**: context is a file on disk; the framework writes it, the model edits it, and the next turn sends the model's version.
+- **The only feedback is the meter**: context, tokens, cost and elapsed time after every turn; the model reads its own bill and decides whether to dig deeper or wrap up.
+
+On top of that skeleton, four decisions go to the model:
 
 | Decision | Typical harness | Freehand |
 |---|---|---|
