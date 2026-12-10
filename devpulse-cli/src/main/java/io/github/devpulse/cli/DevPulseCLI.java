@@ -17,7 +17,8 @@ import picocli.CommandLine.Spec;
             WorkflowCommand.class,
             RunCommand.class,
             DaemonCommand.class,
-            ServerCommand.class
+            ServerCommand.class,
+            OpencodeCommand.class
         })
 public final class DevPulseCLI implements Runnable {
     @Spec private CommandSpec spec;

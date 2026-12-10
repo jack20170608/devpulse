@@ -1,0 +1,95 @@
+package io.github.devpulse.opencode.bridge;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+class DirectOpencodeApiTest {
+    private HttpServer server;
+
+    @AfterEach
+    void stop() {
+        if (server != null) {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void drivesSessionsPermissionsAndEvents() throws Exception {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/api/session",
+                exchange -> {
+                    if ("POST".equals(exchange.getRequestMethod())
+                            && "/api/session".equals(exchange.getRequestURI().getPath())) {
+                        respond(exchange, 200, "{\"data\":{\"id\":\"ses-1\"}}");
+                        return;
+                    }
+                    respond(exchange, 404, "{}");
+                });
+        server.createContext("/api/session/ses-1/prompt", exchange -> respond(exchange, 200, "{}"));
+        server.createContext(
+                "/api/session/ses-1/permission",
+                exchange -> {
+                    if ("/api/session/ses-1/permission"
+                            .equals(exchange.getRequestURI().getPath())) {
+                        respond(
+                                exchange,
+                                200,
+                                "{\"data\":[{\"id\":\"per-1\",\"sessionID\":\"ses-1\",\"action\":\"bash\","
+                                        + "\"resources\":[\"rm -rf x\"],\"metadata\":{}}]}");
+                    } else {
+                        respond(exchange, 204, "");
+                    }
+                });
+        server.createContext(
+                "/api/session/ses-1/permission/per-1/reply",
+                exchange -> respond(exchange, 204, ""));
+        server.createContext(
+                "/api/event",
+                exchange -> {
+                    exchange.getResponseHeaders().add("Content-Type", "text/event-stream");
+                    exchange.sendResponseHeaders(200, 0);
+                    try (var out = exchange.getResponseBody()) {
+                        out.write(
+                                ("event: message\n"
+                                                + "data: {\"type\":\"permission.asked\",\"data\":{\"id\":\"per-1\","
+                                                + "\"sessionID\":\"ses-1\",\"action\":\"bash\","
+                                                + "\"resources\":[\"rm -rf x\"]}}\n\n")
+                                        .getBytes(StandardCharsets.UTF_8));
+                    }
+                });
+        server.start();
+        var api =
+                new DirectOpencodeApi(
+                        java.net.URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                        "secret");
+        assertThat(api.createSession("demo", "/workspace").id()).isEqualTo("ses-1");
+        api.prompt("ses-1", "hello", List.of(), "steer");
+        var permissions = api.permissions("ses-1");
+        assertThat(permissions).hasSize(1);
+        assertThat(permissions.getFirst().resources()).containsExactly("rm -rf x");
+        api.replyPermission("ses-1", "per-1", "once", null);
+
+        AtomicInteger events = new AtomicInteger();
+        api.follow("ses-1", 0, event -> events.incrementAndGet(), () -> events.get() == 0);
+        assertThat(events.get()).isEqualTo(1);
+    }
+
+    private static void respond(HttpExchange exchange, int status, String body) throws IOException {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().add("Content-Type", "application/json");
+        exchange.sendResponseHeaders(status, bytes.length);
+        try (var out = exchange.getResponseBody()) {
+            out.write(bytes);
+        }
+    }
+}

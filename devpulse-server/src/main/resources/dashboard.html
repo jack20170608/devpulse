@@ -716,6 +716,30 @@
       .sidebar.collapsed .brand-name, .sidebar.collapsed .sidebar-content, .sidebar.collapsed .system-menu { display: block; }
       .sidebar .brand .panel-minimize { display: none; }
     }
+
+    .agent-grid { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 16px; }
+    .agent-sessions, .agent-conversation { display: flex; flex-direction: column; min-height: 460px; }
+    .agent-create { display: grid; gap: 6px; padding: 10px 14px; border-bottom: 1px solid #eceef1; }
+    .agent-create input, .agent-prompt textarea { width: 100%; padding: 8px 9px; border: 1px solid #dfe3ea; border-radius: 7px; background: #fff; color: #20232b; font: inherit; font-size: 12px; }
+    .agent-session-list { display: grid; gap: 2px; overflow: auto; padding: 6px; }
+    .agent-session { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px; border: 0; border-radius: 7px; background: transparent; color: #374151; text-align: left; cursor: pointer; }
+    .agent-session:hover { background: #eceef1; }
+    .agent-session.selected { background: #e9edf5; }
+    .agent-session small { color: #8a8f98; font-size: 11px; }
+    .agent-mode { align-self: center; padding: 4px 9px; border: 1px solid #dfe3ea; border-radius: 999px; color: #6b7280; font-size: 11px; }
+    .agent-mode-controls { display: flex; align-items: center; gap: 6px; }
+    .agent-mode-controls select { padding: 6px 8px; border: 1px solid #dfe3ea; border-radius: 7px; background: #fff; color: #374151; font: inherit; font-size: 12px; }
+    .agent-events { flex: 1; min-height: 220px; max-height: 46vh; overflow: auto; margin: 0; padding: 12px 16px; background: #0d131d; color: #d7e2f1; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; }
+    .agent-events .empty { background: #fff; color: #777e8a; }
+    .agent-events .event { padding: 5px 0; border-bottom: 1px solid rgba(120, 170, 255, .1); }
+    .agent-events .event-kind { color: #8db7ff; }
+    .agent-events pre { min-height: 0; max-height: none; margin: 3px 0 0; padding: 0; border: 0; background: transparent; color: #c9d6e5; font-size: 10.5px; line-height: 1.45; }
+    .agent-permissions { display: grid; gap: 6px; padding: 0 16px; }
+    .agent-permission { display: grid; gap: 5px; padding: 9px 10px; border: 1px solid #e6c98f; border-radius: 8px; background: #fffaf0; font-size: 12px; }
+    .agent-permission-actions { display: flex; gap: 5px; }
+    .agent-prompt { display: flex; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid #eceef1; }
+    .agent-prompt textarea { flex: 1; resize: vertical; }
+    @media (max-width: 800px) { .agent-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -801,6 +825,7 @@
     <nav class="nav" aria-label="Workspace views">
       <button class="nav-button selected" type="button" data-page="runs" aria-current="page">Runs</button>
       <button class="nav-button" type="button" data-page="workflows">Workflows</button>
+      <button class="nav-button" type="button" data-page="agent">Agent</button>
     </nav>
   </div>
   <div class="topbar-tools">
@@ -893,6 +918,41 @@
       </div>
     </aside>
   </div>
+  </div>
+  <div id="page-agent" hidden>
+    <section class="page-heading">
+      <div><h1>Agent</h1><p class="subtitle">Drive opencode through a direct or file-bridge transport.</p></div>
+      <div class="agent-mode-controls">
+        <span id="agent-mode" class="agent-mode">direct</span>
+        <select id="agent-mode-select" aria-label="opencode transport mode">
+          <option value="direct">direct</option>
+          <option value="bridge">bridge</option>
+        </select>
+        <button id="agent-mode-apply" class="workspace-button" type="button">Apply</button>
+      </div>
+    </section>
+    <div id="agent-error" class="error" role="alert" hidden></div>
+    <div class="agent-grid">
+      <section class="panel agent-sessions" aria-labelledby="agent-sessions-title">
+        <div class="panel-heading"><h2 id="agent-sessions-title">Sessions</h2><span id="agent-session-count" class="updated"></span></div>
+        <div class="agent-create">
+          <input id="agent-title" placeholder="Session title" autocomplete="off">
+          <input id="agent-directory" placeholder="Sandbox directory" autocomplete="off">
+          <input id="agent-channel" placeholder="Bridge channel (bridge mode)" autocomplete="off">
+          <button id="agent-create-run" class="workspace-button" type="button">Create</button>
+        </div>
+        <div id="agent-sessions" class="agent-session-list"><div class="empty">No sessions yet.</div></div>
+      </section>
+      <section class="panel agent-conversation" aria-labelledby="agent-conversation-title">
+        <div class="panel-heading"><div><h2 id="agent-conversation-title">Conversation</h2><span id="agent-session-state" class="updated"></span></div></div>
+        <div id="agent-events" class="agent-events"><div class="empty">Select or create a session.</div></div>
+        <div id="agent-permissions" class="agent-permissions"></div>
+        <form id="agent-prompt-form" class="agent-prompt">
+          <textarea id="agent-prompt" rows="3" placeholder="Prompt opencode…"></textarea>
+          <button class="workspace-button" type="submit">Send</button>
+        </form>
+      </section>
+    </div>
   </div>
   <div id="page-workflows" hidden>
     <section class="page-heading">
@@ -2174,7 +2234,168 @@
     renderWorkspaces();
     if (name === "runs") refresh();
     if (name === "workflows") loadWorkflows();
+    if (name === "agent") loadAgent();
   }
+
+  let agentSelected = null, agentAfter = 0, agentSessionsKey = "", agentTimer = 0;
+  async function agentJson(path, options) {
+    return requestJson(path, options);
+  }
+  function agentPost(path, body) {
+    return agentJson(path, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body)
+    });
+  }
+  async function loadAgent() {
+    try {
+      const [status, sessions, permissions] = await Promise.all([
+        agentJson("/api/opencode/status"),
+        agentJson("/api/opencode/sessions"),
+        agentJson("/api/opencode/permissions")
+      ]);
+      $("agent-mode").textContent = status.mode + " · " + status.url;
+      $("agent-mode-select").value = status.mode;
+      $("agent-session-count").textContent = String(sessions.length);
+      renderAgentSessions(sessions);
+      renderAgentPermissions(permissions);
+      if (!agentSelected && sessions.length) selectAgent(sessions[0].id);
+      $("agent-error").hidden = true;
+    } catch (error) {
+      $("agent-error").textContent = error.message || String(error);
+      $("agent-error").hidden = false;
+    }
+  }
+  function renderAgentSessions(sessions) {
+    const list = $("agent-sessions");
+    const key = JSON.stringify(sessions.map(item => [item.id, item.state, item.title]));
+    if (key === agentSessionsKey) return;
+    agentSessionsKey = key;
+    list.replaceChildren();
+    if (!sessions.length) {
+      list.append(placeholder("No sessions", "Create one to start an opencode task."));
+      return;
+    }
+    for (const session of sessions) {
+      const row = el("button", null, "agent-session" + (session.id === agentSelected ? " selected" : ""));
+      row.type = "button";
+      row.dataset.agent = session.id;
+      row.append(el("span", session.title || session.id), el("small", session.state + " · " + session.id));
+      row.onclick = () => selectAgent(session.id);
+      list.append(row);
+    }
+  }
+  function selectAgent(id) {
+    if (agentSelected === id) return;
+    agentSelected = id;
+    agentAfter = 0;
+    $("agent-events").replaceChildren(placeholder("Loading", "Reading the event stream…"));
+    renderAgentSessionsFromCache();
+    loadAgentEvents();
+  }
+  function renderAgentSessionsFromCache() {
+    for (const row of $("agent-sessions").querySelectorAll("[data-agent]")) {
+      row.classList.toggle("selected", row.dataset.agent === agentSelected);
+    }
+  }
+  async function loadAgentEvents() {
+    if (!agentSelected) return;
+    try {
+      const events = await agentJson("/api/opencode/sessions/" + encodeURIComponent(agentSelected) + "/events?after=" + agentAfter + "&limit=500");
+      if (!events.length) return;
+      const host = $("agent-events");
+      if (agentAfter === 0) host.replaceChildren();
+      for (const event of events) {
+        agentAfter = Math.max(agentAfter, event.seq);
+        const item = el("div", null, "event");
+        item.append(el("span", event.kind + " #" + event.seq, "event-kind"));
+        item.append(el("pre", JSON.stringify(event.data, null, 2)));
+        host.append(item);
+      }
+      host.scrollTop = host.scrollHeight;
+    } catch (error) {
+      $("agent-error").textContent = error.message || String(error);
+      $("agent-error").hidden = false;
+    }
+  }
+  function renderAgentPermissions(permissions) {
+    const host = $("agent-permissions");
+    host.replaceChildren();
+    if (!permissions.length) return;
+    for (const permission of permissions) {
+      const card = el("div", null, "agent-permission");
+      card.append(el("strong", permission.action || "Permission"));
+      card.append(el("span", (permission.resources || []).join("\n")));
+      if (permission.message) card.append(el("span", permission.message));
+      const actions = el("div", null, "agent-permission-actions");
+      for (const decision of ["once", "always", "reject"]) {
+        const button = el("button", null, "workspace-button");
+        button.type = "button";
+        button.textContent = decision;
+        button.onclick = () => replyAgentPermission(permission, decision);
+        actions.append(button);
+      }
+      card.append(actions);
+      host.append(card);
+    }
+  }
+  async function replyAgentPermission(permission, decision) {
+    try {
+      await agentPost("/api/opencode/sessions/" + encodeURIComponent(permission.sessionId) + "/permissions/" + encodeURIComponent(permission.requestId) + "/reply", {decision});
+      await loadAgent();
+    } catch (error) {
+      $("agent-error").textContent = error.message || String(error);
+      $("agent-error").hidden = false;
+    }
+  }
+  async function createAgentSession() {
+    const title = $("agent-title").value.trim();
+    if (!title) return;
+    try {
+      const created = await agentPost("/api/opencode/sessions", {
+        title,
+        directory: $("agent-directory").value.trim() || null,
+        channel: $("agent-channel").value.trim() || null
+      });
+      $("agent-title").value = "";
+      agentSelected = created.id;
+      agentAfter = 0;
+      await loadAgent();
+    } catch (error) {
+      $("agent-error").textContent = error.message || String(error);
+      $("agent-error").hidden = false;
+    }
+  }
+  async function sendAgentPrompt() {
+    if (!agentSelected) return;
+    const text = $("agent-prompt").value.trim();
+    if (!text) return;
+    try {
+      await agentPost("/api/opencode/sessions/" + encodeURIComponent(agentSelected) + "/prompt", {text});
+      $("agent-prompt").value = "";
+      await loadAgentEvents();
+    } catch (error) {
+      $("agent-error").textContent = error.message || String(error);
+      $("agent-error").hidden = false;
+    }
+  }
+  $("agent-create-run").addEventListener("click", createAgentSession);
+  $("agent-mode-apply").addEventListener("click", async () => {
+    try {
+      const status = await agentPost("/api/opencode/mode", {mode: $("agent-mode-select").value});
+      $("agent-mode").textContent = status.mode + " · " + status.url;
+    } catch (error) {
+      $("agent-error").textContent = error.message || String(error);
+      $("agent-error").hidden = false;
+    }
+  });
+  $("agent-prompt-form").addEventListener("submit", event => { event.preventDefault(); sendAgentPrompt(); });
+  agentTimer = setInterval(() => {
+    if (page !== "agent") return;
+    loadAgent();
+    loadAgentEvents();
+  }, 1200);
 
   function workflowPath(id, source) {
     return "/api/workflows/" + encodeURIComponent(id) + "?preview=true&source=" + encodeURIComponent(source)

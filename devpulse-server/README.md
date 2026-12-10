@@ -50,6 +50,25 @@
 当前服务端的生效设置、启动配置文件与设置来源。修改配置仍用 `devpulse server config`。
 看板不支持修改工作流。
 
+### OpenCode 桥（可选）
+
+顶部的 **Agent** 页面可以创建 opencode session、发送 prompt、查看事件流并审批 permission。
+它走 `/api/opencode`：`direct` 模式由服务端直接调用 `opencode serve`；`bridge` 模式只读写共享目录，
+由 sandbox 内的 Java shim 调用 loopback 上的 opencode。
+
+```bash
+DEVPULSE_OPENCODE_MODE=bridge \
+DEVPULSE_OPENCODE_BRIDGE_ROOT=/shared/devpulse-bridge \
+devpulse server start
+
+devpulse opencode sandbox --root /shared/devpulse-bridge --channel ch-demo
+devpulse opencode mode bridge
+```
+
+`DEVPULSE_OPENCODE_URL` 和 `DEVPULSE_OPENCODE_PASSWORD` 配置 direct/shim 的 opencode 地址与
+HTTP Basic 密码。`bridge` 模式要求一个 channel 只有一个 host 和一个 sandbox shim 写；投递语义为
+at-least-once。详见 [devpulse-opencode/README.md](../devpulse-opencode/README.md)。
+
 点击或添加工作区会打开 **Workflows**，先列出该目录 `.workflow/` 下的 `.yaml` 文件，
 再单独显示个人工作流。点击文件后才校验并显示任务数、依赖图和只读 YAML；无效文件只在自己的
 详情中报错，不影响列表。用 **Refresh** 重新读取磁盘，不需要导入文件或同步数据库。
@@ -183,6 +202,26 @@ diagnostics and Devpulse configuration. Diagnostics show Java, Bash, tools, and 
 checks; the read-only configuration shows the running server's effective settings, startup
 file, and setting sources. Use `devpulse server config` to change settings. The dashboard
 cannot edit workflows.
+
+### OpenCode bridge (optional)
+
+The **Agent** page creates opencode sessions, sends prompts, streams events and approves
+permissions through `/api/opencode`. In `direct` mode the server calls `opencode serve`; in
+`bridge` mode it only reads and writes a shared directory, and a Java shim inside the sandbox
+calls the loopback opencode server.
+
+```bash
+DEVPULSE_OPENCODE_MODE=bridge \
+DEVPULSE_OPENCODE_BRIDGE_ROOT=/shared/devpulse-bridge \
+devpulse server start
+
+devpulse opencode sandbox --root /shared/devpulse-bridge --channel ch-demo
+devpulse opencode mode bridge
+```
+
+`DEVPULSE_OPENCODE_URL` and `DEVPULSE_OPENCODE_PASSWORD` configure the opencode address and
+HTTP Basic password. In bridge mode one host and one sandbox shim own a channel; delivery is
+at-least-once. See [devpulse-opencode/README.md](../devpulse-opencode/README.md).
 
 Selecting or adding a workspace opens **Workflows**. The page lists `.yaml` files from
 its `.workflow/` directory first and personal workflows separately. Selecting a file

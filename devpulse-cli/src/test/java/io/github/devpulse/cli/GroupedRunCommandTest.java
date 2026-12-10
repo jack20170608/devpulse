@@ -21,7 +21,7 @@ class GroupedRunCommandTest {
         var root = new CommandLine(new DevPulseCLI());
         var groups = root.getSubcommands();
         assertThat(groups.keySet())
-                .containsExactlyInAnyOrder("workflow", "run", "daemon", "server");
+                .containsExactlyInAnyOrder("workflow", "run", "daemon", "server", "opencode");
         var run = groups.get("run").getSubcommands();
         assertThat(run.keySet())
                 .containsExactlyInAnyOrder("start", "list", "show", "logs", "cancel", "retry");

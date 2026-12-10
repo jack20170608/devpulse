@@ -1,6 +1,8 @@
 package io.github.devpulse.server;
 
 import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.opencode.OpencodeConfig;
+import io.github.devpulse.server.opencode.OpencodeService;
 import io.github.devpulse.storage.jdbi.JdbiRunStore;
 import java.io.IOException;
 import java.time.Instant;
@@ -22,6 +24,7 @@ public final class ServerContext implements AutoCloseable {
     private final Instant startedAt;
     private final JdbiRunStore store;
     private final RunCoordinator runs;
+    private final OpencodeService opencode;
     private final CountDownLatch shutdown = new CountDownLatch(1);
 
     private ServerContext(
@@ -31,6 +34,7 @@ public final class ServerContext implements AutoCloseable {
         this.startedAt = startedAt;
         this.store = store;
         this.runs = new RunCoordinator(store, settings);
+        this.opencode = new OpencodeService(OpencodeConfig.fromEnvironment());
     }
 
     /**
@@ -74,6 +78,10 @@ public final class ServerContext implements AutoCloseable {
         return runs;
     }
 
+    public OpencodeService opencode() {
+        return opencode;
+    }
+
     void signalShutdown() {
         shutdown.countDown();
     }
@@ -84,6 +92,7 @@ public final class ServerContext implements AutoCloseable {
 
     @Override
     public void close() throws IOException {
+        opencode.close();
         runs.close();
         store.close();
     }

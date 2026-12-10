@@ -15,6 +15,7 @@ import io.github.devpulse.server.http.ApiException;
 import io.github.devpulse.server.http.AuthHandler;
 import io.github.devpulse.server.http.SessionTokens;
 import io.github.devpulse.server.json.Json;
+import io.github.devpulse.server.opencode.OpencodeResource;
 import io.github.devpulse.server.state.ServerState;
 import io.muserver.Method;
 import io.muserver.MuServer;
@@ -114,13 +115,15 @@ public final class ServerBootstrap {
                         ? new Object[] {
                             new SystemResource(context, noBrowserAuth),
                             new RunResource(context),
-                            new WorkflowResource()
+                            new WorkflowResource(),
+                            new OpencodeResource(context.opencode())
                         }
                         : new Object[] {
                             new SystemResource(context, noBrowserAuth),
                             new SessionResource(token),
                             new RunResource(context),
-                            new WorkflowResource()
+                            new WorkflowResource(),
+                            new OpencodeResource(context.opencode())
                         };
         var rest =
                 RestHandlerBuilder.restHandler(resources)
