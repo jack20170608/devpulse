@@ -24,6 +24,7 @@
         <module>devpulse-core</module>
         <module>devpulse-plugin</module>
         <module>devpulse-execution</module>
+        <module>devpulse-opencode</module>
         <module>devpulse-server</module>
         <module>devpulse-cli</module>
         <module>devpulse-dist</module>
