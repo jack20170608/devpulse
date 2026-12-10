@@ -32,6 +32,8 @@
 | [数据库层资料汇编](research/database-layer-research.md) | 持久层设计与实现的外部资料索引 |
 | [core + plugin 演进预研](research/core-plugin-evolution.md) | 何时引入执行器 SPI、三条路线对比与反模式清单 |
 | [MCP 接入预研](research/mcp-integration.md) | stdio MCP server、协议版本、工具面、长任务与安全边界 |
+| [Freehand 研究](research/freehand-agent-harness.md) | 微软的极简 agent harness：一个 bash 工具、模型自管上下文、meter，以及对 devpulse 的边界与借鉴 |
+| [Orca 研究](research/orca-agent-ide.md) | Stably 的 agent IDE：worktree 隔离、ACP 结构化聊天、编排协议、远程 runtime，以及对 devpulse 的可借鉴点与不采纳项 |
 | [产品定位：个人执行工作台](design/product-positioning.md) | 产品定位与边界的唯一权威 |
 | [REST API 风格规范](design/rest-api-style.md) | URL/方法/状态码、并发、错误、分页、版本与现状差距 |
 
@@ -71,6 +73,8 @@ The former monolithic architecture document has been split by Maven module; this
 | [Database layer resources](research/database-layer-research.md) | External reading list for persistence design and implementation |
 | [Evolving core into a plugin host](research/core-plugin-evolution.md) | When to introduce an executor SPI, three options compared, and anti-patterns |
 | [MCP integration research](research/mcp-integration.md) | stdio MCP server, protocol generations, tool surface, long tasks, and security boundaries |
+| [Freehand research](research/freehand-agent-harness.md) | Microsoft's minimal agent harness: one bash tool, model-managed context, a meter, and the boundary and lessons for devpulse |
+| [Orca research](research/orca-agent-ide.md) | Stably's agent IDE: worktree isolation, ACP structured chat, an orchestration protocol and remote runtimes, with the lessons and non-goals for devpulse |
 | [Product positioning: personal execution workbench](design/product-positioning.md) | The only authority on product positioning and boundaries |
 | [REST API style guide](design/rest-api-style.md) | URLs, methods, status codes, concurrency, errors, paging, versioning, and current gaps |
 
