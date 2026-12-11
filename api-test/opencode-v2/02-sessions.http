@@ -75,7 +75,7 @@ Content-Type: application/json
 
 ### 4. 等 session 空闲 —— 成功返回 204
 ###    IDE 默认超时可能不够；慢模型在 Settings > HTTP Client 调大 timeout
-POST {{opencode_host}}/api/session/{{session_id}}/wait
+POST {{opencode_host}}/api/experimental/session/{{session_id}}/wait
 Authorization: {{opencode_auth}}
 
 > {%
@@ -194,6 +194,7 @@ Content-Type: application/json
     });
 %}
 
+### H. 修改标题（204）
 PATCH {{opencode_host}}/api/session/{{rename_session_id}}
 Authorization: {{opencode_auth}}
 Content-Type: application/json
@@ -202,6 +203,7 @@ Content-Type: application/json
   "title": "renamed by http-client"
 }
 
+### I. 删除修改标题的 session
 DELETE {{opencode_host}}/api/session/{{rename_session_id}}
 Authorization: {{opencode_auth}}
 

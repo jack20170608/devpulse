@@ -5,6 +5,7 @@
 ### 1. Agent 列表
 GET {{opencode_host}}/api/agent
 Authorization: {{opencode_auth}}
+
 > {%
     client.test("status is 200", function() {
         client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
@@ -15,6 +16,7 @@ Authorization: {{opencode_auth}}
 GET {{opencode_host}}/api/model
 Authorization: {{opencode_auth}}
 
+### 2.1 默认 model
 GET {{opencode_host}}/api/model/default
 Authorization: {{opencode_auth}}
 
@@ -30,15 +32,34 @@ Authorization: {{opencode_auth}}
 GET {{opencode_host}}/api/command
 Authorization: {{opencode_auth}}
 
+### 5.1 skill 列表
 GET {{opencode_host}}/api/skill
 Authorization: {{opencode_auth}}
 
+### 5.2 form 列表
 GET {{opencode_host}}/api/form
 Authorization: {{opencode_auth}}
 
-### 6. Web search provider
+### 6. Web search provider —— 先取 providerID
+###    v2.5.1 的 POST /api/websearch 即使 OpenAPI 里 providerID 可选，
+###    实际会返回 400 websearch_provider_required；必须先有 provider。
+# @name websearch_providers
 GET {{opencode_host}}/api/websearch/provider
 Authorization: {{opencode_auth}}
+
+> {%
+    client.test("websearch providers readable", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+        var body = typeof response.body === "string"
+            ? JSON.parse(response.body)
+            : response.body;
+        client.assert(body && body.data, "response missing data");
+        if (body.data.length > 0) {
+            client.global.set("websearch_provider", body.data[0].id);
+            client.global.set("websearch_provider_name", body.data[0].name || "");
+        }
+    });
+%}
 
 ### 7. Integrations
 GET {{opencode_host}}/api/integration
@@ -48,6 +69,7 @@ Authorization: {{opencode_auth}}
 GET {{opencode_host}}/api/mcp
 Authorization: {{opencode_auth}}
 
+### 8.1 MCP 资源列表
 GET {{opencode_host}}/api/mcp/resource
 Authorization: {{opencode_auth}}
 
@@ -63,30 +85,34 @@ Authorization: {{opencode_auth}}
 ### 有外部网络 / 写操作，默认注释
 ###
 
-# ### Web 搜索（可能产生网络调用）
-# POST {{opencode_host}}/api/websearch
-# Authorization: {{opencode_auth}}
-# Content-Type: application/json
-#
-# {"query":"opencode serve API"}
+### Web 搜索（可能产生网络调用，默认注释）
+### 先运行第 6 步；如果 provider 列表为空，搜索无法执行。
+POST {{opencode_host}}/api/websearch
+Authorization: {{opencode_auth}}
+Content-Type: application/json
 
-# ### 检查插件更新
-# POST {{opencode_host}}/api/plugin/check
-# Authorization: {{opencode_auth}}
-# Content-Type: application/json
-#
-# {}
+{
+  "query": "opencode serve API",
+  "providerID": "{{websearch_provider}}"
+}
 
-# ### 运行时添加 MCP server
-# PUT {{opencode_host}}/api/experimental/mcp/example
-# Authorization: {{opencode_auth}}
-# Content-Type: application/json
-#
-# {"type":"local","command":"npx","args":["-y","@modelcontextprotocol/server-everything"]}
+### 检查插件更新
+POST {{opencode_host}}/api/plugin/check
+Authorization: {{opencode_auth}}
+Content-Type: application/json
 
-# ### 创建 credential（字段见 Credential.CreateInput）
-# POST {{opencode_host}}/api/credential
-# Authorization: {{opencode_auth}}
-# Content-Type: application/json
-#
-# {"name":"example","type":"apiKey","value":"replace-me"}
+{}
+
+### 运行时添加 MCP server
+PUT {{opencode_host}}/api/experimental/mcp/example
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{"type":"local","command":"npx","args":["-y","@modelcontextprotocol/server-everything"]}
+
+### 创建 credential（字段见 Credential.CreateInput）
+POST {{opencode_host}}/api/credential
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{"name":"example","type":"apiKey","value":"replace-me"}

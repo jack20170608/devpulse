@@ -59,6 +59,14 @@ POST /api/session/{id}/permission/{requestID}/reply
 
 `POST /api/session/{id}/permission` 可以手工创建请求；它的响应是 `{data:{id,effect}}`，`effect=ask` 时才进入 pending。这个接口适合测试审批链路，不是真实 agent 的正常入口。
 
+手工测试时要注意：默认规则可能直接 `allow`/`deny`。先通过 `PATCH /api/session/{id}` 设置 session 级规则，让目标 action 进入 `ask`：
+
+```json
+{"permissions":[{"action":"bash","resource":"*","effect":"ask"}]}
+```
+
+然后创建 permission，pending 列表才会出现；回复 `once` 后 pending 清空，再 GET 该 request 应返回 404。这个完整链路已在 `04-permissions.http` 中实现。
+
 ## saved permissions
 
 - `GET /api/permission/saved`：列出保存规则；

@@ -1,30 +1,15 @@
-### OpenCode V2 — Files / PTY / Shell / VCS
+### OpenCode V2 — PTY lifecycle / Files / Shell / VCS
 ###
-### 默认只做读操作和可清理的本地进程。PTY/Shell 创建后会 DELETE 清理。
-### Windows sandbox 请把 "bash" 换成实际可用的 shell。
+### PTY 主链路：
+###   create -> get -> resize -> connect-token -> list -> delete -> verify 404
+###
+### PTY 需要服务端有可用的终端后端。headless、Windows service 或受限容器里
+### POST /api/pty 可能返回 UnknownError；这不是 HTTP 语法问题。
+### Windows 上把 "bash" 换成 "cmd.exe" 或可用的 shell。
+###
+### 默认创建后会 DELETE 清理；WebSocket 连接用外部工具（websocat/wscat）。
 
-### 1. 列出 opencode_directory
-GET {{opencode_host}}/api/fs/list?location[directory]={{opencode_directory}}
-Authorization: {{opencode_auth}}
-> {%
-    client.test("status is 200", function() {
-        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
-    });
-%}
-
-### 2. 查找文件
-GET {{opencode_host}}/api/fs/find?location[directory]={{opencode_directory}}&query=README&limit=10
-Authorization: {{opencode_auth}}
-
-### 3. 读取文件（路径相对于 location）
-GET {{opencode_host}}/api/fs/read/readme.MD?location[directory]={{opencode_directory}}
-Authorization: {{opencode_auth}}
-
-### 4. 列出 PTY
-GET {{opencode_host}}/api/pty
-Authorization: {{opencode_auth}}
-
-### 5. 创建 PTY（bash）
+### 1. 创建 PTY
 # @name pty_create
 POST {{opencode_host}}/api/pty
 Authorization: {{opencode_auth}}
@@ -37,20 +22,135 @@ Content-Type: application/json
   "title": "http-client pty"
 }
 
-### 6. 创建 PTY WebSocket token
-POST {{opencode_host}}/api/pty/{{pty_create.response.body.$.data.id}}/connect-token
+> {%
+    client.test("pty created", function() {
+        client.assert(
+            response.status === 200 || response.status === 201,
+            "expected HTTP 200/201, got " + response.status
+        );
+        var body = typeof response.body === "string"
+            ? JSON.parse(response.body)
+            : response.body;
+        client.assert(body && body.data && body.data.id, "response missing PTY id");
+        client.global.set("pty_id", body.data.id);
+        client.global.set("pty_pid", body.data.pid || 0);
+    });
+%}
+
+### 2. 读取 PTY 详情
+GET {{opencode_host}}/api/pty/{{pty_id}}
 Authorization: {{opencode_auth}}
 
-### 7. 删除 PTY
-DELETE {{opencode_host}}/api/pty/{{pty_create.response.body.$.data.id}}
-Authorization: {{opencode_auth}}
 > {%
-    client.test("status is 204", function() {
+    client.test("pty readable", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+        var body = typeof response.body === "string"
+            ? JSON.parse(response.body)
+            : response.body;
+        client.assert(body && body.data && body.data.id, "response missing PTY id");
+        client.assert(body.data.status === "running", "PTY is not running: " + body.data.status);
+    });
+%}
+
+### 3. resize —— 成功返回 200 和更新后的 PTY
+PUT {{opencode_host}}/api/pty/{{pty_id}}
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "size": {"rows": 30, "cols": 100}
+}
+
+> {%
+    client.test("pty resized", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+    });
+%}
+
+### 4. 创建 WebSocket token —— 不打印完整 token
+# @name pty_token
+POST {{opencode_host}}/api/pty/{{pty_id}}/connect-token
+Authorization: {{opencode_auth}}
+
+> {%
+    client.test("pty token created", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+        var body = typeof response.body === "string"
+            ? JSON.parse(response.body)
+            : response.body;
+        client.assert(body && body.data, "response missing connect token");
+    });
+%}
+
+### 5. 列出 PTY，确认当前 pty_id 存在
+GET {{opencode_host}}/api/pty
+Authorization: {{opencode_auth}}
+
+> {%
+    client.test("pty listed", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+        var body = typeof response.body === "string"
+            ? JSON.parse(response.body)
+            : response.body;
+        client.assert(body && body.data, "response missing data");
+        var id = client.global.get("pty_id");
+        var found = body.data.some(function(item) { return item.id === id; });
+        client.assert(found, "created PTY is missing from the list");
+    });
+%}
+
+### 6. WebSocket 连接（不在 IDEA HTTP Client 中执行）
+### 取 connect-token 的 data.token，然后用 websocat/wscat 连接：
+###   websocat -H "Authorization: Basic ..." ws://127.0.0.1:4096/api/pty/<pty_id>/connect
+### 连接后可以发送按键、接收终端输出；这里不自动执行。
+
+### 7. 删除 PTY —— 204
+DELETE {{opencode_host}}/api/pty/{{pty_id}}
+Authorization: {{opencode_auth}}
+
+> {%
+    client.test("pty deleted", function() {
         client.assert(response.status === 204, "expected HTTP 204, got " + response.status);
     });
 %}
 
-### 8. 创建 shell 命令
+### 8. 验证已删除 —— 应该 404
+GET {{opencode_host}}/api/pty/{{pty_id}}
+Authorization: {{opencode_auth}}
+
+> {%
+    client.test("pty gone", function() {
+        client.assert(response.status === 404, "expected HTTP 404, got " + response.status);
+    });
+%}
+
+###
+### 文件系统
+###
+
+### 9. 列出 opencode_directory
+GET {{opencode_host}}/api/fs/list?location[directory]={{opencode_directory}}
+Authorization: {{opencode_auth}}
+
+> {%
+    client.test("fs listed", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+    });
+%}
+
+### 10. 查找文件
+GET {{opencode_host}}/api/fs/find?location[directory]={{opencode_directory}}&query=README&limit=10
+Authorization: {{opencode_auth}}
+
+### 11. 读取文件（路径相对于 location）
+GET {{opencode_host}}/api/fs/read/readme.MD?location[directory]={{opencode_directory}}
+Authorization: {{opencode_auth}}
+
+###
+### Shell
+###
+
+### 12. 创建一次性 shell 命令
 # @name shell_create
 POST {{opencode_host}}/api/shell
 Authorization: {{opencode_auth}}
@@ -62,28 +162,49 @@ Content-Type: application/json
   "timeout": 10
 }
 
-### 9. 读取 shell 输出
-GET {{opencode_host}}/api/shell/{{shell_create.response.body.$.data.id}}/output
-Authorization: {{opencode_auth}}
 > {%
-    client.test("status is 200", function() {
+    client.test("shell created", function() {
+        client.assert(response.status === 200 || response.status === 201,
+            "expected HTTP 200/201, got " + response.status);
+        var body = typeof response.body === "string"
+            ? JSON.parse(response.body)
+            : response.body;
+        client.assert(body && body.data && body.data.id, "response missing shell id");
+        client.global.set("shell_id", body.data.id);
+    });
+%}
+
+### 13. 读取 shell 状态
+GET {{opencode_host}}/api/shell/{{shell_id}}
+Authorization: {{opencode_auth}}
+
+### 14. 读取 shell 输出
+GET {{opencode_host}}/api/shell/{{shell_id}}/output
+Authorization: {{opencode_auth}}
+
+> {%
+    client.test("shell output readable", function() {
         client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
     });
 %}
 
-### 10. 删除 shell
-DELETE {{opencode_host}}/api/shell/{{shell_create.response.body.$.data.id}}
+### 15. 删除 shell
+DELETE {{opencode_host}}/api/shell/{{shell_id}}
 Authorization: {{opencode_auth}}
 
-### 11. VCS 状态
+###
+### VCS / worktree
+###
+
+### 16. VCS 状态
 GET {{opencode_host}}/api/vcs/status?location[directory]={{opencode_directory}}
 Authorization: {{opencode_auth}}
 
-### 12. VCS working diff
+### 17. VCS working diff
 GET {{opencode_host}}/api/vcs/diff?location[directory]={{opencode_directory}}&mode=working
 Authorization: {{opencode_auth}}
 
-### 13. worktree 列表
+### 18. worktree 列表
 GET {{opencode_host}}/api/worktree?location[directory]={{opencode_directory}}
 Authorization: {{opencode_auth}}
 

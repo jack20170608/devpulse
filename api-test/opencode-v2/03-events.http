@@ -48,6 +48,7 @@ Content-Type: application/json
 ### 4. durable session log —— after 是排他序号
 GET {{opencode_host}}/api/experimental/session/{{session_id}}/log?after=0&follow=false
 Authorization: {{opencode_auth}}
+
 > {%
     client.test("status is 200", function() {
         client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
@@ -57,6 +58,7 @@ Authorization: {{opencode_auth}}
 ### 5. 等待 session 空闲（空闲时立即 204）
 POST {{opencode_host}}/api/experimental/session/{{session_id}}/wait
 Authorization: {{opencode_auth}}
+
 > {%
     client.test("status is 204", function() {
         client.assert(response.status === 204, "expected HTTP 204, got " + response.status);

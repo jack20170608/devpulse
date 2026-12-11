@@ -1,10 +1,15 @@
-### OpenCode V2 — Permissions 审批
+### OpenCode V2 — Permission lifecycle
 ###
-### 真实 agent 的 permission 通常由模型调用工具触发；本文件先手工创建请求，
-### 再列出 pending 队列并回复，用于验证审批链路。
+### 主链路：
+###   create session -> set ask rule -> request permission -> list pending
+###   -> inspect -> reply once -> verify resolved -> delete session
 ###
-### 注意：permission create 的响应是 { data: { id, effect } }，
-### effect=ask 时才会出现在 pending 列表；如果被规则自动 allow/deny，列表为空。
+### permission create 的响应是 { data: { id, effect } }：
+###   effect=ask    → 进入 pending，本文件可以继续
+###   effect=allow  → 自动允许，pending 为空
+###   effect=deny   → 自动拒绝，pending 为空
+### 因此第 2 步先把 session 的 bash 规则设成 ask，否则默认规则可能直接
+### allow/deny，第 4 步的 pending 断言会失败。
 
 ### 1. 创建 session
 # @name perm_session
@@ -13,22 +18,44 @@ Authorization: {{opencode_auth}}
 Content-Type: application/json
 
 {
-  "title": "permission demo {{$timestamp}}",
+  "title": "permission lifecycle {{$timestamp}}",
   "location": {"directory": "{{opencode_directory}}"}
 }
 
 > {%
     client.test("session created", function() {
-        client.assert(response.status === 200 || response.status === 201,
-            "expected HTTP 200/201, got " + response.status);
-        var body = typeof response.body === "string" ? JSON.parse(response.body) : response.body;
+        client.assert(
+            response.status === 200 || response.status === 201,
+            "expected HTTP 200/201, got " + response.status
+        );
+        var body = typeof response.body === "string"
+            ? JSON.parse(response.body)
+            : response.body;
         client.assert(body && body.data && body.data.id, "response missing data.id");
         client.global.set("session_id", body.data.id);
         client.global.set("session_title", body.data.title || "");
     });
 %}
 
-### 2. 创建一个 permission 请求
+### 2. 设置 session 规则：让 bash 进入 pending
+###    PATCH /api/session/{id} 的 permissions 是 session 级 ruleset
+PATCH {{opencode_host}}/api/session/{{session_id}}
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "permissions": [
+    {"action": "bash", "resource": "*", "effect": "ask"}
+  ]
+}
+
+> {%
+    client.test("permission rule updated", function() {
+        client.assert(response.status === 204, "expected HTTP 204, got " + response.status);
+    });
+%}
+
+### 3. 发起 permission 请求
 # @name permission_create
 POST {{opencode_host}}/api/session/{{session_id}}/permission
 Authorization: {{opencode_auth}}
@@ -36,30 +63,66 @@ Content-Type: application/json
 
 {
   "action": "bash",
-  "resources": ["echo permission-test"],
+  "resources": ["echo permission-lifecycle"],
   "save": []
 }
 
-### 3. 列出 session 的 pending 请求
-# @name permission_list
-GET {{opencode_host}}/api/session/{{session_id}}/permission
-Authorization: {{opencode_auth}}
 > {%
-    client.test("status is 200", function() {
-        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+    client.test("permission requested", function() {
+        client.assert(
+            response.status === 200 || response.status === 201,
+            "expected HTTP 200/201, got " + response.status
+        );
+        var body = typeof response.body === "string"
+            ? JSON.parse(response.body)
+            : response.body;
+        client.assert(body && body.data && body.data.id, "response missing permission id");
+        client.global.set("permission_create_id", body.data.id);
+        client.global.set("permission_effect", body.data.effect || "");
     });
 %}
 
-### 4. 列出全局 pending 请求
-GET {{opencode_host}}/api/permission/request
+### 4. 列出 session 的 pending 请求，并保存第一条 requestID
+# @name permission_list
+GET {{opencode_host}}/api/session/{{session_id}}/permission
 Authorization: {{opencode_auth}}
 
-### 5. 取第一条 pending 请求
-GET {{opencode_host}}/api/session/{{session_id}}/permission/{{permission_list.response.body.$.data[0].id}}
+> {%
+    client.test("permission is pending", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+        var body = typeof response.body === "string"
+            ? JSON.parse(response.body)
+            : response.body;
+        client.assert(
+            body && body.data,
+            "response missing data"
+        );
+        client.assert(
+            body.data.length > 0,
+            "no pending permission (effect=" + client.global.get("permission_effect")
+                + "); adjust permission rules or trigger a real tool request"
+        );
+        client.global.set("permission_id", body.data[0].id);
+        client.global.set("permission_action", body.data[0].action || "");
+    });
+%}
+
+### 5. 读取这条 permission 的详情
+GET {{opencode_host}}/api/session/{{session_id}}/permission/{{permission_id}}
 Authorization: {{opencode_auth}}
 
-### 6. 批准一次 —— 成功 204
-POST {{opencode_host}}/api/session/{{session_id}}/permission/{{permission_list.response.body.$.data[0].id}}/reply
+> {%
+    client.test("permission readable", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+        var body = typeof response.body === "string"
+            ? JSON.parse(response.body)
+            : response.body;
+        client.assert(body && body.data && body.data.id, "response missing permission id");
+    });
+%}
+
+### 6. 只批准这一次 —— 成功 204
+POST {{opencode_host}}/api/session/{{session_id}}/permission/{{permission_id}}/reply
 Authorization: {{opencode_auth}}
 Content-Type: application/json
 
@@ -68,36 +131,72 @@ Content-Type: application/json
   "message": null
 }
 
-### 7. 再次查看 pending —— 应该已经减少/清空
+> {%
+    client.test("permission replied", function() {
+        client.assert(response.status === 204, "expected HTTP 204, got " + response.status);
+    });
+%}
+
+### 7. 再列 pending —— 应该已经清空
 GET {{opencode_host}}/api/session/{{session_id}}/permission
 Authorization: {{opencode_auth}}
 
-### 8. 已保存的权限规则
-GET {{opencode_host}}/api/permission/saved
+> {%
+    client.test("permission resolved", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+        var body = typeof response.body === "string"
+            ? JSON.parse(response.body)
+            : response.body;
+        client.assert(body && body.data, "response missing data");
+        client.assert(body.data.length === 0, "pending permission was not removed");
+    });
+%}
+
+### 8. 再取已处理的 permission —— 应该 404 PermissionNotFoundError
+GET {{opencode_host}}/api/session/{{session_id}}/permission/{{permission_id}}
 Authorization: {{opencode_auth}}
 
-### 9. 清理 session
+> {%
+    client.test("resolved permission is gone", function() {
+        client.assert(response.status === 404, "expected HTTP 404, got " + response.status);
+    });
+%}
+
+### 9. 清理 session —— 204
 DELETE {{opencode_host}}/api/session/{{session_id}}
 Authorization: {{opencode_auth}}
+
 > {%
-    client.test("status is 204", function() {
+    client.test("session deleted", function() {
         client.assert(response.status === 204, "expected HTTP 204, got " + response.status);
     });
 %}
 
 ###
-### 以下会写保存规则或改变审批状态，默认注释
+### 辅助查询，不属于主链路
+###
+
+### A. 全局 pending 请求
+GET {{opencode_host}}/api/permission/request
+Authorization: {{opencode_auth}}
+
+### B. 已保存的 permission 规则
+GET {{opencode_host}}/api/permission/saved
+Authorization: {{opencode_auth}}
+
+###
+### 其他决策路径，默认注释；取消注释前重新创建 session/permission
 ###
 
 # ### 拒绝并说明原因
-# POST {{opencode_host}}/api/session/{{session_id}}/permission/{{permission_list.response.body.$.data[0].id}}/reply
+# POST {{opencode_host}}/api/session/{{session_id}}/permission/{{permission_id}}/reply
 # Authorization: {{opencode_auth}}
 # Content-Type: application/json
 #
 # {"decision":"reject","message":"not allowed in this workspace"}
 
 # ### 永久允许（会写 saved permission）
-# POST {{opencode_host}}/api/session/{{session_id}}/permission/{{permission_list.response.body.$.data[0].id}}/reply
+# POST {{opencode_host}}/api/session/{{session_id}}/permission/{{permission_id}}/reply
 # Authorization: {{opencode_auth}}
 # Content-Type: application/json
 #

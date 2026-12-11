@@ -8,7 +8,184 @@
 
 ### Agent
 
-`GET /api/agent` 返回可用 agent；`GET /api/agent/{agentID}` 返回详情。agent 决定工具集、权限策略和提示词风格。创建 session 时通过 `agent` 字段选择。
+`GET /api/agent` 返回当前 location 下所有已注册 agent；`GET /api/agent/{agentID}` 返回单个 agent 详情。agent 决定工具集、权限策略和提示词风格；创建 session 时通过 `agent` 字段选择。
+
+#### 响应结构
+
+```json
+{
+  "location": {"directory": "/workspace"},
+  "data": [
+    {"id": "build", "name": "Build", "...": "..."},
+    {"id": "plan", "name": "Plan", "...": "..."}
+  ]
+}
+```
+
+- `location.directory`：本次查询实际使用的目录；不传 `location[directory]` 时使用服务默认目录；
+- `data`：`Agent.Info[]`，没有分页；
+- 顺序不代表优先级，按 `id` 查找；
+- 列表会随配置/插件变化，收到 `agent.updated` 后重新拉取。
+
+#### Agent.Info 字段
+
+| 字段 | 必填 | 含义 |
+|---|---|---|
+| `id` | 是 | 稳定标识，创建 session 时传 `"agent": "build"` |
+| `name` | 是 | 展示名称，可能变化，不要当主键 |
+| `request` | 是 | provider 请求覆盖：`settings/headers/body` |
+| `mode` | 是 | `primary` / `subagent` / `all` |
+| `hidden` | 是 | 是否内部 agent，不应出现在普通选择器 |
+| `permissions` | 是 | `Permission.Rule[]` 权限规则表 |
+| `model` | 否 | `{providerID,id,variant?}`；缺省使用默认模型 |
+| `system` | 否 | agent 的系统提示词 |
+| `instructions` | 否 | 字符串，或 `{selected,unselected}` |
+| `description` | 否 | 给用户看的说明 |
+| `color` | 否 | UI 颜色标识 |
+| `steps` | 否 | 最大步数/轮数限制 |
+
+#### request
+
+```json
+"request": {
+  "settings": {},
+  "headers": {},
+  "body": {}
+}
+```
+
+这是该 agent 对 provider 请求的覆盖项，通常为空；可能包含 provider 相关配置。展示时不要假设一定为空。
+
+#### instructions
+
+两种形态：
+
+```json
+"instructions": "普通字符串"
+```
+
+```json
+"instructions": {
+  "selected": "进入该 agent 时使用的提示",
+  "unselected": "离开该 agent 时使用的提示"
+}
+```
+
+例如 `plan` agent 用 `selected` 进入 Plan 模式，用 `unselected` 在切走时解除限制。
+
+#### mode
+
+| 值 | 含义 |
+|---|---|
+| `primary` | 可直接作为主 session agent |
+| `subagent` | 主要供其他 agent 派生/委派 |
+| `all` | 两种场景都可用 |
+
+#### permissions
+
+```json
+"permissions": [
+  {"action": "*", "resource": "*", "effect": "allow"},
+  {"action": "read", "resource": "*.env", "effect": "ask"},
+  {"action": "edit", "resource": "*", "effect": "deny"}
+]
+```
+
+| 字段 | 含义 |
+|---|---|
+| `action` | 工具/动作，例如 `read`、`edit`、`bash`、`question` |
+| `resource` | 资源/路径/命令模式，支持 `*` 通配 |
+| `effect` | `allow` / `deny` / `ask` |
+
+规则按顺序叠加，后面的规则可覆盖前面的默认值。例如：
+
+```json
+[
+  {"action": "*", "resource": "*", "effect": "allow"},
+  {"action": "read", "resource": "*.env", "effect": "ask"}
+]
+```
+
+整体允许，但读取 `.env` 需要审批。
+
+Plan agent 的规则则是：
+
+```json
+[
+  {"action": "*", "resource": "*", "effect": "allow"},
+  {"action": "edit", "resource": "*", "effect": "deny"},
+  {"action": "edit", "resource": "/home/jack/.opencode/plan/*", "effect": "allow"}
+]
+```
+
+大多数操作允许，但编辑默认拒绝，只允许写 plan 目录。
+
+`permissions` 是 agent 级默认规则，不是当前 session 的最终审批状态；实际执行仍可能触发 permission 请求。
+
+#### 真实 agent 示例
+
+`build`：默认主 agent，用于实际修改代码。
+
+```json
+{
+  "id": "build",
+  "name": "Build",
+  "description": "The default agent. Executes tools based on configured permissions.",
+  "mode": "primary",
+  "hidden": false,
+  "permissions": [
+    {"action": "*", "resource": "*", "effect": "allow"},
+    {"action": "read", "resource": "*.env", "effect": "ask"}
+  ]
+}
+```
+
+`plan`：只读规划 agent，默认禁止编辑，只允许写 plan 目录。
+
+```json
+{
+  "id": "plan",
+  "name": "Plan",
+  "mode": "primary",
+  "hidden": false,
+  "instructions": {
+    "selected": "You are in Plan mode...",
+    "unselected": "You are no longer the Plan agent..."
+  }
+}
+```
+
+`explore`：代码搜索子 agent。
+
+```json
+{
+  "id": "explore",
+  "name": "Explore",
+  "mode": "subagent",
+  "system": "You are a file search specialist..."
+}
+```
+
+`compaction`、`title`、`summary`：内部 agent。
+
+```json
+{"id": "compaction", "hidden": true}
+{"id": "title", "hidden": true}
+{"id": "summary", "hidden": true}
+```
+
+#### 使用方式
+
+- UI 选择器：过滤 `hidden=false`，通常只展示 `mode=primary` 或 `all`；
+- 创建 session：`{"agent":"build"}`，值来自 `data[].id`；
+- 检查能力：读 `description`、`model`、`permissions`；
+- 不要在客户端硬编码 agent 列表，配置可能增加/删除 agent。
+
+#### 错误
+
+- 401：Basic 认证失败；
+- 404 `LocationNotFoundError`：`location[directory]` 不存在或不可用；
+- 400 `InvalidRequestError`：location 参数格式错误。
 
 ### Model / Provider
 
@@ -30,6 +207,267 @@
 | `/api/websearch` | web 搜索；`/provider` 查看可用 provider |
 
 目录接口主要给 UI 做选择器，不直接执行任务。
+
+### Web Search
+
+Web 搜索分两步：先发现 provider，再用 `providerID` 发起查询。
+
+```http
+GET /api/websearch/provider
+```
+
+```json
+{
+  "location": {"directory": "/workspace"},
+  "data": [
+    {"id": "exa", "name": "Exa"},
+    {"id": "tavily", "name": "Tavily"}
+  ]
+}
+```
+
+搜索：
+
+```http
+POST /api/websearch
+Content-Type: application/json
+
+{
+  "query": "opencode serve API",
+  "providerID": "exa"
+}
+```
+
+响应：
+
+```json
+{
+  "location": {"directory": "/workspace"},
+  "data": {
+    "providerID": "exa",
+    "results": [
+      {
+        "url": "https://...",
+        "title": "...",
+        "content": "...",
+        "time": {"published": 1760000000000}
+      }
+    ]
+  }
+}
+```
+
+重要：OpenAPI 里 `providerID` 标为可选，但 **v2.5.1 实测会要求它**。不传时返回：
+
+```json
+{
+  "_tag": "InvalidRequestError",
+  "message": "Web search provider is required",
+  "kind": "websearch_provider_required",
+  "field": "providerID"
+}
+```
+
+因此测试顺序必须是：
+
+1. `GET /api/websearch/provider`，取 `data[0].id`；
+2. `POST /api/websearch`，body 带 `providerID`；
+3. 如果 provider 列表为空，说明当前环境没有配置搜索 provider，不能硬编码一个 ID。
+
+`providerID` 不要写死；不同环境、插件和配置可能不同。
+
+### Form
+
+`form` 不是 HTML 的 `<form>` 标签，也不是 permission 审批。它是 OpenCode 的**结构化提问/收集输入**机制：
+
+> agent 需要用户补充结构化信息时，创建一个 form；UI 渲染字段，用户填写后 reply；agent 拿到答案继续执行。
+
+| | Permission | Form |
+|---|---|---|
+| 目的 | 询问“允不允许执行” | 询问“具体要什么/选哪个” |
+| 回答 | `allow` / `deny` / `ask` | 任意结构化答案 |
+| 典型场景 | 是否允许 `rm -rf` | 选环境、选分支、填参数 |
+| 结果 | 决定工具是否执行 | 把数据交给 agent |
+
+#### 接口
+
+| 接口 | 作用 |
+|---|---|
+| `GET /api/form` | 列出当前 location 的 pending form |
+| `GET /api/session/{id}/form` | 列出某个 session 的 form |
+| `POST /api/session/{id}/form` | 创建 form |
+| `GET /api/session/{id}/form/{formID}` | 读取 form 和当前状态 |
+| `POST /api/session/{id}/form/{formID}/reply` | 提交答案 |
+| `DELETE /api/session/{id}/form/{formID}` | 取消 form |
+
+#### 创建示例
+
+```http
+POST /api/session/{{sessionID}}/form
+Content-Type: application/json
+
+{
+  "title": "Deploy configuration",
+  "fields": [
+    {
+      "key": "environment",
+      "type": "string",
+      "title": "Environment",
+      "required": true,
+      "options": [
+        {"value": "staging", "label": "Staging"},
+        {"value": "prod", "label": "Production"}
+      ]
+    }
+  ]
+}
+```
+
+`title` 和 `fields` 必填；`id` 可省略，服务端生成 `form_...`。创建后状态是 `pending`。
+
+#### Form.Info
+
+```json
+{
+  "id": "form_...",
+  "sessionID": "ses_...",
+  "title": "Deploy configuration",
+  "metadata": {},
+  "fields": [
+    {
+      "key": "environment",
+      "type": "string",
+      "title": "Environment",
+      "required": true,
+      "options": [
+        {"value": "staging", "label": "Staging"},
+        {"value": "prod", "label": "Production"}
+      ]
+    },
+    {
+      "key": "replicas",
+      "type": "integer",
+      "title": "Replicas",
+      "minimum": 1,
+      "maximum": 10,
+      "default": 2
+    }
+  ]
+}
+```
+
+- `id`：form ID；
+- `sessionID`：所属 session；
+- `title`：表单标题；
+- `metadata`：业务自定义元数据，不参与字段校验；
+- `fields`：字段数组，至少一个。
+
+#### 字段类型
+
+| type | 值类型 | 说明 |
+|---|---|---|
+| `string` | string | 文本；支持 email/uri/date/date-time、正则、长度 |
+| `number` | number | 浮点数 |
+| `integer` | integer | 整数 |
+| `boolean` | boolean | 开关 |
+| `multiselect` | string[] | 多选，必须有 options |
+| `external` | — | 外部 URL/widget，不是普通输入 |
+
+公共字段：
+
+```json
+{
+  "key": "branch",
+  "type": "string",
+  "title": "Branch",
+  "description": "Target branch",
+  "required": true,
+  "hidden": false,
+  "default": "main",
+  "placeholder": "main",
+  "options": [],
+  "when": [],
+  "custom": false
+}
+```
+
+- `key`：答案里的 JSON key；
+- `required`：是否必填；
+- `hidden`：是否隐藏；
+- `default`：默认值；
+- `options`：下拉/多选项，元素是 `{value,label,description?}`；
+- `custom`：是否允许用户输入选项之外的值；
+- `when`：条件显示，例如只有 `environment=prod` 才显示 `replicas`。
+
+```json
+{
+  "key": "replicas",
+  "type": "integer",
+  "when": [
+    {"key": "environment", "op": "eq", "value": "prod"}
+  ]
+}
+```
+
+#### 回答
+
+```http
+POST /api/session/{id}/form/{formID}/reply
+Content-Type: application/json
+
+{
+  "answer": {
+    "environment": "staging",
+    "replicas": 3,
+    "confirm": true
+  }
+}
+```
+
+- 成功返回 `204`；
+- 答案 key 必须对应字段 `key`；
+- 值的类型由字段 type 决定；
+- 必填字段缺失、类型错误或选项非法会返回 `400`；
+- form 已处理/过期返回 `404` 或 `409`。
+
+#### 状态
+
+`GET /api/session/{id}/form/{formID}` 返回 `Form.Detail`：
+
+```json
+{
+  "id": "form_...",
+  "title": "...",
+  "fields": [
+    {"key": "environment", "type": "string"}
+  ],
+  "state": {"status": "pending"}
+}
+```
+
+| status | 含义 |
+|---|---|
+| `pending` | 等待回答 |
+| `answered` | 已回答，带 `answer` |
+| `cancelled` | 已取消，可带 `message` |
+
+#### 使用场景
+
+- agent 缺少参数：目标环境、分支、版本号；
+- 需要用户选择方案：A/B/C；
+- 多步骤向导：先选服务，再填副本数；
+- 危险操作前收集确认信息；
+- 前端渲染动态表单，而不是硬编码字段。
+
+#### 注意事项
+
+- form 是 schema 驱动的，UI 端不要假设字段固定；
+- 客户端和服务端都应校验类型/必填/选项；
+- `metadata` 可能包含业务信息，不要放 secret；
+- `external` 字段的 URL 可能是外部页面，展示前要确认可信；
+- form 被取消后不要再提交 answer；
+- 真实 agent 通常通过内部 question 工具创建 form，手工 `POST` 主要用于测试或自定义 UI。
+
 
 ## 集成
 
