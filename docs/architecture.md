@@ -18,7 +18,7 @@
 | [`devpulse-plugin/bash`](devpulse-plugin/bash/architecture.md) | Bash 执行插件：进程执行、Daemon 管理、环境采集与 `TaskHistory` 接缝 |
 | [`devpulse-storage`](design/relational-storage.md) | 运行状态的关系型存储、schema 迁移与复用索引 |
 | [`devpulse-execution`](devpulse-execution/architecture.md) | 执行内核：配置解析、计划、指纹、运行编排与运行记录 |
-| [`devpulse-opencode`](devpulse-opencode/architecture.md) | opencode 桥接：append-only 文件通道、宿主/sandbox 角色与 opencode HTTP 客户端（含审查意见） |
+| [`devpulse-opencode`](devpulse-opencode/architecture.md) | opencode 桥接：append-only 文件通道、宿主/sandbox 角色与 opencode HTTP 客户端；另见[审查意见](devpulse-opencode/review.md) |
 | [`devpulse-server`](devpulse-server/architecture.md) | 本地服务端：回环 HTTP、JAX-RS + Jackson、工作流文件与健康/环境端点 |
 | [`devpulse-cli`](devpulse-cli/architecture.md) | 统一 CLI：入口装配、workflow 命令与呈现 |
 | [`devpulse-dist`](devpulse-dist/architecture.md) | devpulse 归档、校验与安装 |
@@ -60,7 +60,7 @@ The former monolithic architecture document has been split by Maven module; this
 | [`devpulse-plugin/bash`](devpulse-plugin/bash/architecture.md) | Bash execution plugin: process execution, daemons, environment collection, and the `TaskHistory` seam |
 | [`devpulse-storage`](design/relational-storage.md) | Relational run state, schema migrations, and the reuse index |
 | [`devpulse-execution`](devpulse-execution/architecture.md) | Execution kernel: configuration, plan, fingerprints, run orchestration, and run records |
-| [`devpulse-opencode`](devpulse-opencode/architecture.md) | opencode bridge: append-only file channel, host/sandbox roles, and the opencode HTTP client (with review findings) |
+| [`devpulse-opencode`](devpulse-opencode/architecture.md) | opencode bridge: append-only file channel, host/sandbox roles, and the opencode HTTP client; see also the [review](devpulse-opencode/review.md) |
 | [`devpulse-server`](devpulse-server/architecture.md) | Local server: loopback HTTP, JAX-RS + Jackson, workflow files, health and environment endpoints |
 | [`devpulse-cli`](devpulse-cli/architecture.md) | Unified CLI: entry assembly, workflow commands, and presentation |
 | [`devpulse-dist`](devpulse-dist/architecture.md) | devpulse archive, checksums, and installation |
