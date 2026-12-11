@@ -8,7 +8,7 @@
 `opencode serve` 默认只监听 loopback。显式指定端口：
 
 ```bash
-OPENCODE_PASSWORD=secret opencode serve --hostname 127.0.0.1 --port 4096
+OPENCODE_PASSWORD='<your-password>' opencode serve --hostname 127.0.0.1 --port 4096
 ```
 
 Base URL 之后所有路径以 `/api` 开头；`/auth/connect/{code}` 是例外。

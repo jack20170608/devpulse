@@ -1,0 +1,91 @@
+### OpenCode V2 — Platform / Experimental
+###
+### 这些是实验接口，不同 opencode build 可能缺字段或返回 404/405。
+### 默认只读；生成、push、space、secret、automation 写操作全部注释。
+
+### 1. Automation 列表
+GET {{opencode_host}}/api/experimental/automation
+Authorization: {{opencode_auth}}
+> {%
+    client.test("status is 200", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+    });
+%}
+
+### 2. Artifacts 列表与 provider
+GET {{opencode_host}}/api/experimental/artifacts
+Authorization: {{opencode_auth}}
+
+GET {{opencode_host}}/api/experimental/artifacts/providers
+Authorization: {{opencode_auth}}
+
+### 3. Blob 列表
+GET {{opencode_host}}/api/experimental/blob
+Authorization: {{opencode_auth}}
+
+### 4. Machine 列表
+GET {{opencode_host}}/api/experimental/machine
+Authorization: {{opencode_auth}}
+
+### 5. Usage limits
+GET {{opencode_host}}/api/experimental/usage/limits
+Authorization: {{opencode_auth}}
+
+### 6. Feature flags
+GET {{opencode_host}}/api/experimental/flag
+Authorization: {{opencode_auth}}
+
+### 7. Voice models
+GET {{opencode_host}}/api/experimental/voice/models
+Authorization: {{opencode_auth}}
+
+### 8. Background jobs
+GET {{opencode_host}}/api/experimental/job
+Authorization: {{opencode_auth}}
+
+### 9. Environment secrets（只列名称，不返回值）
+GET {{opencode_host}}/api/experimental/secret
+Authorization: {{opencode_auth}}
+
+### 10. V1 migration 状态
+GET {{opencode_host}}/api/experimental/migration/v1
+Authorization: {{opencode_auth}}
+
+###
+### 有副作用/费用的接口，默认注释
+###
+
+# ### 生成文本（会调用模型）
+# POST {{opencode_host}}/api/experimental/generate/text
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {"prompt":"Reply with OK"}
+
+# ### 创建 automation
+# POST {{opencode_host}}/api/experimental/automation
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {"name":"daily","cron":"0 9 * * *","prompt":"summarize"}
+
+# ### 暂停所有 push
+# PUT {{opencode_host}}/api/experimental/push/settings
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {"paused":true}
+
+# ### Space 同步（可能改变协作状态）
+# POST {{opencode_host}}/api/experimental/space/sync
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {}
+
+# ### 设置环境 secret
+# PUT {{opencode_host}}/api/experimental/secret
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {"name":"EXAMPLE","value":"replace-me"}

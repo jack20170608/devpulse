@@ -1,0 +1,37 @@
+### OpenCode V2 — 通用约定 / service & location
+###
+### 环境：http-client.env.json / http-client.private.env.json
+###   opencode_host      例如 http://127.0.0.1:4096
+###   opencode_auth      Basic base64("opencode:<password>")
+###   opencode_directory 要绑定的绝对目录
+###
+### 这组请求只读，不会启动模型或改文件。
+
+### 1. 服务信息 —— 确认版本、pid、监听地址和 capabilities
+GET {{opencode_host}}/api/info
+Authorization: {{opencode_auth}}
+> {%
+    client.test("status is 200", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+    });
+%}
+
+### 2. 当前 location —— 不传 directory 时使用服务默认目录
+GET {{opencode_host}}/api/location
+Authorization: {{opencode_auth}}
+
+### 3. 指定目录的 location —— location 是对象参数
+GET {{opencode_host}}/api/location?location[directory]={{opencode_directory}}
+Authorization: {{opencode_auth}}
+
+### 4. 只读配置
+GET {{opencode_host}}/api/config
+Authorization: {{opencode_auth}}
+
+### 5. 可用 shell
+GET {{opencode_host}}/api/config/shell
+Authorization: {{opencode_auth}}
+
+### 6. 认证失败示例 —— 注释掉，避免覆盖上面的成功结果
+# GET {{opencode_host}}/api/info
+# Authorization: Basic invalid

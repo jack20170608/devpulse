@@ -65,6 +65,10 @@ curl -N -u opencode:secret http://127.0.0.1:4096/api/event
 - 所有实验接口都标记为 `experimental`，字段可能变化，生产接入前应固定 OpenCode 版本。
 - 实时对话用 `/api/event`；`/api/experimental/session/{id}/log` 提供 durable log 和 `after` 水位，但在 v2.5.1 实测可能只返回 `log.synced` 标记，不能替代实时流。
 
+## HTTP Client 测试
+
+按功能分类的 IDEA `.http` 文件在[上一级目录](../README.md)，默认只读或 `resume:false`，副作用请求已注释。
+
 ## English
 
 This directory organizes the OpenCode V2 HTTP API by feature, generated from the official OpenAPI 3.1 document (171 paths, 212 operations, 612 schemas; OpenCode 2.5.1). Start with [conventions](01-conventions.md), then sessions, events and permissions. The [endpoint index](08-endpoint-index.md) contains every operation. Experimental routes may change; pin the OpenCode version before integrating.

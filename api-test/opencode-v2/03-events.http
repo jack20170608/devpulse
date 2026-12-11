@@ -1,0 +1,99 @@
+### OpenCode V2 — Events / durable log / context
+###
+### 实时事件推荐用 /api/event。IntelliJ HTTP Client 对长连接 SSE 支持不稳定，
+### 这里把 SSE 请求注释掉，旁边给出 curl；其余 durable/统计接口可直接执行。
+###
+### 先建一个 session，再投一条 resume:false 的消息，避免调用模型。
+
+### 1. 创建 session
+# @name event_session
+POST {{opencode_host}}/api/session
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "title": "event demo {{$timestamp}}",
+  "location": {"directory": "{{opencode_directory}}"}
+}
+
+### 2. 入队一条消息（不执行）
+POST {{opencode_host}}/api/session/{{event_session.response.body.$.data.id}}/prompt
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "text": "event demo",
+  "resume": false
+}
+
+### 3. 实时全局事件流 —— IDE 可能一直等待，建议用下面的 curl
+# GET {{opencode_host}}/api/event
+# Authorization: {{opencode_auth}}
+# Accept: text/event-stream
+
+### 3a. 等 5 秒实时事件（终端执行）
+# curl -N --max-time 5 -u opencode:<password> {{opencode_host}}/api/event
+
+### 4. durable session log —— after 是排他序号
+GET {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/log?after=0&follow=false
+Authorization: {{opencode_auth}}
+> {%
+    client.test("status is 200", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+    });
+%}
+
+### 5. 等待 session 空闲（空闲时立即 204）
+POST {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/wait
+Authorization: {{opencode_auth}}
+> {%
+    client.test("status is 204", function() {
+        client.assert(response.status === 204, "expected HTTP 204, got " + response.status);
+    });
+%}
+
+### 6. session 统计
+GET {{opencode_host}}/api/experimental/session/stats
+Authorization: {{opencode_auth}}
+
+### 7. 导出 transcript
+GET {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/export?sanitize=true
+Authorization: {{opencode_auth}}
+
+### 8. 上下文 token 使用
+GET {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/context/usage
+Authorization: {{opencode_auth}}
+
+### 9. 有序原始上下文
+GET {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/context/raw
+Authorization: {{opencode_auth}}
+
+### 10. 指令条目
+GET {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/instructions/entries
+Authorization: {{opencode_auth}}
+
+### 11. session 终端列表
+GET {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/terminal
+Authorization: {{opencode_auth}}
+
+### 12. 清理
+DELETE {{opencode_host}}/api/session/{{event_session.response.body.$.data.id}}
+Authorization: {{opencode_auth}}
+
+###
+### 以下有副作用或需要外部输入，默认注释
+###
+
+# ### 导入 transcript
+# POST {{opencode_host}}/api/experimental/session/import
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {"sessionID":"ses_example"}
+
+# ### 激活 skill
+# POST {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/skill
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {"name":"example"}

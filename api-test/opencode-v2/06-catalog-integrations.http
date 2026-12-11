@@ -1,0 +1,92 @@
+### OpenCode V2 — Catalog / Providers / Integrations
+###
+### 默认只读：agent、model、provider、project、command、skill、form、MCP、plugin、credential。
+
+### 1. Agent 列表
+GET {{opencode_host}}/api/agent
+Authorization: {{opencode_auth}}
+> {%
+    client.test("status is 200", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+    });
+%}
+
+### 2. Model 列表和默认 model
+GET {{opencode_host}}/api/model
+Authorization: {{opencode_auth}}
+
+GET {{opencode_host}}/api/model/default
+Authorization: {{opencode_auth}}
+
+### 3. Provider 列表
+GET {{opencode_host}}/api/provider
+Authorization: {{opencode_auth}}
+
+### 4. Project 列表
+GET {{opencode_host}}/api/project
+Authorization: {{opencode_auth}}
+
+### 5. Command / Skill / Form 目录
+GET {{opencode_host}}/api/command
+Authorization: {{opencode_auth}}
+
+GET {{opencode_host}}/api/skill
+Authorization: {{opencode_auth}}
+
+GET {{opencode_host}}/api/form
+Authorization: {{opencode_auth}}
+
+### 6. Web search provider
+GET {{opencode_host}}/api/websearch/provider
+Authorization: {{opencode_auth}}
+
+### 7. Integrations
+GET {{opencode_host}}/api/integration
+Authorization: {{opencode_auth}}
+
+### 8. MCP
+GET {{opencode_host}}/api/mcp
+Authorization: {{opencode_auth}}
+
+GET {{opencode_host}}/api/mcp/resource
+Authorization: {{opencode_auth}}
+
+### 9. Plugins
+GET {{opencode_host}}/api/plugin
+Authorization: {{opencode_auth}}
+
+### 10. Credentials（只列元数据，不返回 secret）
+GET {{opencode_host}}/api/credential
+Authorization: {{opencode_auth}}
+
+###
+### 有外部网络 / 写操作，默认注释
+###
+
+# ### Web 搜索（可能产生网络调用）
+# POST {{opencode_host}}/api/websearch
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {"query":"opencode serve API"}
+
+# ### 检查插件更新
+# POST {{opencode_host}}/api/plugin/check
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {}
+
+# ### 运行时添加 MCP server
+# PUT {{opencode_host}}/api/experimental/mcp/example
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {"type":"local","command":"npx","args":["-y","@modelcontextprotocol/server-everything"]}
+
+# ### 创建 credential（字段见 Credential.CreateInput）
+# POST {{opencode_host}}/api/credential
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {"name":"example","type":"apiKey","value":"replace-me"}

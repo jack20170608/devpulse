@@ -1,0 +1,99 @@
+### OpenCode V2 — Files / PTY / Shell / VCS
+###
+### 默认只做读操作和可清理的本地进程。PTY/Shell 创建后会 DELETE 清理。
+### Windows sandbox 请把 "bash" 换成实际可用的 shell。
+
+### 1. 列出 opencode_directory
+GET {{opencode_host}}/api/fs/list?location[directory]={{opencode_directory}}
+Authorization: {{opencode_auth}}
+> {%
+    client.test("status is 200", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+    });
+%}
+
+### 2. 查找文件
+GET {{opencode_host}}/api/fs/find?location[directory]={{opencode_directory}}&query=README&limit=10
+Authorization: {{opencode_auth}}
+
+### 3. 读取文件（路径相对于 location）
+GET {{opencode_host}}/api/fs/read/readme.MD?location[directory]={{opencode_directory}}
+Authorization: {{opencode_auth}}
+
+### 4. 列出 PTY
+GET {{opencode_host}}/api/pty
+Authorization: {{opencode_auth}}
+
+### 5. 创建 PTY（bash）
+# @name pty_create
+POST {{opencode_host}}/api/pty
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "command": "bash",
+  "args": [],
+  "cwd": "{{opencode_directory}}",
+  "title": "http-client pty"
+}
+
+### 6. 创建 PTY WebSocket token
+POST {{opencode_host}}/api/pty/{{pty_create.response.body.$.data.id}}/connect-token
+Authorization: {{opencode_auth}}
+
+### 7. 删除 PTY
+DELETE {{opencode_host}}/api/pty/{{pty_create.response.body.$.data.id}}
+Authorization: {{opencode_auth}}
+> {%
+    client.test("status is 204", function() {
+        client.assert(response.status === 204, "expected HTTP 204, got " + response.status);
+    });
+%}
+
+### 8. 创建 shell 命令
+# @name shell_create
+POST {{opencode_host}}/api/shell
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "command": "echo hello from http-client",
+  "cwd": "{{opencode_directory}}",
+  "timeout": 10
+}
+
+### 9. 读取 shell 输出
+GET {{opencode_host}}/api/shell/{{shell_create.response.body.$.data.id}}/output
+Authorization: {{opencode_auth}}
+> {%
+    client.test("status is 200", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+    });
+%}
+
+### 10. 删除 shell
+DELETE {{opencode_host}}/api/shell/{{shell_create.response.body.$.data.id}}
+Authorization: {{opencode_auth}}
+
+### 11. VCS 状态
+GET {{opencode_host}}/api/vcs/status?location[directory]={{opencode_directory}}
+Authorization: {{opencode_auth}}
+
+### 12. VCS working diff
+GET {{opencode_host}}/api/vcs/diff?location[directory]={{opencode_directory}}&mode=working
+Authorization: {{opencode_auth}}
+
+### 13. worktree 列表
+GET {{opencode_host}}/api/worktree?location[directory]={{opencode_directory}}
+Authorization: {{opencode_auth}}
+
+###
+### 写操作默认注释
+###
+
+# ### 写文件（application/octet-stream）
+# POST {{opencode_host}}/api/experimental/fs/write?location[directory]={{opencode_directory}}&path=notes.txt
+# Authorization: {{opencode_auth}}
+# Content-Type: application/octet-stream
+#
+# hello

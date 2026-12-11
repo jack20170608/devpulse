@@ -1,0 +1,100 @@
+### OpenCode V2 — Sessions 与消息
+###
+### 安全默认：prompt 使用 "resume": false，只入队，不调用模型、不烧 token。
+### 需要真实执行时，把第 6 步的 "resume": false 去掉。
+###
+### 每个 @name 请求都可单独运行；带 response.body 引用的请求按顺序运行。
+
+### 1. 创建 session —— 绑定到 opencode_directory
+# @name create_session
+POST {{opencode_host}}/api/session
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "title": "http-client demo {{$timestamp}}",
+  "location": {"directory": "{{opencode_directory}}"}
+}
+
+### 2. 读回 session
+GET {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}
+Authorization: {{opencode_auth}}
+
+### 3. 列出 sessions（分页）
+GET {{opencode_host}}/api/session?limit=10&order=desc
+Authorization: {{opencode_auth}}
+
+### 4. 当前活跃 session
+GET {{opencode_host}}/api/session/active
+Authorization: {{opencode_auth}}
+
+### 5. 入队一条消息 —— resume:false 只进 inbox
+POST {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}/prompt
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "text": "hello from an .http file",
+  "resume": false
+}
+
+### 6. 看 inbox —— 应该能看到刚入队的消息
+GET {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}/inbox
+Authorization: {{opencode_auth}}
+
+### 7. 看消息历史 —— agent 没跑，通常 data 为空
+GET {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}/message?limit=10
+Authorization: {{opencode_auth}}
+
+### 8. 改标题 —— 204 无响应体
+PATCH {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "title": "renamed by http-client"
+}
+
+### 9. 确认标题
+GET {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}
+Authorization: {{opencode_auth}}
+
+### 10. 中断（空闲时 no-op；运行中才有意义）
+POST {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}/interrupt?resume=false
+Authorization: {{opencode_auth}}
+
+### 11. 清理 —— 204
+DELETE {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}
+Authorization: {{opencode_auth}}
+> {%
+    client.test("status is 204", function() {
+        client.assert(response.status === 204, "expected HTTP 204, got " + response.status);
+    });
+%}
+
+###
+### 以下会创建额外 session 或真实执行，默认注释
+###
+
+# ### 12. fork 当前 session
+# POST {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}/fork
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {}
+
+# ### 13. 真实执行 prompt —— 会调用模型并产生费用
+# POST {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}/prompt
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {
+#   "text": "用一句话介绍你自己"
+# }
+
+# ### 14. 压缩历史
+# POST {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}/compact
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {}

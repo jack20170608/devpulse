@@ -1,0 +1,93 @@
+### OpenCode V2 — Permissions 审批
+###
+### 真实 agent 的 permission 通常由模型调用工具触发；本文件先手工创建请求，
+### 再列出 pending 队列并回复，用于验证审批链路。
+###
+### 注意：permission create 的响应是 { data: { id, effect } }，
+### effect=ask 时才会出现在 pending 列表；如果被规则自动 allow/deny，列表为空。
+
+### 1. 创建 session
+# @name perm_session
+POST {{opencode_host}}/api/session
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "title": "permission demo {{$timestamp}}",
+  "location": {"directory": "{{opencode_directory}}"}
+}
+
+### 2. 创建一个 permission 请求
+# @name permission_create
+POST {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}/permission
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "action": "bash",
+  "resources": ["echo permission-test"],
+  "save": []
+}
+
+### 3. 列出 session 的 pending 请求
+# @name permission_list
+GET {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}/permission
+Authorization: {{opencode_auth}}
+> {%
+    client.test("status is 200", function() {
+        client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
+    });
+%}
+
+### 4. 列出全局 pending 请求
+GET {{opencode_host}}/api/permission/request
+Authorization: {{opencode_auth}}
+
+### 5. 取第一条 pending 请求
+GET {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}/permission/{{permission_list.response.body.$.data[0].id}}
+Authorization: {{opencode_auth}}
+
+### 6. 批准一次 —— 成功 204
+POST {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}/permission/{{permission_list.response.body.$.data[0].id}}/reply
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "decision": "once",
+  "message": null
+}
+
+### 7. 再次查看 pending —— 应该已经减少/清空
+GET {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}/permission
+Authorization: {{opencode_auth}}
+
+### 8. 已保存的权限规则
+GET {{opencode_host}}/api/permission/saved
+Authorization: {{opencode_auth}}
+
+### 9. 清理 session
+DELETE {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}
+Authorization: {{opencode_auth}}
+> {%
+    client.test("status is 204", function() {
+        client.assert(response.status === 204, "expected HTTP 204, got " + response.status);
+    });
+%}
+
+###
+### 以下会写保存规则或改变审批状态，默认注释
+###
+
+# ### 拒绝并说明原因
+# POST {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}/permission/{{permission_list.response.body.$.data[0].id}}/reply
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {"decision":"reject","message":"not allowed in this workspace"}
+
+# ### 永久允许（会写 saved permission）
+# POST {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}/permission/{{permission_list.response.body.$.data[0].id}}/reply
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {"decision":"always"}
