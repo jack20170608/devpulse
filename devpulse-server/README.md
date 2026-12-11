@@ -65,9 +65,9 @@ devpulse opencode sandbox --root /shared/devpulse-bridge --channel ch-demo
 devpulse opencode mode bridge
 ```
 
-`DEVPULSE_OPENCODE_URL` 和 `DEVPULSE_OPENCODE_PASSWORD` 配置 direct/shim 的 opencode 地址与
-HTTP Basic 密码。`bridge` 模式要求一个 channel 只有一个 host 和一个 sandbox shim 写；投递语义为
-at-least-once。详见 [devpulse-opencode/README.md](../devpulse-opencode/README.md)。
+`DEVPULSE_OPENCODE_URL` 和 `DEVPULSE_OPENCODE_PASSWORD` 配置 direct 模式的 opencode 地址与
+HTTP Basic 密码。`bridge` 模式要求一个 channel 只有一个 host 和一个 sandbox shim 写；命令可能重放，
+并且过期后不再执行。详见 [devpulse-opencode/README.md](../devpulse-opencode/README.md)。
 
 点击或添加工作区会打开 **Workflows**，先列出该目录 `.workflow/` 下的 `.yaml` 文件，
 再单独显示个人工作流。点击文件后才校验并显示任务数、依赖图和只读 YAML；无效文件只在自己的
@@ -219,9 +219,9 @@ devpulse opencode sandbox --root /shared/devpulse-bridge --channel ch-demo
 devpulse opencode mode bridge
 ```
 
-`DEVPULSE_OPENCODE_URL` and `DEVPULSE_OPENCODE_PASSWORD` configure the opencode address and
-HTTP Basic password. In bridge mode one host and one sandbox shim own a channel; delivery is
-at-least-once. See [devpulse-opencode/README.md](../devpulse-opencode/README.md).
+`DEVPULSE_OPENCODE_URL` and `DEVPULSE_OPENCODE_PASSWORD` configure the direct-mode opencode address
+and HTTP Basic password. In bridge mode one host and one sandbox shim own a channel; commands may
+replay and are not dispatched after they expire. See [devpulse-opencode/README.md](../devpulse-opencode/README.md).
 
 Selecting or adding a workspace opens **Workflows**. The page lists `.yaml` files from
 its `.workflow/` directory first and personal workflows separately. Selecting a file

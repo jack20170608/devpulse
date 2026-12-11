@@ -12,6 +12,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -104,13 +105,12 @@ public final class OpencodeService implements AutoCloseable {
                 request.channel() == null || request.channel().isBlank()
                         ? "ch-" + UUID.randomUUID()
                         : request.channel();
-        if (sessions.containsKey(id)) {
+        SessionState state = new SessionState(id, request.title(), mode);
+        if (sessions.putIfAbsent(id, state) != null) {
             throw new IllegalArgumentException("opencode channel already exists: " + id);
         }
-        SessionState state = new SessionState(id, request.title(), mode);
-        sessions.put(id, state);
         try {
-            if (mode == OpencodeConfig.Mode.DIRECT) {
+            if (state.mode == OpencodeConfig.Mode.DIRECT) {
                 var api = direct();
                 var info = api.createSession(request.title(), request.directory());
                 state.opencodeId = info.id();
@@ -123,13 +123,23 @@ public final class OpencodeService implements AutoCloseable {
                 startBridgePoller(state);
             }
             return state.view();
-        } catch (IOException | InterruptedException exception) {
+        } catch (IOException | InterruptedException | RuntimeException exception) {
             if (exception instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
             lastError = exception.getMessage();
-            sessions.remove(id);
             state.stop();
+            if (state.bridge != null) {
+                try {
+                    state.bridge.close();
+                } catch (IOException failure) {
+                    exception.addSuppressed(failure);
+                }
+            }
+            sessions.remove(id, state);
+            if (exception instanceof RuntimeException runtime) {
+                throw runtime;
+            }
             throw new IllegalStateException(
                     "Could not create the opencode session: " + exception.getMessage(), exception);
         }
@@ -193,10 +203,10 @@ public final class OpencodeService implements AutoCloseable {
             if (state.mode == OpencodeConfig.Mode.DIRECT) {
                 state.direct.replyPermission(
                         state.opencodeId, requestId, request.decision(), request.message());
+                state.completePermission(requestId);
             } else {
                 state.bridge.replyPermission(requestId, request.decision(), request.message());
             }
-            state.permissions.remove(requestId);
         } catch (IOException | InterruptedException exception) {
             if (exception instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
@@ -237,20 +247,15 @@ public final class OpencodeService implements AutoCloseable {
     }
 
     private void followDirect(SessionState state) {
-        AtomicLong after = new AtomicLong();
         while (state.running.get() && !closed.get()) {
             try {
                 state.direct.follow(
                         state.opencodeId,
-                        after.get(),
+                        () -> refreshPermissions(state),
                         sse -> {
                             JsonNode event = parse(sse.data());
                             if (event == null) {
                                 return;
-                            }
-                            long seq = event.path("durable").path("seq").asLong(0);
-                            if (seq > after.get()) {
-                                after.set(seq);
                             }
                             state.append(event, sse.event());
                         },
@@ -274,22 +279,31 @@ public final class OpencodeService implements AutoCloseable {
     }
 
     private void pollBridge(SessionState state) {
+        long processed = -1;
         while (state.running.get() && !closed.get()) {
             try {
                 FileBridgeChannel.Batch batch = state.bridge.receive();
-                for (BridgeEnvelope envelope : batch.envelopes()) {
+                for (var delivery : batch.deliveries()) {
+                    if (delivery.seq() <= processed) {
+                        continue;
+                    }
+                    BridgeEnvelope envelope = delivery.envelope();
                     if ("opencode.event".equals(envelope.kind())) {
                         state.append(envelope.data(), "opencode");
+                    } else if ("permission.snapshot".equals(envelope.kind())) {
+                        state.replacePermissions(envelope.data());
                     } else if ("permission.result".equals(envelope.kind())) {
-                        state.permissions.remove(envelope.data().path("requestID").asText(""));
+                        state.completePermission(envelope.data().path("requestID").asText(""));
                     } else if ("bridge.error".equals(envelope.kind())) {
                         state.append(
                                 JsonNodeFactory.instance
                                         .objectNode()
                                         .put("type", "bridge.error")
+                                        .put("replyTo", envelope.replyTo())
                                         .set("data", envelope.data()),
                                 "bridge.error");
                     }
+                    processed = delivery.seq();
                 }
                 state.bridge.commit(batch);
             } catch (IOException exception) {
@@ -393,8 +407,7 @@ public final class OpencodeService implements AutoCloseable {
                 JsonNode data = event.path("data");
                 put(data);
             } else if ("permission.replied".equals(kind)) {
-                state = "RUNNING";
-                permissions.remove(event.path("data").path("requestID").asText(""));
+                completePermission(event.path("data").path("requestID").asText(""));
             }
         }
 
@@ -426,6 +439,33 @@ public final class OpencodeService implements AutoCloseable {
                             permission.source(),
                             permission.message(),
                             Instant.now().toEpochMilli()));
+        }
+
+        private synchronized void completePermission(String requestId) {
+            permissions.remove(requestId);
+            if (permissions.isEmpty() && "WAITING_PERMISSION".equals(state)) {
+                state = "RUNNING";
+            }
+        }
+
+        private synchronized void replacePermissions(JsonNode snapshot) {
+            if (!snapshot.isArray()) {
+                return;
+            }
+            var pending = new HashSet<String>();
+            for (JsonNode permission : snapshot) {
+                String id = permission.path("id").asText("");
+                if (!id.isBlank()) {
+                    put(permission);
+                    pending.add(id);
+                }
+            }
+            permissions.keySet().retainAll(pending);
+            if (!pending.isEmpty()) {
+                state = "WAITING_PERMISSION";
+            } else if ("WAITING_PERMISSION".equals(state)) {
+                state = "RUNNING";
+            }
         }
 
         private synchronized List<EventView> events(long after, int limit) {

@@ -1,11 +1,15 @@
 package io.github.devpulse.opencode.bridge;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
+import static io.github.devpulse.opencode.bridge.BridgeCodec.MAPPER;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.InetAddress;
+import java.net.ProxySelector;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -19,22 +23,17 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /** Direct HTTP client for the opencode serve API. */
 public final class DirectOpencodeApi implements OpencodeApi {
-    private static final JsonMapper MAPPER =
-            JsonMapper.builder()
-                    .changeDefaultPropertyInclusion(
-                            inclusion -> inclusion.withValueInclusion(JsonInclude.Include.NON_NULL))
-                    .build();
-
     private final URI base;
     private final String authorization;
     private final HttpClient client;
 
     public DirectOpencodeApi(URI base, String password) {
+        validateEndpoint(base);
         this.base =
                 base.toString().endsWith("/")
                         ? URI.create(base.toString().substring(0, base.toString().length() - 1))
@@ -44,11 +43,40 @@ public final class DirectOpencodeApi implements OpencodeApi {
                         + Base64.getEncoder()
                                 .encodeToString(
                                         ("opencode:" + password).getBytes(StandardCharsets.UTF_8));
-        this.client =
-                HttpClient.newBuilder()
-                        .connectTimeout(Duration.ofSeconds(5))
-                        .followRedirects(HttpClient.Redirect.NORMAL)
-                        .build();
+        var clientBuilder = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5));
+        if ("http".equalsIgnoreCase(base.getScheme())) {
+            clientBuilder.proxy(ProxySelector.of(null));
+        }
+        this.client = clientBuilder.build();
+    }
+
+    private static void validateEndpoint(URI uri) {
+        String scheme = uri.getScheme();
+        String host = uri.getHost();
+        if (host == null
+                || uri.getRawUserInfo() != null
+                || uri.getRawQuery() != null
+                || uri.getRawFragment() != null) {
+            throw new IllegalArgumentException("invalid opencode server URL");
+        }
+        if (!"https".equalsIgnoreCase(scheme)
+                && !("http".equalsIgnoreCase(scheme) && isLoopback(host))) {
+            throw new IllegalArgumentException("opencode requires HTTPS for non-loopback URLs");
+        }
+    }
+
+    private static boolean isLoopback(String host) {
+        if ("localhost".equalsIgnoreCase(host)) {
+            return true;
+        }
+        if (!host.matches("127(?:\\.[0-9]{1,3}){3}") && !host.startsWith("[")) {
+            return false;
+        }
+        try {
+            return InetAddress.getByName(host).isLoopbackAddress();
+        } catch (UnknownHostException invalidAddress) {
+            return false;
+        }
     }
 
     @Override
@@ -124,7 +152,10 @@ public final class DirectOpencodeApi implements OpencodeApi {
 
     @Override
     public void follow(
-            String sessionId, long after, Consumer<SseEvent> consumer, BooleanSupplier running)
+            String sessionId,
+            StreamReady ready,
+            Consumer<SseEvent> consumer,
+            BooleanSupplier running)
             throws IOException, InterruptedException {
         HttpRequest request =
                 HttpRequest.newBuilder(URI.create(base + "/api/event"))
@@ -134,14 +165,14 @@ public final class DirectOpencodeApi implements OpencodeApi {
                         .build();
         HttpResponse<InputStream> response =
                 client.send(request, HttpResponse.BodyHandlers.ofInputStream());
-        if (response.statusCode() / 100 != 2) {
-            String body = new String(response.body().readAllBytes(), StandardCharsets.UTF_8);
-            throw new IOException(
-                    "opencode event stream returned HTTP " + response.statusCode() + ": " + body);
-        }
         try (InputStream stream = response.body();
                 BufferedReader reader =
                         new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+            if (response.statusCode() / 100 != 2) {
+                throw new IOException(
+                        "opencode event stream returned HTTP " + response.statusCode());
+            }
+            ready.connected();
             String event = "message";
             StringBuilder data = new StringBuilder();
             String line;
@@ -171,15 +202,15 @@ public final class DirectOpencodeApi implements OpencodeApi {
 
     private static void emit(
             String sessionId, String event, String data, Consumer<SseEvent> consumer) {
+        JsonNode node;
         try {
-            JsonNode node = MAPPER.readTree(data);
-            String owner = node.path("data").path("sessionID").asText("");
-            if (!owner.isBlank() && !sessionId.equals(owner)) {
-                return;
-            }
+            node = MAPPER.readTree(data);
+        } catch (JacksonException invalid) {
+            return;
+        }
+        String owner = node.path("data").path("sessionID").asText("");
+        if (owner.isBlank() || sessionId.equals(owner)) {
             consumer.accept(new SseEvent(event, data));
-        } catch (Exception ignored) {
-            // A malformed event is not allowed to kill the stream.
         }
     }
 
@@ -191,7 +222,7 @@ public final class DirectOpencodeApi implements OpencodeApi {
                         .header("Accept", "application/json")
                         .timeout(Duration.ofSeconds(30));
         if (body == null) {
-            builder.GET();
+            builder.method(method, HttpRequest.BodyPublishers.noBody());
         } else {
             builder.header("Content-Type", "application/json")
                     .method(

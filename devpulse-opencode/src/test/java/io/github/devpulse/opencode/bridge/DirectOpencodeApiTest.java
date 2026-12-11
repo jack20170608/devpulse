@@ -1,11 +1,14 @@
 package io.github.devpulse.opencode.bridge;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -70,8 +73,7 @@ class DirectOpencodeApiTest {
         server.start();
         var api =
                 new DirectOpencodeApi(
-                        java.net.URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
-                        "secret");
+                        URI.create("http://127.0.0.1:" + server.getAddress().getPort()), "secret");
         assertThat(api.createSession("demo", "/workspace").id()).isEqualTo("ses-1");
         api.prompt("ses-1", "hello", List.of(), "steer");
         var permissions = api.permissions("ses-1");
@@ -80,8 +82,28 @@ class DirectOpencodeApiTest {
         api.replyPermission("ses-1", "per-1", "once", null);
 
         AtomicInteger events = new AtomicInteger();
-        api.follow("ses-1", 0, event -> events.incrementAndGet(), () -> events.get() == 0);
+        api.follow("ses-1", () -> {}, event -> events.incrementAndGet(), () -> events.get() == 0);
         assertThat(events.get()).isEqualTo(1);
+        var consumerFailure = new IllegalStateException("consumer failed");
+        assertSame(
+                consumerFailure,
+                assertThrows(
+                        IllegalStateException.class,
+                        () ->
+                                api.follow(
+                                        "ses-1",
+                                        () -> {},
+                                        event -> {
+                                            throw consumerFailure;
+                                        },
+                                        () -> true)));
+    }
+
+    @Test
+    void refusesPlainHttpToNonLoopback() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new DirectOpencodeApi(URI.create("http://example.invalid:4096"), "secret"));
     }
 
     private static void respond(HttpExchange exchange, int status, String body) throws IOException {

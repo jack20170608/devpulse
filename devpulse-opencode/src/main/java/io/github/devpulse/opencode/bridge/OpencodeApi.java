@@ -23,8 +23,17 @@ public interface OpencodeApi {
 
     JsonNode info() throws IOException, InterruptedException;
 
-    void follow(String sessionId, long after, Consumer<SseEvent> consumer, BooleanSupplier running)
+    void follow(
+            String sessionId,
+            StreamReady ready,
+            Consumer<SseEvent> consumer,
+            BooleanSupplier running)
             throws IOException, InterruptedException;
+
+    @FunctionalInterface
+    interface StreamReady {
+        void connected() throws IOException, InterruptedException;
+    }
 
     record SessionInfo(String id, String title) {}
 

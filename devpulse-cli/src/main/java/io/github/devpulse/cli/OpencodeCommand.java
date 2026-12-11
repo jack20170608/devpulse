@@ -12,6 +12,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -431,26 +432,11 @@ public final class OpencodeCommand implements Runnable {
                 description = "Local opencode serve URL.")
         private String url;
 
-        @Option(
-                names = "--password",
-                description = "opencode password; defaults to $OPENCODE_PASSWORD.")
-        private String password;
-
         @Override
         public Integer call() {
             try {
-                var args = new ArrayList<String>();
-                args.add("--root");
-                args.add(root);
-                args.add("--channel");
-                args.add(channel);
-                args.add("--opencode-url");
-                args.add(url);
-                if (password != null) {
-                    args.add("--password");
-                    args.add(password);
-                }
-                io.github.devpulse.opencode.bridge.SandboxShim.main(args.toArray(String[]::new));
+                io.github.devpulse.opencode.bridge.SandboxShim.run(
+                        Path.of(root), channel, URI.create(url));
                 return 0;
             } catch (Exception exception) {
                 return fail(exception);

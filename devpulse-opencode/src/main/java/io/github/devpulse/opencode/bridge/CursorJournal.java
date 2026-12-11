@@ -17,9 +17,11 @@ public final class CursorJournal implements AutoCloseable {
     private static final int MAGIC = 0x4442434A; // DBCJ
     private static final int BYTES = 32;
     private final FileChannel channel;
+    private LogPosition latest;
 
-    private CursorJournal(FileChannel channel) {
+    private CursorJournal(FileChannel channel, LogPosition latest) {
         this.channel = channel;
+        this.latest = latest;
     }
 
     public static CursorJournal open(Path file) throws IOException {
@@ -33,15 +35,21 @@ public final class CursorJournal implements AutoCloseable {
                         StandardOpenOption.CREATE,
                         StandardOpenOption.READ,
                         StandardOpenOption.WRITE);
-        Scan scan = scan(channel);
-        if (scan.validEnd() < channel.size()) {
+        try {
+            Scan scan = scan(channel);
             channel.truncate(scan.validEnd());
+            channel.position(scan.validEnd());
+            return new CursorJournal(channel, scan.latest());
+        } catch (IOException | RuntimeException exception) {
+            channel.close();
+            throw exception;
         }
-        channel.position(scan.validEnd());
-        return new CursorJournal(channel);
     }
 
     public synchronized void append(LogPosition position) throws IOException {
+        if (latest != null && position.nextSeq() <= latest.nextSeq()) {
+            return;
+        }
         ByteBuffer buffer = ByteBuffer.allocate(BYTES);
         buffer.putInt(MAGIC);
         buffer.putLong(position.segmentBase());
@@ -49,14 +57,26 @@ public final class CursorJournal implements AutoCloseable {
         buffer.putLong(position.nextSeq());
         buffer.putInt(crc(position));
         buffer.flip();
-        while (buffer.hasRemaining()) {
-            channel.write(buffer);
+        long start = channel.position();
+        try {
+            while (buffer.hasRemaining()) {
+                channel.write(buffer);
+            }
+            channel.force(false);
+        } catch (IOException exception) {
+            try {
+                channel.truncate(start);
+                channel.position(start);
+            } catch (IOException rollback) {
+                exception.addSuppressed(rollback);
+            }
+            throw exception;
         }
-        channel.force(false);
+        latest = position;
     }
 
-    public synchronized Optional<LogPosition> read() throws IOException {
-        return Optional.ofNullable(scan(channel).latest());
+    public synchronized Optional<LogPosition> read() {
+        return Optional.ofNullable(latest);
     }
 
     private static Scan scan(FileChannel channel) throws IOException {

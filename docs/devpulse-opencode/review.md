@@ -6,6 +6,10 @@
 
 模块结构见[架构文档](architecture.md)。
 
+### 修复状态
+
+已修复 P0 的通道问题（R1–R5），并处理帧序号、权限重同步、命令时效和目录及凭据防护（R6、R9、R10、R12）。R4 通过逐条提交游标缩小重放窗口；远端执行与本地确认仍非原子操作，不保证恰好一次。R7 只完成游标缓存；日志保留、批量刷盘、磁盘帧损坏诊断、真实 opencode 契约验证和包结构重构仍待处理。下文保留原始审查基线。
+
 ### 审查基线
 
 审查日期 2026-12-11。基线提交 `00a10a3`。结论来自静态阅读 `devpulse-opencode` 全部源码以及 `OpencodeService`、`OpencodeCommand` 的调用点；未运行测试，未做复现，也未对真实 opencode 服务验证。本次只提意见，不改代码。
@@ -60,6 +64,10 @@
 ## English
 
 See the [architecture document](architecture.md) for the module structure.
+
+### Fix status
+
+The P0 channel issues (R1–R5) have been addressed, as have frame sequence numbers, permission resynchronization, command expiration, and directory and credential protection (R6, R9, R10, R12). R4 narrows the replay window by committing each command separately; remote execution and local acknowledgment are still not atomic and do not provide exactly-once delivery. R7 only adds cursor caching. Log retention, batch flushing, on-disk corruption diagnostics, real opencode contract verification, and package restructuring remain open. The original review baseline follows.
 
 ### Review baseline
 

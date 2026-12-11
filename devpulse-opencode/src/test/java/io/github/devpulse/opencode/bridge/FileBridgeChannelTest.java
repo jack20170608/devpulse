@@ -1,13 +1,39 @@
 package io.github.devpulse.opencode.bridge;
 
+import static io.github.devpulse.opencode.bridge.FileBridgeChannel.Role.HOST;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermissions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.node.JsonNodeFactory;
 
 class FileBridgeChannelTest {
+    @Test
+    void createsPrivateBridgeDirectoriesAndRejectsSharedPosixRoot(@TempDir Path temp)
+            throws Exception {
+        Path root = temp.resolve("private-bridge");
+        try (var host = FileBridgeChannel.open(root, "private", HOST)) {
+            assertThat(root.resolve("sessions").resolve("private")).isDirectory();
+        }
+        if (Files.getFileAttributeView(root, PosixFileAttributeView.class) != null) {
+            assertThat(Files.getPosixFilePermissions(root))
+                    .isEqualTo(PosixFilePermissions.fromString("rwx------"));
+            Files.setPosixFilePermissions(root, PosixFilePermissions.fromString("rwxrwx---"));
+            var failure =
+                    assertThrows(
+                            IOException.class, () -> FileBridgeChannel.open(root, "private", HOST));
+            assertThat(failure).hasMessageContaining("chmod 700");
+        }
+    }
+
     @Test
     void sendsCommandsAndEventsInOppositeDirections(@TempDir Path root) throws Exception {
         try (FileBridgeChannel host =
@@ -34,7 +60,7 @@ class FileBridgeChannelTest {
                             "session.created",
                             "ch-1",
                             "ses-1",
-                            1,
+                            "cmd-1",
                             JsonNodeFactory.instance.objectNode().put("sessionId", "ses-1"));
             sandbox.send(event);
             var eventBatch = host.receive();
@@ -63,6 +89,62 @@ class FileBridgeChannelTest {
             assertThat(first.envelopes()).hasSize(2);
             sandbox.commit(first);
             assertThat(sandbox.receive().envelopes()).isEmpty();
+        }
+    }
+
+    @Test
+    void openingReaderDoesNotCreateOrRecoverPeerLog(@TempDir Path root) throws Exception {
+        Path inbound = root.resolve("sessions").resolve("ch-3").resolve("host-to-sandbox");
+        try (var sandbox = FileBridgeChannel.open(root, "ch-3", FileBridgeChannel.Role.SANDBOX)) {
+            assertThat(inbound).doesNotExist();
+        }
+        try (var host = FileBridgeChannel.open(root, "ch-3", FileBridgeChannel.Role.HOST)) {
+            host.send(BridgeEnvelope.command("cmd-1", "ping", "ch-3", null, null));
+            Path segment = inbound.resolve("00000000000000000000.log");
+            Files.write(segment, new byte[] {1, 2, 3}, StandardOpenOption.APPEND);
+            long sizeWithInFlightTail = Files.size(segment);
+            try (var sandbox =
+                    FileBridgeChannel.open(root, "ch-3", FileBridgeChannel.Role.SANDBOX)) {
+                assertThat(Files.size(segment)).isEqualTo(sizeWithInFlightTail);
+                var first = sandbox.receive();
+                assertThat(first.envelopes())
+                        .extracting(BridgeEnvelope::id)
+                        .containsExactly("cmd-1");
+                sandbox.commit(first);
+                host.send(BridgeEnvelope.command("cmd-2", "ping", "ch-3", null, null));
+                assertThat(sandbox.receive().envelopes())
+                        .extracting(BridgeEnvelope::id)
+                        .containsExactly("cmd-2");
+            }
+        }
+    }
+
+    @Test
+    void isolatesBadEnvelopesAndCommitsOnlyProcessedRecords(@TempDir Path root) throws Exception {
+        Path outbound = root.resolve("sessions").resolve("ch-4").resolve("sandbox-to-host");
+        try (var writer = FileLog.open(outbound, 1024, true)) {
+            writer.append("{\"v\":99}".getBytes(UTF_8));
+            writer.append("not JSON".getBytes(UTF_8));
+            writer.append(
+                    BridgeCodec.encode(
+                            BridgeEnvelope.event("last", "pong", "ch-4", null, null, null)));
+        }
+        try (var host = FileBridgeChannel.open(root, "ch-4", FileBridgeChannel.Role.HOST)) {
+            var batch = host.receive();
+            assertThat(batch.envelopes())
+                    .extracting(BridgeEnvelope::kind)
+                    .containsExactly("bridge.error", "bridge.error", "pong");
+            assertThat(batch.envelopes().getFirst().data().path("message").asText())
+                    .contains("unsupported bridge version 99");
+            host.commit(batch.deliveries().getFirst());
+        }
+        try (var host = FileBridgeChannel.open(root, "ch-4", FileBridgeChannel.Role.HOST)) {
+            var remaining = host.receive();
+            assertThat(remaining.deliveries())
+                    .extracting(FileBridgeChannel.Delivery::seq)
+                    .containsExactly(1L, 2L);
+            host.commit(remaining);
+            assertThat(host.receive().envelopes()).isEmpty();
         }
     }
 }

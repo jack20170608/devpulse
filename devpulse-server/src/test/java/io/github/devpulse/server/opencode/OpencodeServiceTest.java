@@ -2,12 +2,17 @@ package io.github.devpulse.server.opencode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.devpulse.opencode.bridge.FileBridgeChannel;
 import io.github.devpulse.opencode.bridge.OpencodeApi;
+import io.github.devpulse.opencode.bridge.SandboxShim;
+import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
@@ -19,12 +24,7 @@ class OpencodeServiceTest {
     @Test
     void storesPermissionEventsAndReplies(@TempDir Path root) throws Exception {
         var fake = new FakeApi();
-        var config =
-                new OpencodeConfig(
-                        OpencodeConfig.Mode.DIRECT,
-                        URI.create("http://127.0.0.1:1"),
-                        "secret",
-                        root);
+        var config = config(OpencodeConfig.Mode.DIRECT, root);
         try (var service = new OpencodeService(config, ignored -> fake)) {
             var session = service.create(new OpencodeService.CreateRequest("demo", "/tmp", null));
             assertThat(session.opencodeSessionId()).isEqualTo("ses-1");
@@ -44,8 +44,53 @@ class OpencodeServiceTest {
         }
     }
 
+    @Test
+    void bridgeRecoversPendingApprovalWithoutAnSseEvent(@TempDir Path root) throws Exception {
+        var fake = new FakeApi(true);
+        var config = config(OpencodeConfig.Mode.BRIDGE, root);
+        var shim =
+                new SandboxShim(
+                        FileBridgeChannel.open(root, "recovery", FileBridgeChannel.Role.SANDBOX),
+                        fake);
+        var worker =
+                new FutureTask<Void>(() -> {
+                    shim.run();
+                    return null;
+                });
+        Thread.ofVirtual().start(worker);
+        try (shim;
+                var service = new OpencodeService(config)) {
+            var session =
+                    service.create(new OpencodeService.CreateRequest("demo", null, "recovery"));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (service.permissions().isEmpty() && System.nanoTime() < deadline) {
+                Thread.sleep(20);
+            }
+            assertThat(service.permissions())
+                    .extracting(OpencodeService.PermissionView::requestId)
+                    .containsExactly("missed");
+            assertThat(service.events(session.id(), 0, 10)).isEmpty();
+        } finally {
+            worker.get(5, TimeUnit.SECONDS);
+        }
+    }
+
+    private static OpencodeConfig config(OpencodeConfig.Mode mode, Path root) {
+        return new OpencodeConfig(mode, URI.create("http://127.0.0.1:1"), "secret", root);
+    }
+
     private static final class FakeApi implements OpencodeApi {
         private final CountDownLatch replied = new CountDownLatch(1);
+        private final AtomicInteger snapshots = new AtomicInteger();
+        private final boolean missedEvent;
+
+        private FakeApi() {
+            this(false);
+        }
+
+        private FakeApi(boolean missedEvent) {
+            this.missedEvent = missedEvent;
+        }
 
         @Override
         public SessionInfo createSession(String title, String directory) {
@@ -60,6 +105,12 @@ class OpencodeServiceTest {
 
         @Override
         public List<PermissionRequest> permissions(String sessionId) {
+            if (missedEvent && snapshots.incrementAndGet() > 1) {
+                var empty = JsonNodeFactory.instance.objectNode();
+                return List.of(
+                        new PermissionRequest(
+                                "missed", sessionId, "bash", List.of(), empty, empty, null));
+            }
             return List.of();
         }
 
@@ -77,20 +128,21 @@ class OpencodeServiceTest {
         @Override
         public void follow(
                 String sessionId,
-                long after,
+                StreamReady ready,
                 Consumer<SseEvent> consumer,
-                BooleanSupplier running) {
+                BooleanSupplier running)
+                throws IOException, InterruptedException {
+            ready.connected();
+            if (missedEvent) {
+                return;
+            }
             consumer.accept(
                     new SseEvent(
                             "message",
                             "{\"type\":\"permission.asked\",\"data\":{\"id\":\"per-1\","
                                     + "\"sessionID\":\"ses-1\",\"action\":\"bash\","
                                     + "\"resources\":[\"ls\"]}}"));
-            try {
-                Thread.sleep(200);
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-            }
+            Thread.sleep(200);
         }
     }
 }

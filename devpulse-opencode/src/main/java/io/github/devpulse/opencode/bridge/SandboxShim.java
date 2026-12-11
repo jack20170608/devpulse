@@ -1,26 +1,29 @@
 package io.github.devpulse.opencode.bridge;
 
+import static io.github.devpulse.opencode.bridge.BridgeCodec.MAPPER;
+
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /** Runs inside the sandbox: file commands in, opencode HTTP/SSE out. */
 public final class SandboxShim implements AutoCloseable {
     private static final Logger LOGGER = LoggerFactory.getLogger(SandboxShim.class);
-    private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private final FileBridgeChannel channel;
     private final OpencodeApi api;
     private final AtomicBoolean running = new AtomicBoolean(true);
-    private final AtomicLong eventSeq = new AtomicLong();
-    private volatile String session;
+    private final ReentrantLock permissionLock = new ReentrantLock();
+    private volatile ShimBinding binding;
     private volatile Thread follower;
 
     public SandboxShim(FileBridgeChannel channel, OpencodeApi api) {
@@ -28,68 +31,149 @@ public final class SandboxShim implements AutoCloseable {
         this.api = api;
     }
 
-    public static void main(String[] args) throws Exception {
-        var options = Options.parse(args);
-        FileBridgeChannel channel =
-                FileBridgeChannel.open(
-                        options.root(), options.channel(), FileBridgeChannel.Role.SANDBOX);
-        try (SandboxShim shim =
+    public static void run(Path root, String channelId, URI url) throws Exception {
+        String password = System.getenv("OPENCODE_PASSWORD");
+        if (password == null || password.isBlank()) {
+            throw new IllegalArgumentException("set OPENCODE_PASSWORD in the sandbox environment");
+        }
+        var api = new DirectOpencodeApi(url, password);
+        try (var shim =
                 new SandboxShim(
-                        channel, new DirectOpencodeApi(options.url(), options.password()))) {
+                        FileBridgeChannel.open(root, channelId, FileBridgeChannel.Role.SANDBOX),
+                        api)) {
             shim.run();
         }
     }
 
-    public void run() throws InterruptedException {
+    public void run() throws IOException, InterruptedException {
+        binding = ShimBinding.load(channel.shimBinding());
+        if (binding != null) {
+            startFollower();
+        }
         while (running.get()) {
+            FileBridgeChannel.Batch batch;
             try {
-                FileBridgeChannel.Batch batch = channel.receive();
-                for (BridgeEnvelope command : batch.envelopes()) {
-                    handle(command);
-                }
-                channel.commit(batch);
+                batch = channel.receive();
             } catch (IOException exception) {
-                LOGGER.warn("bridge read failed: {}", exception.getMessage());
+                if (running.get()) {
+                    LOGGER.warn("bridge read failed: {}", exception.getMessage());
+                    Thread.sleep(50);
+                }
+                continue;
+            }
+            for (var delivery : batch.deliveries()) {
+                if (!running.get()) {
+                    return;
+                }
+                BridgeEnvelope command = delivery.envelope();
+                try {
+                    if (delivery.invalid()) {
+                        event("bridge.error", null, command.data());
+                    } else {
+                        handle(command);
+                    }
+                    channel.commit(delivery);
+                } catch (IOException exception) {
+                    if (running.get()) {
+                        throw exception;
+                    }
+                    return;
+                }
             }
             Thread.sleep(50);
         }
     }
 
-    private void handle(BridgeEnvelope command) {
+    private void handle(BridgeEnvelope command) throws IOException, InterruptedException {
+        if (!"permission.reply".equals(command.kind())) {
+            execute(command);
+            return;
+        }
+        permissionLock.lockInterruptibly();
         try {
-            switch (command.kind()) {
-                case "session.create" -> createSession(command);
-                case "prompt" -> prompt(command);
-                case "interrupt" -> api.interrupt(session);
-                case "permission.reply" -> replyPermission(command);
-                case "ping" -> event("pong", command.data());
-                default -> event("bridge.error", "unknown command " + command.kind());
-            }
-        } catch (Exception exception) {
-            LOGGER.warn("command {} failed: {}", command.kind(), exception.getMessage());
-            event(
-                    "bridge.error",
-                    MAPPER.createObjectNode()
-                            .put("command", command.kind())
-                            .put("message", exception.getMessage()));
+            execute(command);
+        } finally {
+            permissionLock.unlock();
         }
     }
 
-    private void createSession(BridgeEnvelope command) throws Exception {
-        String directory = command.data().path("directory").asText(null);
-        String title = command.data().path("title").asText(null);
-        var created = api.createSession(title, directory);
-        session = created.id();
-        event(
-                "session.created",
-                MAPPER.createObjectNode()
-                        .put("sessionId", created.id())
-                        .put("title", created.title()));
-        startFollower();
+    private void execute(BridgeEnvelope command) throws IOException, InterruptedException {
+        String replyKind = null;
+        JsonNode reply = command.data();
+        ShimBinding created = null;
+        try {
+            boolean replayedCreate =
+                    "session.create".equals(command.kind())
+                            && binding != null
+                            && command.id().equals(binding.commandId());
+            if (!replayedCreate
+                    && command.expiresAt() != null
+                    && System.currentTimeMillis() >= command.expiresAt()) {
+                throw new IllegalArgumentException("command expired before execution");
+            }
+            switch (command.kind()) {
+                case "session.create" -> {
+                    if (binding == null) {
+                        var session =
+                                api.createSession(
+                                        command.data().path("title").asText(null),
+                                        command.data().path("directory").asText(null));
+                        created = new ShimBinding(command.id(), session.id(), session.title());
+                    } else if (!replayedCreate) {
+                        throw new IllegalStateException("channel already bound; use a new channel");
+                    }
+                }
+                case "prompt" -> prompt(command);
+                case "interrupt" -> api.interrupt(requireSession(command));
+                case "permission.reply" -> {
+                    String requestId = command.data().path("requestID").asText("");
+                    api.replyPermission(
+                            requireSession(command),
+                            requestId,
+                            command.data().path("decision").asText(""),
+                            command.data().path("message").asText(null));
+                    replyKind = "permission.result";
+                    reply =
+                            MAPPER.createObjectNode()
+                                    .put("requestID", requestId)
+                                    .put("status", "ok");
+                }
+                case "ping" -> replyKind = "pong";
+                default -> throw new IllegalArgumentException("unknown command " + command.kind());
+            }
+        } catch (IOException | RuntimeException exception) {
+            LOGGER.warn("command {} failed: {}", command.kind(), exception.getMessage());
+            event(
+                    "bridge.error",
+                    command.id(),
+                    MAPPER.createObjectNode()
+                            .put("command", command.kind())
+                            .put(
+                                    "message",
+                                    exception.getMessage() == null
+                                            ? "command failed"
+                                            : exception.getMessage()));
+            return;
+        }
+        if (created != null) {
+            created.save(channel.shimBinding());
+            binding = created;
+        }
+        if ("session.create".equals(command.kind())) {
+            event(
+                    "session.created",
+                    command.id(),
+                    MAPPER.createObjectNode()
+                            .put("sessionId", binding.sessionId())
+                            .put("title", binding.title()));
+            startFollower();
+        } else if (replyKind != null) {
+            event(replyKind, command.id(), reply);
+        }
     }
 
-    private void prompt(BridgeEnvelope command) throws Exception {
-        requireSession();
+    private void prompt(BridgeEnvelope command) throws IOException, InterruptedException {
+        String session = requireSession(command);
         String text = command.data().path("text").asText("");
         String delivery = command.data().path("delivery").asText(null);
         List<String> files = new java.util.ArrayList<>();
@@ -99,22 +183,8 @@ public final class SandboxShim implements AutoCloseable {
         api.prompt(session, text, files, delivery);
     }
 
-    private void replyPermission(BridgeEnvelope command) throws Exception {
-        requireSession();
-        api.replyPermission(
-                session,
-                command.data().path("requestID").asText(""),
-                command.data().path("decision").asText(""),
-                command.data().path("message").asText(null));
-        event(
-                "permission.result",
-                MAPPER.createObjectNode()
-                        .put("requestID", command.data().path("requestID").asText(""))
-                        .put("status", "ok"));
-    }
-
     private synchronized void startFollower() {
-        if (follower != null && follower.isAlive()) {
+        if (!running.get() || (follower != null && follower.isAlive())) {
             return;
         }
         follower =
@@ -124,10 +194,18 @@ public final class SandboxShim implements AutoCloseable {
     }
 
     private void followLoop() {
-        while (running.get() && session != null) {
+        while (running.get()) {
             try {
-                api.follow(session, 0, this::forwardEvent, running::get);
-            } catch (Exception exception) {
+                String session = binding.sessionId();
+                api.follow(
+                        session,
+                        () -> snapshotPermissions(session),
+                        this::forwardEvent,
+                        running::get);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (IOException | RuntimeException exception) {
                 LOGGER.warn("opencode event stream ended: {}", exception.getMessage());
             }
             if (!running.get()) {
@@ -142,69 +220,69 @@ public final class SandboxShim implements AutoCloseable {
         }
     }
 
+    private void snapshotPermissions(String session) throws IOException, InterruptedException {
+        permissionLock.lockInterruptibly();
+        try {
+            var permissions =
+                    api.permissions(session).stream()
+                            .filter(p ->
+                                    p.sessionId() == null
+                                            || p.sessionId().isBlank()
+                                            || p.sessionId().equals(session))
+                            .toList();
+            event("permission.snapshot", null, MAPPER.valueToTree(permissions));
+        } finally {
+            permissionLock.unlock();
+        }
+    }
+
     private void forwardEvent(OpencodeApi.SseEvent sse) {
         try {
             JsonNode data =
                     sse.data().isBlank() ? MAPPER.createObjectNode() : MAPPER.readTree(sse.data());
-            event("opencode.event", data);
-        } catch (Exception exception) {
+            event("opencode.event", null, data);
+        } catch (JacksonException exception) {
             LOGGER.warn("could not forward opencode event: {}", exception.getMessage());
-        }
-    }
-
-    private void event(String kind, Object data) {
-        try {
-            JsonNode payload = data instanceof JsonNode node ? node : MAPPER.valueToTree(data);
-            channel.send(
-                    BridgeEnvelope.event(
-                            "evt-" + eventSeq.incrementAndGet(),
-                            kind,
-                            channel.channel(),
-                            session,
-                            eventSeq.get(),
-                            payload));
         } catch (IOException exception) {
-            LOGGER.warn("could not write bridge event: {}", exception.getMessage());
+            throw new UncheckedIOException(exception);
         }
     }
 
-    private void requireSession() {
-        if (session == null || session.isBlank()) {
+    private void event(String kind, String replyTo, JsonNode data) throws IOException {
+        channel.send(
+                BridgeEnvelope.event(
+                        "evt-" + UUID.randomUUID(),
+                        kind,
+                        channel.channel(),
+                        binding == null ? null : binding.sessionId(),
+                        replyTo,
+                        data));
+    }
+
+    private String requireSession(BridgeEnvelope command) {
+        if (binding == null) {
             throw new IllegalStateException("create a session first");
         }
+        if (!binding.sessionId().equals(command.session())) {
+            throw new IllegalArgumentException("command session does not match channel binding");
+        }
+        return binding.sessionId();
     }
 
     @Override
     public void close() throws Exception {
         running.set(false);
-        if (follower != null) {
-            follower.interrupt();
-            follower.join(1000);
+        Thread activeFollower;
+        synchronized (this) {
+            activeFollower = follower;
         }
-        channel.close();
-    }
-
-    record Options(Path root, String channel, URI url, String password) {
-        static Options parse(String[] args) {
-            Path root = null;
-            String channel = null;
-            URI url = URI.create("http://127.0.0.1:4096");
-            String password = System.getenv("OPENCODE_PASSWORD");
-            for (int i = 0; i < args.length; i++) {
-                switch (args[i]) {
-                    case "--root" -> root = Path.of(args[++i]);
-                    case "--channel" -> channel = args[++i];
-                    case "--opencode-url" -> url = URI.create(args[++i]);
-                    case "--password" -> password = args[++i];
-                    default -> throw new IllegalArgumentException("unknown option " + args[i]);
-                }
+        try {
+            if (activeFollower != null) {
+                activeFollower.interrupt();
+                activeFollower.join(1000);
             }
-            if (root == null || channel == null || password == null) {
-                throw new IllegalArgumentException(
-                        "usage: --root <dir> --channel <id> [--opencode-url <url>]"
-                                + " [--password <secret>]");
-            }
-            return new Options(root, channel, url, password);
+        } finally {
+            channel.close();
         }
     }
 }

@@ -9,6 +9,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.zip.CRC32C;
 
 /**
@@ -47,7 +48,7 @@ public final class FileLog implements AutoCloseable {
     }
 
     private void recover() throws IOException {
-        List<Segment> segments = segments();
+        List<Segment> segments = segments(directory);
         if (segments.isEmpty()) {
             segmentBase = 0;
             nextSeq = 0;
@@ -57,24 +58,18 @@ public final class FileLog implements AutoCloseable {
         }
         Segment last = segments.getLast();
         Scan scan = scan(last.path());
-        if (scan.validEnd < Files.size(last.path())) {
-            writer =
-                    FileChannel.open(
-                            last.path(), StandardOpenOption.WRITE, StandardOpenOption.READ);
-            writer.truncate(scan.validEnd);
-            writer.position(scan.validEnd);
-        } else {
-            writer =
-                    FileChannel.open(
-                            last.path(), StandardOpenOption.WRITE, StandardOpenOption.READ);
-            writer.position(scan.validEnd);
-        }
+        writer = FileChannel.open(last.path(), StandardOpenOption.WRITE);
+        writer.truncate(scan.validEnd);
+        writer.position(scan.validEnd);
         segmentBase = last.base();
         position = scan.validEnd;
         nextSeq = scan.lastSeq + 1;
     }
 
     public synchronized long append(byte[] payload) throws IOException {
+        if (writer == null) {
+            throw new IOException("bridge log is closed");
+        }
         if (payload == null) {
             throw new IllegalArgumentException("payload must not be null");
         }
@@ -107,10 +102,15 @@ public final class FileLog implements AutoCloseable {
     }
 
     public ReadBatch read(LogPosition from, int maxRecords, int maxBytes) throws IOException {
+        return read(directory, from, maxRecords, maxBytes);
+    }
+
+    static ReadBatch read(Path directory, LogPosition from, int maxRecords, int maxBytes)
+            throws IOException {
         if (maxRecords <= 0 || maxBytes <= 0) {
             throw new IllegalArgumentException("limits must be positive");
         }
-        List<Segment> segments = segments();
+        List<Segment> segments = segments(directory);
         if (segments.isEmpty()) {
             return new ReadBatch(List.of(), new LogPosition(0, 0, 0));
         }
@@ -145,7 +145,7 @@ public final class FileLog implements AutoCloseable {
     }
 
     /** Returns the resume position and whether the segment was fully consumed. */
-    private SegmentRead readSegment(
+    private static SegmentRead readSegment(
             Segment segment,
             long offset,
             long expected,
@@ -189,10 +189,15 @@ public final class FileLog implements AutoCloseable {
                 if (crc(frameSeq, timestamp, payload) != expectedCrc) {
                     return new SegmentRead(new LogPosition(segment.base(), at, seq), false);
                 }
-                records.add(new LogRecord(frameSeq, timestamp, payload));
                 bytes += length;
                 at += HEADER_BYTES + length;
                 seq++;
+                records.add(
+                        new LogRecord(
+                                frameSeq,
+                                timestamp,
+                                payload,
+                                new LogPosition(segment.base(), at, seq)));
             }
             return new SegmentRead(new LogPosition(segment.base(), at, seq), true);
         }
@@ -211,13 +216,13 @@ public final class FileLog implements AutoCloseable {
                 path, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.READ);
     }
 
-    private List<Segment> segments() throws IOException {
+    private static List<Segment> segments(Path directory) throws IOException {
         if (!Files.isDirectory(directory)) {
             return List.of();
         }
         try (var stream = Files.list(directory)) {
             return stream.filter(Files::isRegularFile)
-                    .filter(path -> path.getFileName().toString().endsWith(SUFFIX))
+                    .filter(path -> path.getFileName().toString().matches("0[0-9]{19}\\.log"))
                     .map(path -> new Segment(baseOf(path), path))
                     .sorted(Comparator.comparingLong(Segment::base))
                     .toList();
@@ -275,7 +280,7 @@ public final class FileLog implements AutoCloseable {
     }
 
     private Path segmentPath(long base) {
-        return directory.resolve(String.format("%020d%s", base, SUFFIX));
+        return directory.resolve(String.format(Locale.ROOT, "%020d%s", base, SUFFIX));
     }
 
     private static long baseOf(Path path) {
