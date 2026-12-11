@@ -1,0 +1,94 @@
+### OpenCode V2 — 会话生命周期
+###
+### 运行前提
+###   1. 后台服务已启动：      opencode service status   （会打印形如 http://127.0.0.1:28894 的地址）
+###   2. 端口改了就把 http-client.env.json 里的 opencode_host 改掉
+###   3. 鉴权是 HTTP Basic，用户名固定 opencode，密码在 ~/.config/opencode/service.json
+###      这里已预编码进 http-client.private.env.json 的 opencode_auth，换机器/换密码后重新生成：
+###      printf 'opencode:%s' "<service.json 里的 password>" | base64
+###
+### 按顺序执行（或右键 Run All）。请求之间用 # @name 命名后互相引用，不依赖脚本变量。
+
+### 0. 服务信息 —— 确认服务活着、版本对得上
+GET {{opencode_host}}/api/info
+Authorization: {{opencode_auth}}
+
+### 1. 当前工作目录 —— location 是对象参数，查询串写成 location[directory]=...
+GET {{opencode_host}}/api/location?location[directory]={{opencode_directory}}
+Authorization: {{opencode_auth}}
+
+### 2. 建会话 —— 返回 { data: Session.Info }
+# @name create_session
+POST {{opencode_host}}/api/session
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "title": "http-client demo {{$timestamp}}"
+}
+
+### 3. 读回来 —— GET /api/session/{id}，id 直接引用第 2 个请求的响应
+GET {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}
+Authorization: {{opencode_auth}}
+
+### 4. 投一条消息 —— resume:false 只入队，不真的调用模型（不烧 token）
+POST {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}/prompt
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "text": "hello from an .http file",
+  "resume": false
+}
+
+### 5. 队列视图 —— 还没跑，所以在 inbox 里
+GET {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}/inbox
+Authorization: {{opencode_auth}}
+
+### 6. 消息视图 —— agent 没跑，所以 data 是空数组
+GET {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}/message?limit=10
+Authorization: {{opencode_auth}}
+
+### 7. 改标题 —— 成功是 204，没有响应体
+PATCH {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}
+Authorization: {{opencode_auth}}
+Content-Type: application/json
+
+{
+  "title": "renamed by http-client"
+}
+
+### 8. 确认真改了
+GET {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}
+Authorization: {{opencode_auth}}
+
+### 9. 清理 —— DELETE 也是 204
+DELETE {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}
+Authorization: {{opencode_auth}}
+
+###
+### ---------------------------------------------------------------------------
+### 下面这些默认注释掉，取消注释就会真的调用模型 / 建进程
+### ---------------------------------------------------------------------------
+
+# ### 10. 真的跑一轮 —— 去掉 resume（默认就执行），之后轮询 message 看结果
+# POST {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}/prompt
+# Authorization: {{opencode_auth}}
+# Content-Type: application/json
+#
+# {
+#   "text": "用一句话介绍一下你自己"
+# }
+#
+# ### 11. 跑完后取消息 —— 比上面第 6 步多出 assistant / tool / step 之类的条目
+# GET {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}/message?limit=50
+# Authorization: {{opencode_auth}}
+#
+# ### 12. 打断 —— 运行中调用才有意义，空闲时是 no-op
+# POST {{opencode_host}}/api/session/{{create_session.response.body.$.data.id}}/interrupt
+# Authorization: {{opencode_auth}}
+#
+# ### 13. 流式看事件（HTTP Client 不擅长 SSE，用 curl）
+# ### curl -N -u opencode:<password> 'http://127.0.0.1:28894/api/event'
+# ### 关心的事件：session.execution.started / session.text.delta /
+# ###             session.tool.called / session.tool.success / session.idle
