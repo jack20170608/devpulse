@@ -53,7 +53,7 @@ public final class FileBridgeChannel implements AutoCloseable {
 
     public static FileBridgeChannel open(Path root, String channel, Role role) throws IOException {
         validateChannel(channel);
-        Path sessions = privateDirectory(privateDirectory(root).resolve("sessions"));
+        Path sessions = privateDirectory(requirePrivate(root).resolve("sessions"));
         Path directory = privateDirectory(sessions.resolve(channel));
         Path hostToSandbox = directory.resolve("host-to-sandbox");
         Path sandboxToHost = directory.resolve("sandbox-to-host");
@@ -76,15 +76,35 @@ public final class FileBridgeChannel implements AutoCloseable {
         }
     }
 
+    private static Path requirePrivate(Path directory) throws IOException {
+        var attributes =
+                Files.getFileAttributeView(
+                        directory, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+        var ownerOnly = PosixFilePermissions.fromString("rwx------");
+        if (attributes == null) {
+            Files.createDirectories(directory);
+        } else {
+            Files.createDirectories(directory, PosixFilePermissions.asFileAttribute(ownerOnly));
+            if (!ownerOnly.containsAll(attributes.readAttributes().permissions())) {
+                throw new IOException("bridge directory must be private (chmod 700): " + directory);
+            }
+        }
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("bridge path must be a directory, not a symlink: " + directory);
+        }
+        return directory;
+    }
+
     private static Path privateDirectory(Path directory) throws IOException {
         var attributes =
                 Files.getFileAttributeView(
                         directory, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+        var ownerOnly = PosixFilePermissions.fromString("rwx------");
         if (attributes == null) {
             Files.createDirectories(directory);
         } else {
-            var ownerOnly = PosixFilePermissions.fromString("rwx------");
             Files.createDirectories(directory, PosixFilePermissions.asFileAttribute(ownerOnly));
+            Files.setPosixFilePermissions(directory, ownerOnly);
             if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)
                     || !ownerOnly.containsAll(attributes.readAttributes().permissions())) {
                 throw new IOException("bridge directory must be private (chmod 700): " + directory);
