@@ -2,25 +2,59 @@
 
 [目录](README.md) | [完整端点索引](08-endpoint-index.md)
 
+这些接口主要服务桌面端、自动化和平台能力。它们带 `experimental` tag，路径/字段/权限可能随版本变化；接入前必须固定 OpenCode 版本。
 
-这些接口大多带 `experimental` tag，适合桌面端/自动化平台，不建议作为稳定集成面。
+## 生成与语音
 
-| 域 | 端点 | 说明 |
+| 域 | 接口 | 说明 |
 |---|---|---|
-| 生成 | `/api/experimental/generate/*` | text/image/video/decisions |
-| 语音 | `/api/experimental/voice/*` | 模型列表、WebRTC/WebSocket session |
-| 自动化 | `/api/experimental/automation/*` | 创建、暂停、恢复、运行 |
-| Artifacts | `/api/experimental/artifacts/*` | 产物列表、provider、视图 |
-| Blob | `/api/experimental/blob/*` | 二进制对象存取 |
-| 浏览器 | `/api/experimental/browser/tunnel` | tunnel |
-| 机器 | `/api/experimental/machine/*` | 机器发现、文件 ticket/read/list、更新 |
-| 媒体 | `/api/experimental/media/{hash}` | 媒体读取 |
-| Push | `/api/experimental/push/*` | 设备/会话推送 |
-| Secret | `/api/experimental/secret` | secret 操作 |
-| Space | `/api/experimental/space/*` | 协作空间 sync/subscribe/write |
-| Job | `/api/experimental/job/*` | 后台任务查询/取消 |
-| Usage/Flag/Config | `/api/experimental/usage/limits`、`flag`、`config` | 限额、开关、配置 |
-| Migration | `/api/experimental/migration/v1` | V1 迁移 |
+| 文本 | `POST /api/experimental/generate/text` | 无 session 的一次性生成；`/generate` 是 deprecated 兼容路径 |
+| 图片/视频 | `/generate/image`、`/generate/video`、`/generate/video/{id}` | 媒体生成与任务查询 |
+| decisions | `POST /api/experimental/generate/decisions` | 对输入做 typed predicate/choice/score 判断，无状态 |
+| 语音 | `/voice/models`、`/voice/session` | 模型与 WebRTC/WebSocket session |
+
+这些调用通常产生费用或外部请求，默认不应在自动测试里执行。
+
+## 自动化与后台任务
+
+- `/api/experimental/automation`：列表/创建；
+- `/{id}/pause|resume|run`：生命周期控制；
+- `/api/experimental/job`：后台任务列表；
+- `/{id}/cancel`：取消。
+
+Automation 需要调度和权限模型；不要让未审批的 automation 获得工具执行权。
+
+## 产物、Blob、媒体
+
+- `/api/experimental/artifacts`：产物列表/创建；
+- `/artifacts/providers`：provider；
+- `/artifacts/{id}`、`/{id}/view/*`：读取/展示；
+- `/api/experimental/blob`：对象列表/创建；
+- `/blob/{id}`、`/content`：元数据和内容；
+- `/api/experimental/media/{hash}`：按 hash 读取媒体。
+
+大对象应流式处理，并设置大小上限。
+
+## 机器、浏览器、推送
+
+- `/api/experimental/machine`：机器列表/添加；
+- `/machine/{name}`、`/update`：详情/更新；
+- `/machine/file/list|read|ticket`：远程文件访问 ticket；
+- `/api/experimental/browser/tunnel`：浏览器 tunnel；
+- `/api/experimental/push/*`：设备/会话推送设置；
+- `/api/experimental/space/*`：共享空间的 sync/subscribe/write/reset。
+
+machine 和 space 涉及跨设备信任边界，必须配合认证和授权。
+
+## Secret / Usage / Flag / Config / Migration
+
+- `/api/experimental/secret`：列出/设置/删除环境 secret；
+- `/api/experimental/usage/limits`：限额；
+- `/api/experimental/flag`：feature flags；
+- `PATCH /api/experimental/config`：全局配置；
+- `GET /api/experimental/migration/v1`：V1 迁移状态。
+
+Secret 和全局配置是高权限操作；测试文件默认不执行。
 
 ### 端点
 

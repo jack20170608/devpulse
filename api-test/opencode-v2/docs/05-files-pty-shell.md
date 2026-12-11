@@ -2,38 +2,67 @@
 
 [目录](README.md) | [完整端点索引](08-endpoint-index.md)
 
+这些接口把 OpenCode 所在机器的工作目录暴露给 UI/客户端。大多数操作和 location 绑定；路径安全由服务端和调用方共同保证。
 
 ## 文件系统
 
-- `GET /api/fs/list?path=...`：列出目录；
-- `GET /api/fs/find?query=...`：查找文件；
-- `GET /api/fs/read/{path}`：读取文件（`*` 路径）；
-- 实验接口 `/api/experimental/fs/write`、`/api/experimental/fs/watch` 提供写入和文件监听。
+- `GET /api/fs/list?path=...&location[directory]=...`：列目录；
+- `GET /api/fs/find?query=...&type=file|directory&limit=N`：查找；
+- `GET /api/fs/read/{path}`：读取文件，路径是 wildcard；
+- `POST /api/experimental/fs/write`：`application/octet-stream` 写入；
+- `POST/DELETE /api/experimental/fs/watch`：监听/取消监听。
 
-所有路径都建议使用绝对路径，并通过 `location[directory]` 绑定。
+路径语义：
+
+- `path` 相对于 location；绝对路径是否接受取决于版本和权限；
+- `fs.read` 的 wildcard 可以包含子路径；
+- 不要假设 `fs.list` 递归；需要遍历时逐层调用；
+- 大文件应使用流式读取或客户端限制，不要一次读入内存。
 
 ## PTY
 
-- `GET /api/pty`：列出 PTY；
-- `POST /api/pty`：创建，body 支持 `command/args/cwd/title/env`；
-- `POST /api/pty/{id}/connect-token`：获取连接令牌；
-- `POST /api/pty/{id}/connect`：建立连接；
-- `DELETE /api/pty/{id}`：销毁。
+| 接口 | 作用 |
+|---|---|
+| `GET /api/pty` | 列出 PTY |
+| `POST /api/pty` | 创建，body 支持 command/args/cwd/title/env |
+| `GET /api/pty/{id}` | 详情 |
+| `PUT /api/pty/{id}` | resize/rename |
+| `DELETE /api/pty/{id}` | 销毁 |
+| `POST /api/pty/{id}/connect-token` | 创建 WebSocket token |
+| `GET /api/pty/{id}/connect` | 建立 WebSocket |
 
-持久 PTY（实验）支持 snapshot、handoff、shutdown，适合 UI 断线重连。
+生命周期：
+
+```text
+create -> running -> connect-token -> websocket -> ... -> delete
+```
+
+- `command` 必须是服务端可执行文件；Windows 上不要假设 `bash`；
+- `connect` 的 WebSocket 通常需要 token；
+- PTY 不会自动清理；客户端负责 DELETE；
+- 持久 PTY 实验接口支持 snapshot/handoff/connect-token，适合 UI 重连。
 
 ## Shell
 
-- `GET /api/shell`：列出 shell；
-- `POST /api/shell`：执行命令；
-- `GET /api/shell/{id}`、`/output`：查询状态和输出；
-- session 作用域的 `/api/session/{id}/shell` 在会话工作目录执行。
+- `POST /api/shell`：执行一次性命令，body `command/cwd/timeout/metadata`；
+- `GET /api/shell/{id}`：状态；
+- `GET /api/shell/{id}/output`：输出；
+- `DELETE /api/shell/{id}`：移除记录/进程；
+- `POST /api/session/{id}/shell`：在 session 工作目录执行。
+
+`timeout` 单位是秒；超时不等于进程一定被杀，需结合状态判断。命令输出可能被截断，长任务优先用 PTY。
 
 ## VCS / worktree
 
-- `GET /api/vcs/status|diff|branch|base`：仓库状态；
+- `GET /api/vcs`：仓库信息；
+- `GET /api/vcs/status`：状态；
+- `GET /api/vcs/diff?mode=working|branch|committed`：diff；
+- `GET /api/vcs/base`：review base；
+- `GET /api/vcs/branch`：分支；
 - `POST /api/vcs/init`：初始化；
-- `GET/POST /api/worktree`、`POST /api/worktree/refresh`：工作树管理。
+- `GET/POST/DELETE /api/worktree`、`POST /api/worktree/refresh`：工作树。
+
+VCS 接口只读时适合展示 review；`init` 和工作树创建会改变磁盘，必须显式确认。
 
 ### 端点
 

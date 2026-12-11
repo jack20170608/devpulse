@@ -17,9 +17,20 @@ Content-Type: application/json
   "location": {"directory": "{{opencode_directory}}"}
 }
 
+> {%
+    client.test("session created", function() {
+        client.assert(response.status === 200 || response.status === 201,
+            "expected HTTP 200/201, got " + response.status);
+        var body = typeof response.body === "string" ? JSON.parse(response.body) : response.body;
+        client.assert(body && body.data && body.data.id, "response missing data.id");
+        client.global.set("session_id", body.data.id);
+        client.global.set("session_title", body.data.title || "");
+    });
+%}
+
 ### 2. 创建一个 permission 请求
 # @name permission_create
-POST {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}/permission
+POST {{opencode_host}}/api/session/{{session_id}}/permission
 Authorization: {{opencode_auth}}
 Content-Type: application/json
 
@@ -31,7 +42,7 @@ Content-Type: application/json
 
 ### 3. 列出 session 的 pending 请求
 # @name permission_list
-GET {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}/permission
+GET {{opencode_host}}/api/session/{{session_id}}/permission
 Authorization: {{opencode_auth}}
 > {%
     client.test("status is 200", function() {
@@ -44,11 +55,11 @@ GET {{opencode_host}}/api/permission/request
 Authorization: {{opencode_auth}}
 
 ### 5. 取第一条 pending 请求
-GET {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}/permission/{{permission_list.response.body.$.data[0].id}}
+GET {{opencode_host}}/api/session/{{session_id}}/permission/{{permission_list.response.body.$.data[0].id}}
 Authorization: {{opencode_auth}}
 
 ### 6. 批准一次 —— 成功 204
-POST {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}/permission/{{permission_list.response.body.$.data[0].id}}/reply
+POST {{opencode_host}}/api/session/{{session_id}}/permission/{{permission_list.response.body.$.data[0].id}}/reply
 Authorization: {{opencode_auth}}
 Content-Type: application/json
 
@@ -58,7 +69,7 @@ Content-Type: application/json
 }
 
 ### 7. 再次查看 pending —— 应该已经减少/清空
-GET {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}/permission
+GET {{opencode_host}}/api/session/{{session_id}}/permission
 Authorization: {{opencode_auth}}
 
 ### 8. 已保存的权限规则
@@ -66,7 +77,7 @@ GET {{opencode_host}}/api/permission/saved
 Authorization: {{opencode_auth}}
 
 ### 9. 清理 session
-DELETE {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}
+DELETE {{opencode_host}}/api/session/{{session_id}}
 Authorization: {{opencode_auth}}
 > {%
     client.test("status is 204", function() {
@@ -79,14 +90,14 @@ Authorization: {{opencode_auth}}
 ###
 
 # ### 拒绝并说明原因
-# POST {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}/permission/{{permission_list.response.body.$.data[0].id}}/reply
+# POST {{opencode_host}}/api/session/{{session_id}}/permission/{{permission_list.response.body.$.data[0].id}}/reply
 # Authorization: {{opencode_auth}}
 # Content-Type: application/json
 #
 # {"decision":"reject","message":"not allowed in this workspace"}
 
 # ### 永久允许（会写 saved permission）
-# POST {{opencode_host}}/api/session/{{perm_session.response.body.$.data.id}}/permission/{{permission_list.response.body.$.data[0].id}}/reply
+# POST {{opencode_host}}/api/session/{{session_id}}/permission/{{permission_list.response.body.$.data[0].id}}/reply
 # Authorization: {{opencode_auth}}
 # Content-Type: application/json
 #

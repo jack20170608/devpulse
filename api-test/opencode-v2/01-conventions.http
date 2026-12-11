@@ -10,6 +10,7 @@
 ### 1. 服务信息 —— 确认版本、pid、监听地址和 capabilities
 GET {{opencode_host}}/api/info
 Authorization: {{opencode_auth}}
+
 > {%
     client.test("status is 200", function() {
         client.assert(response.status === 200, "expected HTTP 200, got " + response.status);
@@ -19,6 +20,7 @@ Authorization: {{opencode_auth}}
 ### 2. 当前 location —— 不传 directory 时使用服务默认目录
 GET {{opencode_host}}/api/location
 Authorization: {{opencode_auth}}
+
 
 ### 3. 指定目录的 location —— location 是对象参数
 GET {{opencode_host}}/api/location?location[directory]={{opencode_directory}}

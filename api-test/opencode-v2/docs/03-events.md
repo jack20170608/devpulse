@@ -2,55 +2,206 @@
 
 [目录](README.md) | [完整端点索引](08-endpoint-index.md)
 
+事件是 OpenCode 的实时观察面。UI、bridge、监控都应该以事件流为主，而不是轮询 message 作为唯一来源。
 
-## 实时事件：`GET /api/event`
+## 两类读取方式
 
-这是驱动 UI 和 bridge 的推荐入口。返回 SSE，事件体形如：
+| 方式 | 路径 | 特点 |
+|---|---|---|
+| 全局实时流 | `GET /api/event` | 所有 session 的事件，SSE；适合 UI 和 bridge |
+| durable session log | `GET /api/experimental/session/{id}/log` | 带 `after` 水位；适合恢复与重放 |
+
+**v2.5.1 实测注意**：durable log 可能只返回 `log.synced` 标记，不包含文本 delta。需要实时文本时必须订阅 `/api/event`，不能只依赖 session log。
+
+## `/api/event` 事件结构
 
 ```json
-{"id":"evt_...","created":1760000000000,"type":"session.text.delta",
- "data":{"sessionID":"ses_...","assistantMessageID":"msg_...","ordinal":0,"delta":"OK"}}
+{
+  "id": "evt_...",
+  "created": 1760000000000,
+  "type": "session.text.delta",
+  "data": {
+    "sessionID": "ses_...",
+    "assistantMessageID": "msg_...",
+    "ordinal": 0,
+    "delta": "OK"
+  }
+}
 ```
 
-常用 type：
+不是所有事件都有 `sessionID`：
 
-| type | 含义 |
-|---|---|
-| `server.connected` | 连接建立 |
-| `session.created` | session 创建 |
-| `session.inbox.enqueued/delivered` | 消息入队/投递 |
-| `session.execution.started/succeeded/failed/interrupted` | 执行状态 |
-| `session.step.*` | 模型 step |
-| `session.text.delta/ended` | 文本增量 |
-| `session.reasoning.*` | reasoning |
-| `session.tool.*` | 工具调用 |
-| `permission.asked/replied` | 权限请求 |
-| `session.usage.updated` | token/费用 |
-| `log.synced` | durable log 已同步 |
+- `server.connected`、部分 `project.updated` 是全局事件；
+- 客户端应按 `data.sessionID` 过滤自己关心的 session；
+- 事件可能带 `durable.aggregateID/seq/version`，用于 durable 恢复；
+- permission 事件通常没有 durable 字段，必须用 pending 列表兜底。
 
-`data.sessionID` 可用于多 session 过滤；没有 sessionID 的是全局事件。
+## 常用事件类型
 
-## durable log：`/api/experimental/session/{id}/log`
+| 类型 | 含义 | 典型用途 |
+|---|---|---|
+| `server.connected` | SSE 建立 | 标记连接就绪 |
+| `session.created` | session 创建 | 建立本地映射 |
+| `session.inbox.enqueued` | 消息入队 | 显示 pending |
+| `session.inbox.delivered` | 消息投递 | 开始执行 |
+| `session.inbox.cancelled` | 入队取消 | 清理 pending |
+| `session.execution.started` | 执行开始 | 置 running |
+| `session.execution.succeeded` | 成功结束 | 置 idle/成功 |
+| `session.execution.failed` | 失败结束 | 显示错误 |
+| `session.execution.interrupted` | 中断结束 | 置 idle/中断 |
+| `session.step.started` | 模型 step 开始 | 进度 |
+| `session.text.delta` | 文本增量 | 流式输出 |
+| `session.text.ended` | 文本结束 | 收尾 |
+| `session.reasoning.*` | reasoning | 可折叠展示 |
+| `session.tool.called/success/failed` | 工具调用 | 工具时间线 |
+| `permission.asked` | 等待审批 | 弹审批 |
+| `permission.replied` | 审批已处理 | 关闭审批 |
+| `session.usage.updated` | token/费用 | 统计 |
+| `session.idle` | 空闲 | 结束等待 |
+
+事件字段以 OpenAPI schema 为准，不同版本可能新增 type。
+
+## durable log 与恢复
 
 ```http
-GET /api/experimental/session/{id}/log?after=0&follow=true
+GET /api/experimental/session/{id}/log?after=42&follow=true
 ```
 
-- `after` 是排他聚合序号；
-- `follow=true` 保持流；
-- `log.synced` 表示已追上水位，不代表全部历史事件都被重新发送。
+- `after` 是排他 aggregate seq；
+- `follow=true` 保持连接；
+- `log.synced` 表示读到了服务端水位；
+- 断线后用最后处理的 seq 重连；
+- 如果 log 只返回 synced，就用 `GET /message`、`GET /permission` 补齐最终状态。
 
-**v2.5.1 实测注意**：该接口可能只发送 `log.synced` 标记，不包含文本 delta；需要实时输出时使用 `/api/event`。如果只依赖 durable log，应在目标版本上做契约测试。
+## wait、统计、导出
 
-## 等待和批量操作
+- `POST /api/experimental/session/{id}/wait`：等待 agent 空闲；空闲时立即 204；
+- `GET /api/experimental/session/stats`：按时间范围聚合 session、usage、工具可靠性；
+- `GET /api/experimental/session/{id}/export?sanitize=true`：导出 transcript，可脱敏；
+- `POST /api/experimental/session/import`：导入旧 transcript；
+- `GET /api/experimental/session/{id}/context/raw|usage`：上下文索引和 token 构成；
+- `GET/PUT/DELETE /instructions/entries`：session 级指令；
+- `GET /terminal`、`GET /terminal/read`：最近终端输出。
 
-- `POST /api/experimental/session/{id}/wait`：等待当前 agent 空闲，返回 204；
-- `GET /api/experimental/session/stats`：聚合统计；
-- `POST /api/experimental/session/import`：导入 transcript；
-- `GET /api/experimental/session/{id}/export`：导出 transcript；
-- `/context/raw`、`/context/usage`：上下文构成与 token 使用；
-- `/instructions/entries`：session 级指令；
-- `/skill`、`/terminal`：session 级技能和终端。
+## 客户端实现建议
+
+1. 启动时先 `GET /api/session/{id}` 获取当前状态；
+2. 建立 `/api/event`；
+3. 按 `data.sessionID` 过滤；
+4. 收到 `permission.asked` 后立即 `GET /permission` 同步 pending；
+5. 断线重连后先刷新 permission 和 message，再继续接收；
+6. UI 不要假设事件顺序跨 session 全局一致；每个 session 内按 `created`/持久 seq 排序。
+
+## 完整事件类型
+
+`/api/event?types=...` 可按事件类型过滤。当前 OpenAPI 枚举如下：
+
+```text
+location.shutdown
+models-dev.refreshed
+credential.updated
+credential.switched
+integration.updated
+provider.updated
+model.updated
+agent.updated
+session.created
+session.agent.selected
+session.model.selected
+session.moved
+session.renamed
+session.metadata.updated
+session.permissions
+session.viewed
+session.archived
+session.unarchived
+session.usage.updated
+session.deleted
+session.forked
+session.inbox.delivered
+session.inbox.enqueued
+session.inbox.cancelled
+session.inbox.delivery.changed
+session.execution.started
+session.execution.succeeded
+session.execution.failed
+session.execution.interrupted
+session.instructions.updated
+session.synthetic
+session.skill.activated
+session.shell.started
+session.shell.ended
+session.step.started
+session.step.first-token
+session.step.streamed
+session.step.ended
+session.step.failed
+session.text.started
+session.text.delta
+session.text.ended
+session.reasoning.started
+session.reasoning.delta
+session.reasoning.ended
+session.tool.input.started
+session.tool.input.delta
+session.tool.input.ended
+session.tool.called
+session.tool.durable
+session.tool.progress
+session.tool.success
+session.tool.failed
+session.retry.scheduled
+session.compaction.started
+session.compaction.delta
+session.compaction.ended
+session.compaction.failed
+session.revert.staged
+session.revert.cleared
+session.revert.committed
+filesystem.changed
+reference.updated
+permission.asked
+permission.replied
+plugin.updated
+project.updated
+worktree.updated
+worktree.resolved
+command.updated
+config.updated
+skill.updated
+pty.created
+pty.updated
+pty.exited
+pty.deleted
+persistent-pty.added
+persistent-pty.removed
+persistent-pty.updated
+shell.created
+shell.exited
+shell.deleted
+experimental.job.updated
+form.created
+form.replied
+form.cancelled
+websearch.updated
+experimental.push.updated
+artifact.updated
+env_secret.updated
+session.status
+session.idle
+tui.prompt.append
+tui.command.execute
+tui.toast.show
+tui.session.select
+installation.updated
+installation.update-available
+vcs.branch.updated
+mcp.status.changed
+mcp.resources.changed
+experimental.mcp.event
+```
+
+新增版本可能增加 type；未知 type 应保留原始 JSON，不要丢弃。
 
 ### 端点
 

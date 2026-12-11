@@ -16,8 +16,19 @@ Content-Type: application/json
   "location": {"directory": "{{opencode_directory}}"}
 }
 
+> {%
+    client.test("session created", function() {
+        client.assert(response.status === 200 || response.status === 201,
+            "expected HTTP 200/201, got " + response.status);
+        var body = typeof response.body === "string" ? JSON.parse(response.body) : response.body;
+        client.assert(body && body.data && body.data.id, "response missing data.id");
+        client.global.set("session_id", body.data.id);
+        client.global.set("session_title", body.data.title || "");
+    });
+%}
+
 ### 2. 入队一条消息（不执行）
-POST {{opencode_host}}/api/session/{{event_session.response.body.$.data.id}}/prompt
+POST {{opencode_host}}/api/session/{{session_id}}/prompt
 Authorization: {{opencode_auth}}
 Content-Type: application/json
 
@@ -35,7 +46,7 @@ Content-Type: application/json
 # curl -N --max-time 5 -u opencode:<password> {{opencode_host}}/api/event
 
 ### 4. durable session log —— after 是排他序号
-GET {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/log?after=0&follow=false
+GET {{opencode_host}}/api/experimental/session/{{session_id}}/log?after=0&follow=false
 Authorization: {{opencode_auth}}
 > {%
     client.test("status is 200", function() {
@@ -44,7 +55,7 @@ Authorization: {{opencode_auth}}
 %}
 
 ### 5. 等待 session 空闲（空闲时立即 204）
-POST {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/wait
+POST {{opencode_host}}/api/experimental/session/{{session_id}}/wait
 Authorization: {{opencode_auth}}
 > {%
     client.test("status is 204", function() {
@@ -57,27 +68,27 @@ GET {{opencode_host}}/api/experimental/session/stats
 Authorization: {{opencode_auth}}
 
 ### 7. 导出 transcript
-GET {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/export?sanitize=true
+GET {{opencode_host}}/api/experimental/session/{{session_id}}/export?sanitize=true
 Authorization: {{opencode_auth}}
 
 ### 8. 上下文 token 使用
-GET {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/context/usage
+GET {{opencode_host}}/api/experimental/session/{{session_id}}/context/usage
 Authorization: {{opencode_auth}}
 
 ### 9. 有序原始上下文
-GET {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/context/raw
+GET {{opencode_host}}/api/experimental/session/{{session_id}}/context/raw
 Authorization: {{opencode_auth}}
 
 ### 10. 指令条目
-GET {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/instructions/entries
+GET {{opencode_host}}/api/experimental/session/{{session_id}}/instructions/entries
 Authorization: {{opencode_auth}}
 
 ### 11. session 终端列表
-GET {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/terminal
+GET {{opencode_host}}/api/experimental/session/{{session_id}}/terminal
 Authorization: {{opencode_auth}}
 
 ### 12. 清理
-DELETE {{opencode_host}}/api/session/{{event_session.response.body.$.data.id}}
+DELETE {{opencode_host}}/api/session/{{session_id}}
 Authorization: {{opencode_auth}}
 
 ###
@@ -92,7 +103,7 @@ Authorization: {{opencode_auth}}
 # {"sessionID":"ses_example"}
 
 # ### 激活 skill
-# POST {{opencode_host}}/api/experimental/session/{{event_session.response.body.$.data.id}}/skill
+# POST {{opencode_host}}/api/experimental/session/{{session_id}}/skill
 # Authorization: {{opencode_auth}}
 # Content-Type: application/json
 #

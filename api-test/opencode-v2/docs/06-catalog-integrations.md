@@ -2,34 +2,73 @@
 
 [目录](README.md) | [完整端点索引](08-endpoint-index.md)
 
+本分类回答两个问题：OpenCode 当前“能用什么”（agent/model/provider/project/command/skill/form），以及“如何连接外部能力”（integration/MCP/credential/plugin/config）。
 
 ## 目录类资源
 
-| 资源 | 作用 |
-|---|---|
-| `/api/agent` | 可用 agent 列表/详情 |
-| `/api/model`、`/api/model/default` | 模型列表、默认模型 |
-| `/api/provider` | provider 列表/详情/认证状态 |
-| `/api/project` | 项目/目录列表 |
-| `/api/command` | 命令（slash command）目录 |
-| `/api/skill` | skill 目录 |
-| `/api/form` | 表单定义与提交 |
-| `/api/websearch` | web 搜索与 provider 状态 |
+### Agent
 
-这些接口主要用于 UI 下拉、模型选择和能力发现；实际执行仍通过 session。
+`GET /api/agent` 返回可用 agent；`GET /api/agent/{agentID}` 返回详情。agent 决定工具集、权限策略和提示词风格。创建 session 时通过 `agent` 字段选择。
+
+### Model / Provider
+
+- `GET /api/model`：模型列表；
+- `GET /api/model/default`：默认模型；
+- `GET /api/provider`：provider 列表；
+- `GET /api/provider/{providerID}`：单个 provider，含可用状态/认证信息。
+
+`Model.Ref` 通常是 `{providerID, id}`。切换模型用 `POST /api/session/{id}/model`。
+
+### Project / Command / Skill / Form
+
+| 资源 | 用途 |
+|---|---|
+| `/api/project` | 项目/目录列表；`PATCH` 更新项目元数据 |
+| `/api/command` | slash command 目录 |
+| `/api/skill` | skill 目录；session 激活用 experimental `/skill` |
+| `/api/form` | 待处理表单列表；session 内创建/回复表单 |
+| `/api/websearch` | web 搜索；`/provider` 查看可用 provider |
+
+目录接口主要给 UI 做选择器，不直接执行任务。
 
 ## 集成
 
-| 资源 | 作用 |
-|---|---|
-| `/api/integration` | 外部集成列表/认证方式 |
-| `/connect/key`、`external`、`oauth`、`command` | 不同认证流程；OAuth/command 有 attempt 状态轮询 |
-| `/api/mcp`、`/api/mcp/resource` | MCP server 状态与资源 |
-| `/api/credential` | 凭证列表、详情、激活 |
-| `/api/plugin` | 插件列表、GUI bundle、检查更新、安装更新 |
-| `/api/config` | 只读配置、shell 配置 |
+### Integration
 
-实验性 MCP 管理（`/api/experimental/mcp/*`）可在运行时添加/连接/断开 server；client-mcp token 供客户端接入。
+`GET /api/integration` 列出集成与认证方式；`GET /api/integration/{id}` 查看详情。连接方式：
+
+| 方式 | 接口 | 说明 |
+|---|---|---|
+| key | `POST /connect/key` | 直接提交 API key/secret |
+| external | `POST /connect/external` | 引用外部 credential source |
+| oauth | `POST /connect/oauth` | 返回授权 URL/attempt |
+| oauth status | `GET /connect/oauth/{attemptID}` | 轮询授权状态 |
+| oauth complete | `POST /connect/oauth/{attemptID}/complete` | 完成 code 交换 |
+| command | `POST /connect/command` | 运行外部认证命令 |
+| command status | `GET /connect/command/{attemptID}` | 轮询命令输出 |
+
+### MCP
+
+- `GET /api/mcp`：server 与连接状态；
+- `GET /api/mcp/resource`：resources/templates；
+- experimental：`PUT/DELETE /api/experimental/mcp/{server}`、`connect/disconnect`、MCP App resource/call；
+- `POST /api/experimental/client-mcp/token` + `GET /api/experimental/client-mcp`：客户端 MCP WebSocket。
+
+MCP server 的添加/连接会执行外部进程或网络访问，默认应要求用户确认。
+
+### Credential / Plugin / Config
+
+- `/api/credential`：凭证列表、创建、更新、删除、激活；响应不应返回明文 secret；
+- `/api/plugin`：插件列表、GUI bundle、检查更新、安装更新；
+- `/api/config`、`/api/config/shell`：只读配置和可用 shell；
+- 实验 `/api/experimental/config` 可 PATCH 全局配置，风险较高。
+
+## 使用顺序
+
+1. 先列 provider/model/agent，确认能力；
+2. 创建 session 时指定 agent/model；
+3. 需要外部工具时再配置 integration/MCP；
+4. 插件和全局配置修改应放在最后，并显式确认。
 
 ### 端点
 

@@ -2,8 +2,7 @@
 
 [目录](README.md) | [完整端点索引](08-endpoint-index.md)
 
-
-OpenCode 在执行敏感工具前会创建 permission 请求。请求先以 `permission.asked` 事件出现，再通过 reply 接口决定是否执行。
+Permission 是 OpenCode 工具执行的安全闸门。一次审批由“请求 → 待处理 → 回复 → 事件确认”组成；宿主必须按 `requestID` 幂等处理。
 
 ## 数据模型
 
@@ -16,40 +15,72 @@ OpenCode 在执行敏感工具前会创建 permission 请求。请求先以 `per
   "save": ["bash"],
   "metadata": {},
   "source": {"type":"tool","messageID":"msg_...","id":"..."},
-  "message": "..."
+  "message": "optional explanation"
 }
 ```
 
-`decision`：
-
-| 值 | 含义 |
+| 字段 | 含义 |
 |---|---|
-| `once` | 只允许这次 |
-| `always` | 允许并保存规则 |
-| `reject` | 拒绝，可带 message |
+| `id` | `per_...`，审批主键 |
+| `sessionID` | 所属 session |
+| `action` | 工具/动作类别，例如 `bash` |
+| `resources` | 具体资源或命令，必须原样展示 |
+| `save` | 可保存的规则资源 |
+| `source` | 触发来源，通常是 tool + messageID |
+| `message` | 请求附带说明 |
 
-## 审批流程
+`Permission.Effect`：`allow` / `deny` / `ask`。`Permission.Reply`：`once` / `always` / `reject`。
+
+## 状态机
 
 ```text
-agent -> permission.asked event
-host -> GET /api/session/{id}/permission
-host -> POST /api/session/{id}/permission/{requestID}/reply
-     {"decision":"once","message":null}
+created -> asked -> pending_host
+                    -> approved(once) -> replied
+                    -> approved(always) -> replied + saved rule
+                    -> rejected -> replied
+                    -> expired/not found -> 404
 ```
 
-成功返回 `204`；请求已过期/已处理返回 `404 PermissionNotFoundError`。
+- 请求先由 `permission.asked` 事件出现；
+- 宿主的 pending 列表来自 `GET /api/session/{id}/permission` 或 `GET /api/permission/request`；
+- 回复成功返回 204；
+- 请求已被处理或过期返回 `404 PermissionNotFoundError`；
+- 重复回复同一 requestID 应按 404/幂等处理，不要报致命错误；
+- `always` 会写 saved permission，后续同 action/resource 可能不再询问。
 
-## 保存的权限
+## 审批接口
 
-`GET /api/permission/saved` 列已保存规则；`PATCH` 修改 action/resource；`DELETE` 删除。`always` 决策会写保存规则，下一次匹配时可能不再询问。
+```http
+GET /api/session/{id}/permission
+GET /api/session/{id}/permission/{requestID}
+POST /api/session/{id}/permission/{requestID}/reply
+{"decision":"once","message":null}
+```
 
-## 审批策略
+`POST /api/session/{id}/permission` 可以手工创建请求；它的响应是 `{data:{id,effect}}`，`effect=ask` 时才进入 pending。这个接口适合测试审批链路，不是真实 agent 的正常入口。
 
-- 拒绝时给出 `message`，让 agent 知道原因；
-- `once` 是默认安全选择；
-- `always` 只对确定安全的 action/resource 使用；
-- host 应保留原始 `resources` 展示，不要仅显示摘要；
-- 审批必须按 `requestID` 幂等，重复 reply 要处理 404。
+## saved permissions
+
+- `GET /api/permission/saved`：列出保存规则；
+- `PATCH /api/permission/saved/{id}`：修改 action/resource；
+- `DELETE /api/permission/saved/{id}`：删除。
+
+`always` 只应在确定安全的 action/resource 上使用；把 `resources` 展示成完整命令行/路径，不要只显示摘要。
+
+## 事件与恢复
+
+- `permission.asked`：新请求；
+- `permission.replied`：审批已处理；
+- SSE 断线可能丢掉 `permission.asked`，重连后必须重新拉 pending；
+- 宿主离线时建议设置审批 TTL，过期自动 reject，避免 agent 永久挂起；
+- 审批状态只以 requestID 为准，不要用数组下标做持久关联。
+
+## 安全边界
+
+- `resources` 是安全决策的一部分，不能截断或改写；
+- `always` 会持久化规则，必须二次确认；
+- bridge 场景下，文件通道的写入者可伪造 reply；不可信 sandbox 需要命令签名或隔离；
+- 审批 UI 应展示 action、完整 resources、source message 和风险说明。
 
 ### 端点
 
