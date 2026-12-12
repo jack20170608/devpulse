@@ -1,7 +1,6 @@
 package io.github.devpulse.server;
 
 import io.github.devpulse.server.config.ServerSettings;
-import io.github.devpulse.server.opencode.OpencodeConfig;
 import io.github.devpulse.server.opencode.OpencodeService;
 import io.github.devpulse.storage.jdbi.JdbiRunStore;
 import java.io.IOException;
@@ -34,7 +33,7 @@ public final class ServerContext implements AutoCloseable {
         this.startedAt = startedAt;
         this.store = store;
         this.runs = new RunCoordinator(store, settings);
-        this.opencode = new OpencodeService(OpencodeConfig.fromEnvironment());
+        this.opencode = new OpencodeService(settings.opencode());
     }
 
     /**

@@ -118,6 +118,73 @@ devpulse server config validate # 校验下次启动的配置
 devpulse server config set server.port 12581 # 设置下次启动的端口
 ```
 
+### 配置分层与优先级
+
+服务端配置统一由 `AppConfig` 聚合，每个子系统有独立记录：
+
+```text
+AppConfig
+├── WebConfig        host, port
+├── RunConfig        directory, bash, max-jobs
+├── LogConfig        level
+├── StorageConfig    database, runs
+└── OpencodeConfig   mode, url, password, bridge-root
+```
+
+优先级固定为：
+
+```text
+CLI option > 配置文件 > 环境变量 > 程序默认值
+```
+
+`server start` / `server run` / `ServerMain` 都接受同一组参数：
+
+```text
+--config <path>              --host <host>
+--port <n>                   --directory <path>
+--run-bash <path>            --max-jobs <n>
+--log-level <level>          --database <path>
+--runs <path>                --opencode-mode direct|bridge
+--opencode-url <uri>         --opencode-password <value>
+--opencode-bridge-root <path>
+```
+
+配置文件仍是一个 HOCON 文件，默认 `~/.devpulse/config.conf`；也可以由
+`DEVPULSE_CONFIG` 指定。配置键：
+
+```hocon
+devpulse {
+  server { host = 127.0.0.1, port = 12580 }
+  run { directory = ".", bash = auto, max-jobs = 4 }
+  log { level = info }
+  storage { database = "/absolute/server-data", runs = "/absolute/runs" }
+  opencode {
+    mode = direct
+    url = "http://127.0.0.1:4096"
+    bridge-root = "/absolute/opencode-bridge"
+  }
+}
+```
+
+对应环境变量：
+
+```text
+DEVPULSE_CONFIG
+DEVPULSE_SERVER_HOST / DEVPULSE_SERVER_PORT
+DEVPULSE_RUN_DIRECTORY / DEVPULSE_RUN_BASH / DEVPULSE_RUN_MAX_JOBS
+DEVPULSE_LOG_LEVEL
+DEVPULSE_STORAGE_DATABASE / DEVPULSE_STORAGE_RUNS
+DEVPULSE_OPENCODE_MODE / DEVPULSE_OPENCODE_URL /
+DEVPULSE_OPENCODE_PASSWORD / DEVPULSE_OPENCODE_BRIDGE_ROOT
+```
+
+`opencode.password` 可以来自配置文件或 CLI，但会进入文件/进程参数；生产环境优先使用
+`DEVPULSE_OPENCODE_PASSWORD`，并限制配置文件权限。CLI 的 `--opencode-password` 会出现在进程
+列表中，和现有 shell 参数一样需要按敏感信息处理。
+
+`server config show` 会显示最终值和来源（`command line`、配置文件、`environment (...)` 或
+`default`）。`server config set` 修改的是下一次启动的文件值，不改变已经运行的服务。
+
 `server doctor --format json` 输出机器可读的诊断结果。
 `server config` 默认管理 `~/.devpulse/config.conf`，可用 `--config <路径>` 指定文件。
 可设置 `server.host`、`server.port`、`run.directory`、`run.bash`、`run.max-jobs`、
@@ -202,6 +269,44 @@ diagnostics and Devpulse configuration. Diagnostics show Java, Bash, tools, and 
 checks; the read-only configuration shows the running server's effective settings, startup
 file, and setting sources. Use `devpulse server config` to change settings. The dashboard
 cannot edit workflows.
+
+### Configuration hierarchy and precedence
+
+All server settings are aggregated by `AppConfig`, with one record per subsystem:
+
+```text
+AppConfig
+├── WebConfig        host, port
+├── RunConfig        directory, bash, max-jobs
+├── LogConfig        level
+├── StorageConfig    database, runs
+└── OpencodeConfig   mode, url, password, bridge-root
+```
+
+Precedence is fixed: **CLI option > configuration file > environment > built-in default**.
+
+`server start`, `server run`, and `ServerMain` accept the same options:
+
+```text
+--config <path>              --host <host>
+--port <n>                   --directory <path>
+--run-bash <path>            --max-jobs <n>
+--log-level <level>          --database <path>
+--runs <path>                --opencode-mode direct|bridge
+--opencode-url <uri>         --opencode-password <value>
+--opencode-bridge-root <path>
+```
+
+The HOCON file remains at `~/.devpulse/config.conf` by default, or is selected by `--config` or
+`DEVPULSE_CONFIG`. The corresponding environment variables are `DEVPULSE_SERVER_HOST`,
+`DEVPULSE_SERVER_PORT`, `DEVPULSE_RUN_DIRECTORY`, `DEVPULSE_RUN_BASH`, `DEVPULSE_RUN_MAX_JOBS`,
+`DEVPULSE_LOG_LEVEL`, `DEVPULSE_STORAGE_DATABASE`, `DEVPULSE_STORAGE_RUNS`,
+`DEVPULSE_OPENCODE_MODE`, `DEVPULSE_OPENCODE_URL`, `DEVPULSE_OPENCODE_PASSWORD`, and
+`DEVPULSE_OPENCODE_BRIDGE_ROOT`.
+
+`opencode.password` can also come from the file or CLI, but those forms are less private: restrict
+the file permissions and prefer `DEVPULSE_OPENCODE_PASSWORD`; `--opencode-password` is visible in
+the process list. `server config show` reports the final values and their sources.
 
 ### OpenCode bridge (optional)
 

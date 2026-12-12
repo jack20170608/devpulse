@@ -9,6 +9,7 @@ import io.github.devpulse.server.json.Json;
 import io.github.devpulse.server.state.ServerState;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -190,6 +191,9 @@ public final class ServerCommand implements Runnable {
                 description = "Configuration file (default: ~/.devpulse/config.conf).")
         Path configFile;
 
+        @Option(names = "--host", description = "Loopback host to bind.")
+        String host;
+
         @Option(names = "--port", description = "Port to bind (default: from configuration).")
         Integer port;
 
@@ -207,13 +211,62 @@ public final class ServerCommand implements Runnable {
                                 + " configuration).")
         Path directory;
 
+        @Option(names = "--run-bash", description = "Bash executable, or auto.")
+        Path bash;
+
+        @Option(names = "--max-jobs", description = "Maximum concurrent jobs.")
+        Integer maxJobs;
+
+        @Option(names = "--log-level", description = "trace, debug, info, warn or error.")
+        String logLevel;
+
+        @Option(names = "--database", description = "H2 database base path.")
+        Path database;
+
+        @Option(names = "--runs", description = "Run data directory.")
+        Path runs;
+
+        @Option(names = "--opencode-mode", description = "direct or bridge.")
+        String opencodeMode;
+
+        @Option(names = "--opencode-url", description = "opencode serve URL.")
+        String opencodeUrl;
+
+        @Option(names = "--opencode-password", description = "opencode HTTP Basic password.")
+        String opencodePassword;
+
+        @Option(names = "--opencode-bridge-root", description = "Shared bridge root.")
+        Path opencodeBridgeRoot;
+
         Integer fail(String message, int code) {
             spec.commandLine().getErr().println("devpulse: " + message);
             return code;
         }
 
         AppConfig config() {
-            return AppConfig.load(configFile, port, directory);
+            URI url = null;
+            if (opencodeUrl != null) {
+                try {
+                    url = new URI(opencodeUrl);
+                } catch (URISyntaxException exception) {
+                    throw new IllegalArgumentException("--opencode-url must be a URI");
+                }
+            }
+            return AppConfig.load(
+                    configFile,
+                    new AppConfig.Overrides(
+                            host,
+                            port,
+                            directory,
+                            bash,
+                            maxJobs,
+                            logLevel,
+                            database,
+                            runs,
+                            opencodeMode,
+                            url,
+                            opencodePassword,
+                            opencodeBridgeRoot));
         }
 
         /** The process to spawn: ServerMain for a JAR, the subcommand for a native binary. */
@@ -230,6 +283,10 @@ public final class ServerCommand implements Runnable {
                 command.add("server");
                 command.add("run");
             }
+            if (host != null) {
+                command.add("--host");
+                command.add(host);
+            }
             if (port != null) {
                 command.add("--port");
                 command.add(Integer.toString(port));
@@ -237,6 +294,42 @@ public final class ServerCommand implements Runnable {
             if (directory != null) {
                 command.add("--directory");
                 command.add(directory.toAbsolutePath().toString());
+            }
+            if (bash != null) {
+                command.add("--run-bash");
+                command.add(bash.toAbsolutePath().toString());
+            }
+            if (maxJobs != null) {
+                command.add("--max-jobs");
+                command.add(Integer.toString(maxJobs));
+            }
+            if (logLevel != null) {
+                command.add("--log-level");
+                command.add(logLevel);
+            }
+            if (database != null) {
+                command.add("--database");
+                command.add(database.toAbsolutePath().toString());
+            }
+            if (runs != null) {
+                command.add("--runs");
+                command.add(runs.toAbsolutePath().toString());
+            }
+            if (opencodeMode != null) {
+                command.add("--opencode-mode");
+                command.add(opencodeMode);
+            }
+            if (opencodeUrl != null) {
+                command.add("--opencode-url");
+                command.add(opencodeUrl);
+            }
+            if (opencodePassword != null) {
+                command.add("--opencode-password");
+                command.add(opencodePassword);
+            }
+            if (opencodeBridgeRoot != null) {
+                command.add("--opencode-bridge-root");
+                command.add(opencodeBridgeRoot.toAbsolutePath().toString());
             }
             command.add("--config");
             command.add(config.file().toString());
@@ -353,7 +446,8 @@ public final class ServerCommand implements Runnable {
             var self = selfCommand();
             if (self.isEmpty()) {
                 return fail(
-                        "cannot locate this executable; run 'devpulse server run' in the foreground",
+                        "cannot locate this executable; run 'devpulse server run' in the"
+                                + " foreground",
                         ExitCodes.INFRASTRUCTURE);
             }
             try {

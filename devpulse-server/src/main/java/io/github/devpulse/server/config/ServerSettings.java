@@ -1,27 +1,27 @@
 package io.github.devpulse.server.config;
 
+import io.github.devpulse.server.opencode.OpencodeConfig;
 import java.nio.file.Path;
 
 /**
  * Everything the server needs before it starts.
  *
- * @param host the interface to bind; loopback only
- * @param port the port to bind; {@code 12580} by default, and a busy port is an error rather than a
- *     silent fallback so clients always know where to connect. Zero asks the OS for a port and is
- *     used only by tests.
+ * <p>The runtime settings are a composition of the same sub-configurations as {@link AppConfig};
+ * the embedded constructors exist for tests that do not load a configuration file.
+ *
+ * @param web HTTP listener settings
+ * @param run workspace execution defaults
+ * @param storage database and run storage paths
+ * @param opencode optional opencode transport settings
  * @param stateFile where the running server records pid, port and boot id
- * @param directory the workspace directory the doctor report inspects
- * @param database the central workflow database the server owns
- * @param runs the server-owned directory containing run data and logs
  * @param config the immutable startup configuration, absent in embedded/test servers
  */
 public record ServerSettings(
-        String host,
-        int port,
+        WebConfig web,
+        RunConfig run,
+        StorageConfig storage,
+        OpencodeConfig opencode,
         Path stateFile,
-        Path directory,
-        Path database,
-        Path runs,
         AppConfig config) {
 
     /** The port a personal local server uses unless told otherwise. */
@@ -31,26 +31,82 @@ public record ServerSettings(
 
     public static ServerSettings from(AppConfig config) {
         return new ServerSettings(
-                config.host(),
-                config.port(),
+                config.web(),
+                config.run(),
+                config.storage(),
+                config.opencode(),
                 ServerPaths.defaults().state(),
-                config.runDirectory().toAbsolutePath().normalize(),
-                config.database(),
-                config.runs(),
                 config);
     }
 
+    public String host() {
+        return web.host();
+    }
+
+    public int port() {
+        return web.port();
+    }
+
+    public Path directory() {
+        return run.directory();
+    }
+
+    public Path database() {
+        return storage.database();
+    }
+
+    public Path runs() {
+        return storage.runs();
+    }
+
     public Path bash() {
-        return config == null ? null : config.bash();
+        return run.bash();
     }
 
     public int maxJobs() {
-        return config == null ? DEFAULT_JOBS : config.maxJobs();
+        return run.maxJobs();
+    }
+
+    public ServerSettings {
+        if (web == null || run == null || storage == null || opencode == null) {
+            throw new IllegalArgumentException(
+                    "Server settings need web, run, storage and opencode");
+        }
+        if (stateFile == null) {
+            throw new IllegalArgumentException("Server settings need a state file");
+        }
+    }
+
+    /** Test-friendly form with the default max jobs and opencode settings. */
+    public ServerSettings(
+            String host, int port, Path stateFile, Path directory, Path database, Path runs) {
+        this(
+                new WebConfig(host, port),
+                new RunConfig(directory, null, DEFAULT_JOBS),
+                new StorageConfig(database, runs),
+                OpencodeConfig.defaults(),
+                stateFile,
+                null);
     }
 
     public ServerSettings(
-            String host, int port, Path stateFile, Path directory, Path database, Path runs) {
-        this(host, port, stateFile, directory, database, runs, null);
+            String host,
+            int port,
+            Path stateFile,
+            Path directory,
+            Path database,
+            Path runs,
+            AppConfig config) {
+        this(
+                new WebConfig(host, port),
+                new RunConfig(
+                        directory,
+                        config == null ? null : config.bash(),
+                        config == null ? DEFAULT_JOBS : config.maxJobs()),
+                new StorageConfig(database, runs),
+                config == null ? OpencodeConfig.defaults() : config.opencode(),
+                stateFile,
+                config);
     }
 
     /** A test-friendly form that keeps the database next to the state file. */
@@ -72,17 +128,5 @@ public record ServerSettings(
                 directory,
                 database,
                 stateFile.toAbsolutePath().getParent().resolve("runs"));
-    }
-
-    public ServerSettings {
-        if (!"127.0.0.1".equals(host) && !"localhost".equals(host)) {
-            throw new IllegalArgumentException("Server must bind loopback, not " + host);
-        }
-        if (port < 0 || port > 65535) {
-            throw new IllegalArgumentException("Port must be between 0 and 65535, not " + port);
-        }
-        if (database == null || runs == null) {
-            throw new IllegalArgumentException("Server needs database and run directory paths");
-        }
     }
 }

@@ -4,33 +4,36 @@ import com.typesafe.config.Config;
 import com.typesafe.config.ConfigException;
 import com.typesafe.config.ConfigFactory;
 import com.typesafe.config.ConfigParseOptions;
-import com.typesafe.config.ConfigResolveOptions;
+import io.github.devpulse.server.opencode.OpencodeConfig;
+import java.net.InetAddress;
+import java.net.URI;
+import java.net.UnknownHostException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * The application configuration: one HOCON file, command-line overrides, built-in defaults.
+ * The application configuration: defaults, environment, one HOCON file, and command-line overrides.
  *
- * <p>There is deliberately no directory scanning and no workspace/user layering. A missing file
+ * <p>Precedence is intentionally fixed: command line &gt; configuration file &gt; environment &gt;
+ * built-in default. There is no directory scanning and no workspace/user layering. A missing file
  * means defaults; a malformed file is an error rather than a silent fallback, because a typo in a
  * port should never start the server somewhere unexpected.
  *
- * <p>Every resolved value records where it came from, so {@code doctor} can explain the outcome
- * instead of leaving the user to guess which layer won.
+ * <p>The global record owns the sub-configurations; each subsystem can stay unaware of where its
+ * values came from. Every resolved value records its source so {@code doctor} and {@code server
+ * config show} can explain the outcome.
  */
 public record AppConfig(
-        String host,
-        int port,
-        Path runDirectory,
-        String logLevel,
-        Path database,
-        Path runs,
-        Path bash,
-        int maxJobs,
+        WebConfig web,
+        RunConfig run,
+        LogConfig log,
+        StorageConfig storage,
+        OpencodeConfig opencode,
         Path file,
         Map<String, String> sources) {
 
@@ -43,32 +46,86 @@ public record AppConfig(
                     "run.max-jobs",
                     "log.level",
                     "storage.database",
-                    "storage.runs");
+                    "storage.runs",
+                    "opencode.mode",
+                    "opencode.url",
+                    "opencode.password",
+                    "opencode.bridge-root");
 
-    /** The path used when {@code --config} is not given. */
+    private static final String DEFAULT_HOST = "127.0.0.1";
+    private static final int DEFAULT_PORT = WebConfig.DEFAULT_PORT;
+    private static final Path DEFAULT_DIRECTORY = Path.of(".");
+    private static final int DEFAULT_MAX_JOBS = RunConfig.DEFAULT_MAX_JOBS;
+    private static final String DEFAULT_LOG_LEVEL = "info";
+    private static final String DEFAULT_OPENCODE_MODE = "direct";
+    private static final String DEFAULT_OPENCODE_URL = "http://127.0.0.1:4096";
+
+    /** Command-line values. Every field is nullable; {@code null} means "not supplied". */
+    public record Overrides(
+            String host,
+            Integer port,
+            Path runDirectory,
+            Path bash,
+            Integer maxJobs,
+            String logLevel,
+            Path database,
+            Path runs,
+            String opencodeMode,
+            URI opencodeUrl,
+            String opencodePassword,
+            Path opencodeBridgeRoot) {
+
+        public static Overrides none() {
+            return new Overrides(
+                    null, null, null, null, null, null, null, null, null, null, null, null);
+        }
+    }
+
+    /** The path used when {@code --config} and {@code DEVPULSE_CONFIG} are absent. */
     public static Path defaultFile() {
         return Path.of(System.getProperty("user.home"), ".devpulse", "config.conf");
     }
 
-    private static final String DEFAULTS =
-            """
-            devpulse {
-              server { host = "127.0.0.1", port = 12580 }
-              run { directory = ".", max-jobs = %d }
-              log { level = "info" }
-            }
-            """
-                    .formatted(ServerSettings.DEFAULT_JOBS);
-
     /**
-     * Loads the configuration.
+     * Loads the configuration with command-line overrides and process environment.
      *
-     * @param file the configuration file, or {@code null} to use {@link #defaultFile()}
+     * @param file the configuration file, or {@code null} to use {@code DEVPULSE_CONFIG} or {@link
+     *     #defaultFile()}
      * @param portOverride a port from the command line, or {@code null}
      * @param directoryOverride a run directory from the command line, or {@code null}
      */
     public static AppConfig load(Path file, Integer portOverride, Path directoryOverride) {
-        var path = (file == null ? defaultFile() : file).toAbsolutePath().normalize();
+        return loadWithEnvironment(
+                file,
+                new Overrides(
+                        null,
+                        portOverride,
+                        directoryOverride,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                System.getenv());
+    }
+
+    public static AppConfig load(Path file, Overrides overrides) {
+        return loadWithEnvironment(file, overrides, System.getenv());
+    }
+
+    /**
+     * Visible for tests: pass an explicit environment so precedence can be tested without mutating
+     * the process environment.
+     */
+    public static AppConfig loadWithEnvironment(
+            Path file, Overrides overrides, Map<String, String> environment) {
+        var cli = overrides == null ? Overrides.none() : overrides;
+        var env = environment == null ? Map.<String, String>of() : environment;
+        var path = chooseFile(file, env);
         var missing = Files.notExists(path, LinkOption.NOFOLLOW_LINKS);
         if (!missing && !Files.isRegularFile(path)) {
             throw new IllegalArgumentException("Configuration is not a regular file: " + path);
@@ -80,7 +137,7 @@ public record AppConfig(
                             : ConfigFactory.parseFile(
                                     path.toFile(),
                                     ConfigParseOptions.defaults().setAllowMissing(false));
-            return resolve(path, persisted, portOverride, directoryOverride);
+            return resolve(path, persisted, cli, env);
         } catch (ConfigException exception) {
             throw new IllegalArgumentException(
                     "cannot read configuration " + path + ": " + exception.getMessage(), exception);
@@ -89,88 +146,330 @@ public record AppConfig(
 
     /** Validate a proposed edit using the same rules as startup, without writing it. */
     public static void validate(Path path, Config persisted) {
-        resolve(path, persisted, null, null);
+        resolve(path.toAbsolutePath().normalize(), persisted, Overrides.none(), Map.of());
+    }
+
+    private static Path chooseFile(Path file, Map<String, String> environment) {
+        if (file != null) {
+            return file.toAbsolutePath().normalize();
+        }
+        var fromEnv = environment.get("DEVPULSE_CONFIG");
+        if (fromEnv != null && !fromEnv.isBlank()) {
+            return Path.of(fromEnv).toAbsolutePath().normalize();
+        }
+        return defaultFile().toAbsolutePath().normalize();
     }
 
     private static AppConfig resolve(
-            Path path, Config persisted, Integer portOverride, Path directoryOverride) {
+            Path path, Config persisted, Overrides cli, Map<String, String> environment) {
         var sources = new LinkedHashMap<String, String>();
-        var config =
-                persisted
-                        .withFallback(ConfigFactory.parseString(DEFAULTS))
-                        .resolve(ConfigResolveOptions.defaults());
-        for (var key : KEYS) {
-            sources.put(
-                    key, persisted.hasPathOrNull("devpulse." + key) ? path.toString() : "default");
-        }
+        var paths = ServerPaths.defaults();
+        var defaultBridgeRoot = paths.home().resolve("opencode-bridge");
 
-        var host = config.getString("devpulse.server.host");
-        var port = portOverride == null ? config.getInt("devpulse.server.port") : portOverride;
-        if (portOverride != null) {
-            sources.put("server.port", "command line");
-        }
-        var directory =
-                directoryOverride == null
-                        ? Path.of(config.getString("devpulse.run.directory"))
-                        : directoryOverride;
-        if (directoryOverride != null) {
-            sources.put("run.directory", "command line");
-        }
+        var host =
+                text(
+                        "server.host",
+                        cli.host(),
+                        DEFAULT_HOST,
+                        path,
+                        persisted,
+                        environment,
+                        "DEVPULSE_SERVER_HOST",
+                        sources);
+        var port =
+                integer(
+                        "server.port",
+                        cli.port(),
+                        DEFAULT_PORT,
+                        path,
+                        persisted,
+                        environment,
+                        "DEVPULSE_SERVER_PORT",
+                        sources);
+        var runDirectory =
+                pathValue(
+                        "run.directory",
+                        cli.runDirectory(),
+                        DEFAULT_DIRECTORY,
+                        path,
+                        persisted,
+                        environment,
+                        "DEVPULSE_RUN_DIRECTORY",
+                        sources,
+                        false,
+                        false);
+        var bash =
+                pathValue(
+                        "run.bash",
+                        cli.bash(),
+                        null,
+                        path,
+                        persisted,
+                        environment,
+                        "DEVPULSE_RUN_BASH",
+                        sources,
+                        true,
+                        true);
+        var maxJobs =
+                integer(
+                        "run.max-jobs",
+                        cli.maxJobs(),
+                        DEFAULT_MAX_JOBS,
+                        path,
+                        persisted,
+                        environment,
+                        "DEVPULSE_RUN_MAX_JOBS",
+                        sources);
+        var logLevel =
+                text(
+                        "log.level",
+                        cli.logLevel(),
+                        DEFAULT_LOG_LEVEL,
+                        path,
+                        persisted,
+                        environment,
+                        "DEVPULSE_LOG_LEVEL",
+                        sources);
+        var database =
+                pathValue(
+                        "storage.database",
+                        cli.database(),
+                        paths.home().resolve("server-data"),
+                        path,
+                        persisted,
+                        environment,
+                        "DEVPULSE_STORAGE_DATABASE",
+                        sources,
+                        false,
+                        true);
+        var runs =
+                pathValue(
+                        "storage.runs",
+                        cli.runs(),
+                        paths.home().resolve("runs"),
+                        path,
+                        persisted,
+                        environment,
+                        "DEVPULSE_STORAGE_RUNS",
+                        sources,
+                        false,
+                        true);
+        var opencodeMode =
+                text(
+                        "opencode.mode",
+                        cli.opencodeMode(),
+                        DEFAULT_OPENCODE_MODE,
+                        path,
+                        persisted,
+                        environment,
+                        "DEVPULSE_OPENCODE_MODE",
+                        sources);
+        var opencodeUrl =
+                text(
+                        "opencode.url",
+                        cli.opencodeUrl() == null ? null : cli.opencodeUrl().toString(),
+                        DEFAULT_OPENCODE_URL,
+                        path,
+                        persisted,
+                        environment,
+                        "DEVPULSE_OPENCODE_URL",
+                        sources);
+        var opencodePassword =
+                text(
+                        "opencode.password",
+                        cli.opencodePassword(),
+                        null,
+                        path,
+                        persisted,
+                        environment,
+                        "DEVPULSE_OPENCODE_PASSWORD",
+                        sources);
+        var bridgeRoot =
+                pathValue(
+                        "opencode.bridge-root",
+                        cli.opencodeBridgeRoot(),
+                        defaultBridgeRoot,
+                        path,
+                        persisted,
+                        environment,
+                        "DEVPULSE_OPENCODE_BRIDGE_ROOT",
+                        sources,
+                        false,
+                        true);
 
-        if (!"127.0.0.1".equals(host) && !"localhost".equals(host)) {
-            throw new IllegalArgumentException(
-                    "devpulse.server.host must be a loopback address, not " + host);
-        }
         if (port < 1 || port > 65535) {
             throw new IllegalArgumentException(
-                    "devpulse.server.port must be between 1 and 65535, not " + port);
+                    "server.port must be between 1 and 65535, not " + port);
         }
-        var level = config.getString("devpulse.log.level").toLowerCase(java.util.Locale.ROOT);
-        if (!java.util.Set.of("trace", "debug", "info", "warn", "error").contains(level)) {
-            throw new IllegalArgumentException(
-                    "devpulse.log.level must be trace, debug, info, warn or error, not " + level);
-        }
-        var maxJobs = config.getNumber("devpulse.run.max-jobs").doubleValue();
-        if (maxJobs < 1 || maxJobs > Integer.MAX_VALUE || maxJobs != Math.rint(maxJobs)) {
-            throw new IllegalArgumentException("devpulse.run.max-jobs must be a positive integer");
-        }
-        var database =
-                absolutePath(
-                        config,
-                        "storage.database",
-                        ServerPaths.defaults().home().resolve("server-data"));
-        if (database.getFileName() == null) {
-            throw new IllegalArgumentException(
-                    "devpulse.storage.database must name a database file");
-        }
-
+        var web = new WebConfig(host, port);
+        var runConfig = new RunConfig(runDirectory, bash, maxJobs);
+        var logConfig = new LogConfig(logLevel);
+        var storageConfig = new StorageConfig(database, runs);
+        var opencode =
+                new OpencodeConfig(
+                        parseMode(opencodeMode),
+                        parseUri(opencodeUrl),
+                        blankToNull(opencodePassword),
+                        bridgeRoot);
         return new AppConfig(
-                host,
-                port,
-                directory,
-                level,
-                database,
-                absolutePath(config, "storage.runs", ServerPaths.defaults().home().resolve("runs")),
-                absolutePath(config, "run.bash", null),
-                (int) maxJobs,
-                path,
-                Map.copyOf(sources));
+                web, runConfig, logConfig, storageConfig, opencode, path, Map.copyOf(sources));
     }
 
-    private static Path absolutePath(Config config, String name, Path fallback) {
-        var key = "devpulse." + name;
-        if (!config.hasPathOrNull(key) || (fallback == null && config.getIsNull(key))) {
-            return fallback == null ? null : fallback.toAbsolutePath().normalize();
+    private static String text(
+            String key,
+            String cli,
+            String defaultValue,
+            Path path,
+            Config persisted,
+            Map<String, String> environment,
+            String envName,
+            Map<String, String> sources) {
+        if (cli != null) {
+            sources.put(key, "command line");
+            return cli;
         }
-        var value = config.getString(key);
-        if (fallback == null && "auto".equals(value)) {
+        var hoconKey = "devpulse." + key;
+        if (persisted.hasPath(hoconKey)) {
+            sources.put(key, path.toString());
+            return persisted.getString(hoconKey);
+        }
+        var fromEnv = environment.get(envName);
+        if (fromEnv != null && !fromEnv.isBlank()) {
+            sources.put(key, "environment (" + envName + ")");
+            return fromEnv;
+        }
+        sources.put(key, "default");
+        return defaultValue != null ? defaultValue : null;
+    }
+
+    private static int integer(
+            String key,
+            Integer cli,
+            int defaultValue,
+            Path path,
+            Config persisted,
+            Map<String, String> environment,
+            String envName,
+            Map<String, String> sources) {
+        if (cli != null) {
+            sources.put(key, "command line");
+            return cli;
+        }
+        var hoconKey = "devpulse." + key;
+        if (persisted.hasPath(hoconKey)) {
+            sources.put(key, path.toString());
+            try {
+                return persisted.getInt(hoconKey);
+            } catch (ConfigException.WrongType exception) {
+                throw new IllegalArgumentException(hoconKey + " must be an integer", exception);
+            }
+        }
+        var fromEnv = environment.get(envName);
+        if (fromEnv != null && !fromEnv.isBlank()) {
+            sources.put(key, "environment (" + envName + ")");
+            try {
+                return Integer.parseInt(fromEnv.trim());
+            } catch (NumberFormatException exception) {
+                throw new IllegalArgumentException(
+                        envName + " must be an integer, not " + fromEnv, exception);
+            }
+        }
+        sources.put(key, "default");
+        return defaultValue;
+    }
+
+    private static Path pathValue(
+            String key,
+            Path cli,
+            Path defaultValue,
+            Path path,
+            Config persisted,
+            Map<String, String> environment,
+            String envName,
+            Map<String, String> sources,
+            boolean autoAllowed,
+            boolean requireAbsolute) {
+        String raw;
+        if (cli != null) {
+            sources.put(key, "command line");
+            raw = cli.toString();
+        } else {
+            var hoconKey = "devpulse." + key;
+            if (persisted.hasPath(hoconKey)) {
+                sources.put(key, path.toString());
+                raw = persisted.getString(hoconKey);
+            } else {
+                var fromEnv = environment.get(envName);
+                if (fromEnv != null && !fromEnv.isBlank()) {
+                    sources.put(key, "environment (" + envName + ")");
+                    raw = fromEnv;
+                } else {
+                    sources.put(key, "default");
+                    return defaultValue;
+                }
+            }
+        }
+        if (raw == null || raw.isBlank()) {
+            if (defaultValue == null) {
+                return null;
+            }
+            throw new IllegalArgumentException(key + " must not be blank");
+        }
+        if (autoAllowed && "auto".equals(raw)) {
             return null;
         }
-        var path = Path.of(value);
-        if (value.isBlank() || !path.isAbsolute()) {
-            throw new IllegalArgumentException(key + " must be an absolute path");
+        var candidate = Path.of(raw);
+        if (requireAbsolute && !candidate.isAbsolute()) {
+            throw new IllegalArgumentException(key + " must be an absolute path, not " + raw);
         }
-        return path.normalize();
+        return candidate.normalize();
+    }
+
+    private static OpencodeConfig.Mode parseMode(String raw) {
+        try {
+            return OpencodeConfig.Mode.valueOf(raw.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    "opencode.mode must be direct or bridge, not " + raw, exception);
+        }
+    }
+
+    private static URI parseUri(String raw) {
+        try {
+            var uri = URI.create(raw);
+            if (uri.getScheme() == null || uri.getHost() == null) {
+                throw new IllegalArgumentException("opencode.url needs a scheme and host");
+            }
+            if (!"https".equalsIgnoreCase(uri.getScheme())
+                    && !("http".equalsIgnoreCase(uri.getScheme()) && isLoopback(uri.getHost()))) {
+                throw new IllegalArgumentException(
+                        "opencode.url must use HTTPS unless it is loopback");
+            }
+            return uri;
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("invalid opencode.url: " + raw, exception);
+        }
+    }
+
+    private static boolean isLoopback(String host) {
+        if ("localhost".equalsIgnoreCase(host)) {
+            return true;
+        }
+        if (!host.matches("127(?:\\.[0-9]{1,3}){3}")
+                && !"::1".equals(host)
+                && !"[::1]".equals(host)) {
+            return false;
+        }
+        try {
+            return InetAddress.getByName(host.replace("[", "").replace("]", ""))
+                    .isLoopbackAddress();
+        } catch (UnknownHostException exception) {
+            return false;
+        }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 
     /** The configuration file used, for messages. */
@@ -179,16 +478,51 @@ public record AppConfig(
         return Files.isRegularFile(path) ? path.toString() : path + " (missing, using defaults)";
     }
 
+    public String host() {
+        return web.host();
+    }
+
+    public int port() {
+        return web.port();
+    }
+
+    public Path runDirectory() {
+        return run.directory();
+    }
+
+    public Path bash() {
+        return run.bash();
+    }
+
+    public int maxJobs() {
+        return run.maxJobs();
+    }
+
+    public String logLevel() {
+        return log.level();
+    }
+
+    public Path database() {
+        return storage.database();
+    }
+
+    public Path runs() {
+        return storage.runs();
+    }
+
     public Map<String, String> values() {
         var values = new LinkedHashMap<String, String>();
-        values.put("server.host", host);
-        values.put("server.port", Integer.toString(port));
-        values.put("run.directory", runDirectory.toString());
-        values.put("run.bash", bash == null ? "auto" : bash.toString());
-        values.put("run.max-jobs", Integer.toString(maxJobs));
-        values.put("log.level", logLevel);
-        values.put("storage.database", database.toString());
-        values.put("storage.runs", runs.toString());
+        values.put("server.host", host());
+        values.put("server.port", Integer.toString(port()));
+        values.put("run.directory", runDirectory().toString());
+        values.put("run.bash", bash() == null ? "auto" : bash().toString());
+        values.put("run.max-jobs", Integer.toString(maxJobs()));
+        values.put("log.level", logLevel());
+        values.put("storage.database", database().toString());
+        values.put("storage.runs", runs().toString());
+        values.put("opencode.mode", opencode.mode().name().toLowerCase(Locale.ROOT));
+        values.put("opencode.url", opencode.url().toString());
+        values.put("opencode.bridge-root", opencode.bridgeRoot().toString());
         return values;
     }
 }

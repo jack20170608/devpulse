@@ -2,6 +2,9 @@ package io.github.devpulse.opencode.bridge;
 
 import static io.github.devpulse.opencode.bridge.BridgeCodec.MAPPER;
 
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,8 +26,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
 
 /** Direct HTTP client for the opencode serve API. */
 public final class DirectOpencodeApi implements OpencodeApi {
@@ -42,7 +43,8 @@ public final class DirectOpencodeApi implements OpencodeApi {
                 "Basic "
                         + Base64.getEncoder()
                                 .encodeToString(
-                                        ("opencode:" + password).getBytes(StandardCharsets.UTF_8));
+                                        ("opencode:" + (password == null ? "" : password))
+                                                .getBytes(StandardCharsets.UTF_8));
         var clientBuilder = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5));
         if ("http".equalsIgnoreCase(base.getScheme())) {
             clientBuilder.proxy(ProxySelector.of(null));

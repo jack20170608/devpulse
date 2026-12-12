@@ -15,10 +15,21 @@ class ServerCommandTest {
         command.setOut(new PrintWriter(output, true));
 
         assertThat(command.execute("start", "--help")).isZero();
-        assertThat(output.toString()).contains("--no-browser-auth");
+        assertThat(output.toString())
+                .contains(
+                        "--no-browser-auth",
+                        "--host",
+                        "--max-jobs",
+                        "--log-level",
+                        "--database",
+                        "--runs",
+                        "--opencode-mode",
+                        "--opencode-url",
+                        "--opencode-password",
+                        "--opencode-bridge-root");
 
         output.getBuffer().setLength(0);
         assertThat(command.execute("run", "--help")).isZero();
-        assertThat(output.toString()).contains("--no-browser-auth");
+        assertThat(output.toString()).contains("--no-browser-auth", "--host", "--opencode-mode");
     }
 }

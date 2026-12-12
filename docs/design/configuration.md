@@ -147,6 +147,17 @@ devpulse {
   log {
     level = info                  # trace|debug|info|warn|error
   }
+
+  storage {
+    database = "/home/user/.devpulse/server-data"
+    runs = "/home/user/.devpulse/runs"
+  }
+
+  opencode {
+    mode = direct                 # direct|bridge
+    url = "http://127.0.0.1:4096"
+    bridge-root = "/home/user/.devpulse/opencode-bridge"
+  }
 }
 ```
 
@@ -157,13 +168,15 @@ devpulse {
 
 ### 8. 优先级
 
-只有三层，没有多目录层叠：
+四层，没有多目录层叠：
 
 ```text
-内置默认  <  配置文件（--config 或默认路径）  <  命令行参数
+程序默认值  <  环境变量  <  配置文件（--config / DEVPULSE_CONFIG / 默认路径）  <  命令行参数
 ```
 
-命令行参数只覆盖同名项（如 `--port`），其余仍来自配置文件。
+命令行参数只覆盖同名项（如 `--port`），其余仍来自配置文件或环境变量。配置文件路径本身也遵循
+`--config` > `DEVPULSE_CONFIG` > 默认路径。所有 server 子配置（Web、Run、Log、Storage、Opencode）
+都由 `AppConfig` 聚合，但各自保留独立 record。
 
 加载器记录每个最终值的来源，`devpulse doctor` 输出：
 
@@ -176,9 +189,9 @@ Effective configuration
 
 ### 9. 密钥
 
-密钥不进配置文件：直接用环境变量（如 `JIRA_API_TOKEN`）。配置文件可能是仓库里被提交的东西，密钥放进去迟早会泄漏。
-
-如果后续出现"必须落盘"的密钥，再单独引入 `secrets.conf`（0600）——本次不做。
+密钥优先使用环境变量（如 `DEVPULSE_OPENCODE_PASSWORD`、`JIRA_API_TOKEN`）。配置文件可能被提交，
+密钥放进去迟早会泄漏。为满足"配置可由文件加载"的要求，`opencode.password` 也允许出现在配置文件
+或 CLI 中，但部署时应限制文件权限，并优先使用环境变量；`--opencode-password` 还会出现在进程列表中。
 
 ### 10. 服务端接口影响
 
@@ -349,13 +362,16 @@ The default path is `~/.devpulse/config.conf`, overridden by `--config <path>` (
 
 ### 8. Precedence
 
-Three layers, no directory stacking:
+Four layers, no directory stacking:
 
 ```text
-built-in defaults  <  configuration file  <  command-line options
+built-in defaults  <  environment  <  configuration file  <  command-line options
 ```
 
-Command-line options override only their own keys. The loader records where each final value came from, and `devpulse doctor` prints it:
+Command-line options override only their own keys. The configuration-file path itself follows
+`--config` > `DEVPULSE_CONFIG` > the default path. All server sub-configurations (Web, Run, Log,
+Storage, Opencode) are aggregated by `AppConfig` but remain separate records. The loader records
+where each final value came from, and `devpulse doctor` prints it:
 
 ```text
 Effective configuration
@@ -366,7 +382,11 @@ Effective configuration
 
 ### 9. Secrets
 
-Secrets stay in environment variables (`JIRA_API_TOKEN`); the configuration file may be committed, so secrets do not belong in it. A dedicated `secrets.conf` (0600) is out of scope for now.
+Prefer environment variables (`DEVPULSE_OPENCODE_PASSWORD`, `JIRA_API_TOKEN`). The configuration file
+may be committed, so secrets do not belong in it. To satisfy the requirement that every server setting
+can also load from the file, `opencode.password` is accepted in the file or on the command line, but
+deployments should restrict file permissions and prefer the environment; `--opencode-password` also
+appears in the process list.
 
 ### 10. Server API impact
 

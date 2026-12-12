@@ -2,42 +2,26 @@ package io.github.devpulse.server.opencode;
 
 import java.net.URI;
 import java.nio.file.Path;
-import java.util.Locale;
 
-/** Environment-backed opencode transport configuration. */
+/** Runtime configuration for the optional opencode transport. */
 public record OpencodeConfig(Mode mode, URI url, String password, Path bridgeRoot) {
     public enum Mode {
         DIRECT,
         BRIDGE
     }
 
-    public static OpencodeConfig fromEnvironment() {
-        String rawMode = env("DEVPULSE_OPENCODE_MODE", "direct");
-        Mode mode;
-        try {
-            mode = Mode.valueOf(rawMode.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException(
-                    "DEVPULSE_OPENCODE_MODE must be direct or bridge, not " + rawMode);
+    public OpencodeConfig {
+        if (mode == null || url == null || bridgeRoot == null) {
+            throw new IllegalArgumentException("opencode mode, url and bridge root are required");
         }
-        URI url = URI.create(env("DEVPULSE_OPENCODE_URL", "http://127.0.0.1:4096"));
-        String password = env("DEVPULSE_OPENCODE_PASSWORD", null);
-        Path root =
-                Path.of(
-                                env(
-                                        "DEVPULSE_OPENCODE_BRIDGE_ROOT",
-                                        Path.of(
-                                                        System.getProperty("user.home"),
-                                                        ".devpulse",
-                                                        "opencode-bridge")
-                                                .toString()))
-                        .toAbsolutePath()
-                        .normalize();
-        return new OpencodeConfig(mode, url, password, root);
     }
 
-    private static String env(String name, String fallback) {
-        String value = System.getenv(name);
-        return value == null || value.isBlank() ? fallback : value;
+    /** Defaults used by embedded tests and by a settings object without an app config. */
+    public static OpencodeConfig defaults() {
+        return new OpencodeConfig(
+                Mode.DIRECT,
+                URI.create("http://127.0.0.1:4096"),
+                null,
+                Path.of(System.getProperty("user.home"), ".devpulse", "opencode-bridge"));
     }
 }

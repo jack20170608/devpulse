@@ -5,6 +5,7 @@ import io.github.devpulse.server.config.ServerSettings;
 import io.github.devpulse.server.logging.Logging;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.net.URI;
 import java.nio.file.Path;
 
 /**
@@ -24,8 +25,18 @@ public final class ServerMain {
     /** Parse the daemon arguments and run until shutdown. Visible for tests. */
     static int run(String[] args) {
         Path configFile = null;
+        String host = null;
         Integer port = null;
         Path directory = null;
+        Path bash = null;
+        Integer maxJobs = null;
+        String logLevel = null;
+        Path database = null;
+        Path runs = null;
+        String opencodeMode = null;
+        URI opencodeUrl = null;
+        String opencodePassword = null;
+        Path bridgeRoot = null;
         boolean noBrowserAuth = false;
         for (var i = 0; i < args.length; i++) {
             switch (args[i]) {
@@ -34,6 +45,12 @@ public final class ServerMain {
                         return usage("--config needs a value");
                     }
                     configFile = Path.of(args[i]);
+                }
+                case "--host" -> {
+                    if (++i >= args.length) {
+                        return usage("--host needs a value");
+                    }
+                    host = args[i];
                 }
                 case "--port" -> {
                     if (++i >= args.length) {
@@ -51,6 +68,68 @@ public final class ServerMain {
                     }
                     directory = Path.of(args[i]);
                 }
+                case "--run-bash" -> {
+                    if (++i >= args.length) {
+                        return usage("--run-bash needs a value");
+                    }
+                    bash = Path.of(args[i]);
+                }
+                case "--max-jobs" -> {
+                    if (++i >= args.length) {
+                        return usage("--max-jobs needs a value");
+                    }
+                    try {
+                        maxJobs = Integer.parseInt(args[i]);
+                    } catch (NumberFormatException exception) {
+                        return usage("--max-jobs must be an integer");
+                    }
+                }
+                case "--log-level" -> {
+                    if (++i >= args.length) {
+                        return usage("--log-level needs a value");
+                    }
+                    logLevel = args[i];
+                }
+                case "--database" -> {
+                    if (++i >= args.length) {
+                        return usage("--database needs a value");
+                    }
+                    database = Path.of(args[i]);
+                }
+                case "--runs" -> {
+                    if (++i >= args.length) {
+                        return usage("--runs needs a value");
+                    }
+                    runs = Path.of(args[i]);
+                }
+                case "--opencode-mode" -> {
+                    if (++i >= args.length) {
+                        return usage("--opencode-mode needs a value");
+                    }
+                    opencodeMode = args[i];
+                }
+                case "--opencode-url" -> {
+                    if (++i >= args.length) {
+                        return usage("--opencode-url needs a value");
+                    }
+                    try {
+                        opencodeUrl = URI.create(args[i]);
+                    } catch (IllegalArgumentException exception) {
+                        return usage("--opencode-url must be a URI");
+                    }
+                }
+                case "--opencode-password" -> {
+                    if (++i >= args.length) {
+                        return usage("--opencode-password needs a value");
+                    }
+                    opencodePassword = args[i];
+                }
+                case "--opencode-bridge-root" -> {
+                    if (++i >= args.length) {
+                        return usage("--opencode-bridge-root needs a value");
+                    }
+                    bridgeRoot = Path.of(args[i]);
+                }
                 case "--no-browser-auth" -> noBrowserAuth = true;
                 case "--help", "-h" -> {
                     usage(System.out);
@@ -63,9 +142,23 @@ public final class ServerMain {
                 }
             }
         }
+        var overrides =
+                new AppConfig.Overrides(
+                        host,
+                        port,
+                        directory,
+                        bash,
+                        maxJobs,
+                        logLevel,
+                        database,
+                        runs,
+                        opencodeMode,
+                        opencodeUrl,
+                        opencodePassword,
+                        bridgeRoot);
         AppConfig config;
         try {
-            config = AppConfig.load(configFile, port, directory);
+            config = AppConfig.load(configFile, overrides);
         } catch (IllegalArgumentException exception) {
             System.err.println("devpulse-server: " + exception.getMessage());
             return 2;
@@ -146,7 +239,11 @@ public final class ServerMain {
 
     private static void usage(PrintStream out) {
         out.println(
-                "Usage: devpulse-server [--config <path>] [--port <n>] [--directory <path>]"
+                "Usage: devpulse-server [--config <path>] [--host <host>] [--port <n>]"
+                        + " [--directory <path>] [--run-bash <path>] [--max-jobs <n>]"
+                        + " [--log-level <level>] [--database <path>] [--runs <path>]"
+                        + " [--opencode-mode direct|bridge] [--opencode-url <uri>]"
+                        + " [--opencode-password <value>] [--opencode-bridge-root <path>]"
                         + " [--no-browser-auth]");
         out.println("Normally started by 'devpulse server start' or a service manager.");
     }
