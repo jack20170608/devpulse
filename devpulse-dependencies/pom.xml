@@ -31,7 +31,7 @@
         <hikariCP.version>7.0.2</hikariCP.version>
         <slf4j.version>2.0.17</slf4j.version>
         <logback.version>1.5.38</logback.version>
-        <mu-server.version>2.4.3</mu-server.version>
+        <mu-server.version>2.4.8</mu-server.version>
     </properties>
 
     <dependencyManagement>
