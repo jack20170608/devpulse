@@ -2,7 +2,7 @@ package io.github.devpulse.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.json.Json;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -16,9 +16,7 @@ class OpencodeResourceTest {
     @Test
     void exposesStatusAndSwitchesMode(@TempDir Path directory) throws Exception {
         var context =
-                ServerContext.open(
-                        new ServerSettings(
-                                "127.0.0.1", 0, directory.resolve("server.json"), directory));
+                ServerContext.open(AppConfig.embedded(directory.resolve("server.json"), directory));
         try (var server = ServerBootstrap.start(context, true)) {
             var client = HttpClient.newHttpClient();
             var status = get(client, server.port(), "/api/opencode/status");

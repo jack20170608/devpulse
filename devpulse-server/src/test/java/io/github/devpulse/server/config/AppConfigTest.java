@@ -151,11 +151,13 @@ class AppConfigTest {
                   opencode {
                     mode = bridge
                     url = "https://opencode.example.test:4096"
-                    bridge-root = "%s"
+                    bridge-root = %s
                   }
                 }
                 """
-                        .formatted(directory.resolve("bridge")));
+                        .formatted(
+                                com.typesafe.config.ConfigUtil.quoteString(
+                                        directory.resolve("bridge").toString())));
 
         var config = AppConfig.load(file, null, null);
 

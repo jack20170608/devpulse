@@ -1,6 +1,6 @@
 package io.github.devpulse.server;
 
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.opencode.OpencodeService;
 import io.github.devpulse.storage.jdbi.JdbiRunStore;
 import java.io.IOException;
@@ -18,7 +18,7 @@ import java.util.concurrent.CountDownLatch;
  * missing dependency becomes a compile error instead of a runtime miss.
  */
 public final class ServerContext implements AutoCloseable {
-    private final ServerSettings settings;
+    private final AppConfig config;
     private final String bootId;
     private final Instant startedAt;
     private final JdbiRunStore store;
@@ -26,14 +26,13 @@ public final class ServerContext implements AutoCloseable {
     private final OpencodeService opencode;
     private final CountDownLatch shutdown = new CountDownLatch(1);
 
-    private ServerContext(
-            ServerSettings settings, String bootId, Instant startedAt, JdbiRunStore store) {
-        this.settings = settings;
+    private ServerContext(AppConfig config, String bootId, Instant startedAt, JdbiRunStore store) {
+        this.config = config;
         this.bootId = bootId;
         this.startedAt = startedAt;
         this.store = store;
-        this.runs = new RunCoordinator(store, settings);
-        this.opencode = new OpencodeService(settings.opencode());
+        this.runs = new RunCoordinator(store, config);
+        this.opencode = new OpencodeService(config.opencode());
     }
 
     /**
@@ -42,8 +41,8 @@ public final class ServerContext implements AutoCloseable {
      * <p>The caller owns the returned context: close it when the server stops, or pass it to {@link
      * ServerBootstrap#start(ServerContext)}, which takes ownership and closes it on failure.
      */
-    public static ServerContext open(ServerSettings settings) throws IOException {
-        var store = JdbiRunStore.pooled(settings.database());
+    public static ServerContext open(AppConfig config) throws IOException {
+        var store = JdbiRunStore.pooled(config.database());
         try {
             store.migrate();
         } catch (IOException | RuntimeException exception) {
@@ -54,11 +53,11 @@ public final class ServerContext implements AutoCloseable {
             }
             throw exception;
         }
-        return new ServerContext(settings, UUID.randomUUID().toString(), Instant.now(), store);
+        return new ServerContext(config, UUID.randomUUID().toString(), Instant.now(), store);
     }
 
-    public ServerSettings settings() {
-        return settings;
+    public AppConfig config() {
+        return config;
     }
 
     public String bootId() {

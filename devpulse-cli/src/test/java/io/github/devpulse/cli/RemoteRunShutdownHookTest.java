@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.devpulse.server.ServerBootstrap;
 import io.github.devpulse.server.ServerContext;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
@@ -25,9 +25,7 @@ class RemoteRunShutdownHookTest {
                       run: "echo started; while :; do :; done"
                 """);
         var context =
-                ServerContext.open(
-                        new ServerSettings(
-                                "127.0.0.1", 0, directory.resolve("server.json"), directory));
+                ServerContext.open(AppConfig.embedded(directory.resolve("server.json"), directory));
         try (var server = ServerBootstrap.start(context)) {
             var java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
             var process =

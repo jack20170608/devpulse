@@ -3,7 +3,7 @@ package io.github.devpulse.server;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.devpulse.server.api.RunResource;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.json.Json;
 import io.github.devpulse.storage.jdbi.ContentHash;
 import java.net.URI;
@@ -23,13 +23,7 @@ class RunSnapshotApiTest {
         var original = "tasks:\n  - id: check\n    spec:\n      run: 'echo original > marker'\n";
         Files.writeString(file, original);
         var context =
-                ServerContext.open(
-                        new ServerSettings(
-                                "127.0.0.1",
-                                0,
-                                directory.resolve("server.json"),
-                                directory,
-                                directory.resolve("server.mv.db")));
+                ServerContext.open(AppConfig.embedded(directory.resolve("server.json"), directory));
         try (var running = ServerBootstrap.start(context)) {
             var client = HttpClient.newHttpClient();
             var base = "http://127.0.0.1:" + running.port() + "/api/runs";
@@ -73,13 +67,7 @@ class RunSnapshotApiTest {
     @Test
     void rejectsRelativeExecutionDirectory(@TempDir Path directory) throws Exception {
         var context =
-                ServerContext.open(
-                        new ServerSettings(
-                                "127.0.0.1",
-                                0,
-                                directory.resolve("server.json"),
-                                directory,
-                                directory.resolve("server.mv.db")));
+                ServerContext.open(AppConfig.embedded(directory.resolve("server.json"), directory));
         try (var running = ServerBootstrap.start(context)) {
             var request =
                     new RunResource.Submit(

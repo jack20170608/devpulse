@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.devpulse.server.ServerBootstrap;
 import io.github.devpulse.server.ServerContext;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.json.Json;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -31,8 +31,7 @@ class DetachedRunSubmissionTest {
                     spec:
                       run: "echo submitted"
                 """);
-        var settings =
-                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
+        var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
         try (var running = ServerBootstrap.start(ServerContext.open(settings))) {
             var output = new StringWriter();
             var errors = new StringWriter();

@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.devpulse.server.ServerBootstrap;
 import io.github.devpulse.server.ServerContext;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.json.Json;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,13 +21,7 @@ class UserWorkflowApiTest {
         var oldHome = System.getProperty("user.home");
         try {
             System.setProperty("user.home", directory.toString());
-            var settings =
-                    new ServerSettings(
-                            "127.0.0.1",
-                            0,
-                            directory.resolve("server.json"),
-                            directory,
-                            directory.resolve("server.mv.db"));
+            var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
             try (var running = ServerBootstrap.start(ServerContext.open(settings))) {
                 var content = "tasks:\n  - id: check\n    spec:\n      run: 'true'\n";
                 var base = WorkflowApiTest.base(running);

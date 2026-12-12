@@ -4,7 +4,7 @@ import io.github.devpulse.bash.BashShell;
 import io.github.devpulse.bash.EnvironmentGatherer;
 import io.github.devpulse.server.ServerBootstrap;
 import io.github.devpulse.server.ServerContext;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.http.ApiException;
 import io.muserver.rest.Description;
 import jakarta.ws.rs.DefaultValue;
@@ -100,25 +100,16 @@ public final class SystemResource {
     @Path("/server/config")
     @Description("The running server's startup settings, excluding secrets.")
     public Configuration config(@Context UriInfo uri) {
-        var settings = context.settings();
-        var config = settings.config();
-        var values = new LinkedHashMap<String, String>();
-        if (config != null) {
-            values.putAll(config.values());
-        }
-        values.put("server.host", settings.host());
+        var config = context.config();
+        var values = new LinkedHashMap<>(config.values());
         values.put("server.port", Integer.toString(uri.getBaseUri().getPort()));
-        values.put("run.directory", settings.directory().toAbsolutePath().normalize().toString());
-        values.put("run.bash", settings.bash() == null ? "auto" : settings.bash().toString());
-        values.put("run.max-jobs", Integer.toString(settings.maxJobs()));
-        values.put("storage.database", settings.database().toString());
-        values.put("storage.runs", settings.runs().toString());
+        values.put("run.directory", config.runDirectory().toAbsolutePath().normalize().toString());
         values.put("server.no-browser-auth", Boolean.toString(noBrowserAuth));
         return new Configuration(
                 context.bootId(),
-                config == null ? null : config.file().toString(),
+                config.file() == null ? null : config.file().toString(),
                 values,
-                config == null ? Map.of() : config.sources());
+                config.sources());
     }
 
     @POST
@@ -142,7 +133,7 @@ public final class SystemResource {
                 context.bootId(),
                 Duration.between(context.startedAt(), Instant.now()).toMillis(),
                 ProcessHandle.current().pid(),
-                context.settings().directory().toString());
+                context.config().runDirectory().toString());
     }
 
     /**
@@ -153,7 +144,7 @@ public final class SystemResource {
     @Path("/doctor")
     @Description("Bash, external tools and storage accessibility for this server.")
     public Doctor doctor() {
-        var report = inspect(context.settings());
+        var report = inspect(context.config());
         var checks = new ArrayList<>(report.checks());
         try {
             checks.add(
@@ -171,7 +162,7 @@ public final class SystemResource {
                 context.bootId());
     }
 
-    public static Doctor inspect(ServerSettings settings) {
+    public static Doctor inspect(AppConfig settings) {
         var database =
                 settings.database().resolveSibling(settings.database().getFileName() + ".mv.db");
         var checks =
@@ -179,7 +170,7 @@ public final class SystemResource {
                         fileCheck("storage.database", database),
                         directoryCheck("storage.runs", settings.runs(), true, false),
                         fileCheck("server.state", settings.stateFile()),
-                        directoryCheck("run.directory", settings.directory(), false, true));
+                        directoryCheck("run.directory", settings.runDirectory(), false, true));
         Environment environment = null;
         try {
             var bash = BashShell.discover(settings.bash());
@@ -188,7 +179,7 @@ public final class SystemResource {
                             System.getProperty("os.name"),
                             System.getProperty("java.version"),
                             bash.executable().toString());
-            var facts = new EnvironmentGatherer().inventory(settings.directory(), bash);
+            var facts = new EnvironmentGatherer().inventory(settings.runDirectory(), bash);
             var tools =
                     facts.tools().stream()
                             .map(tool ->

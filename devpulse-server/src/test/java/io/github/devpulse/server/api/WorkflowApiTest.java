@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.devpulse.server.ServerBootstrap;
 import io.github.devpulse.server.ServerContext;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.json.Json;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -103,12 +103,7 @@ class WorkflowApiTest {
     private ServerBootstrap.Running start() throws Exception {
         return ServerBootstrap.start(
                 ServerContext.open(
-                        new ServerSettings(
-                                "127.0.0.1",
-                                0,
-                                directory.resolve("server.json"),
-                                directory,
-                                directory.resolve("server.mv.db"))));
+                        AppConfig.embedded(directory.resolve("server.json"), directory)));
     }
 
     static String base(ServerBootstrap.Running running) {

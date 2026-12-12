@@ -4,7 +4,6 @@ import io.github.devpulse.server.ServerMain;
 import io.github.devpulse.server.api.SystemResource;
 import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.config.ServerPaths;
-import io.github.devpulse.server.config.ServerSettings;
 import io.github.devpulse.server.json.Json;
 import io.github.devpulse.server.state.ServerState;
 import java.io.IOException;
@@ -115,7 +114,7 @@ public final class ServerCommand implements Runnable {
                     heading = "Running server diagnostics (boot " + state.bootId() + "):";
                 } else {
                     var config = AppConfig.load(configFile, null, null);
-                    report = SystemResource.inspect(ServerSettings.from(config));
+                    report = SystemResource.inspect(config);
                     heading = "Next-start diagnostics in the current process: " + config.file();
                 }
                 if (format == OutputFormat.json) {

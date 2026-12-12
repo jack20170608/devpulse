@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.devpulse.server.ServerBootstrap;
 import io.github.devpulse.server.ServerContext;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
@@ -36,9 +36,7 @@ class RemoteRunChildProcessTest {
                         wait "$child"
                 """);
         var context =
-                ServerContext.open(
-                        new ServerSettings(
-                                "127.0.0.1", 0, directory.resolve("server.json"), directory));
+                ServerContext.open(AppConfig.embedded(directory.resolve("server.json"), directory));
         ProcessHandle child = null;
         Instant childStarted = null;
         var thread = new AtomicReference<Thread>();
@@ -61,7 +59,7 @@ class RemoteRunChildProcessTest {
                         var tasks = context.store().tasks(runs.getFirst().id());
                         if (!tasks.isEmpty()) {
                             var path =
-                                    context.settings()
+                                    context.config()
                                             .runs()
                                             .resolve(runs.getFirst().id())
                                             .resolve(tasks.getFirst().logPath());

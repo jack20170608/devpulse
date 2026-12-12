@@ -2,7 +2,7 @@ package io.github.devpulse.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.http.Auth;
 import io.github.devpulse.server.state.ServerState;
 import java.net.URI;
@@ -20,7 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 class ServerBootstrapTest {
     @TempDir Path directory;
 
-    private static ServerBootstrap.Running start(ServerSettings settings) throws Exception {
+    private static ServerBootstrap.Running start(AppConfig settings) throws Exception {
         return ServerBootstrap.start(ServerContext.open(settings));
     }
 
@@ -65,8 +65,7 @@ class ServerBootstrapTest {
 
     @Test
     void servesHealthWhenTheClientHeaderIsPresent() throws Exception {
-        var settings =
-                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
+        var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
 
         try (var running = start(settings)) {
             var response = get(running, "/api/health");
@@ -79,8 +78,7 @@ class ServerBootstrapTest {
 
     @Test
     void refusesRequestsWithoutTheClientHeader() throws Exception {
-        var settings =
-                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
+        var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
 
         try (var running = start(settings)) {
             var response = get(running, "/api/health", null);
@@ -92,8 +90,7 @@ class ServerBootstrapTest {
 
     @Test
     void authenticatesWithTheBootTokenAndSetsACookie() throws Exception {
-        var settings =
-                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
+        var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
 
         try (var running = start(settings)) {
             var login = getByToken(running, "/?token=" + running.token());
@@ -118,8 +115,7 @@ class ServerBootstrapTest {
 
     @Test
     void disablesBrowserTokensOnlyForSameOriginRequestsWhenConfigured() throws Exception {
-        var settings =
-                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
+        var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
 
         try (var running = ServerBootstrap.start(ServerContext.open(settings), true)) {
             assertThat(running.token()).isNull();
@@ -170,8 +166,7 @@ class ServerBootstrapTest {
 
     @Test
     void servesTheOpenApiDocumentWithoutCredentials() throws Exception {
-        var settings =
-                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
+        var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
 
         try (var running = start(settings)) {
             var spec = getByToken(running, "/openapi.json");
@@ -198,8 +193,7 @@ class ServerBootstrapTest {
 
     @Test
     void issuesTheBootTokenToALocalClientHeader() throws Exception {
-        var settings =
-                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
+        var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
 
         try (var running = start(settings)) {
             var response = get(running, Auth.TOKEN_PATH, "test");
@@ -220,7 +214,7 @@ class ServerBootstrapTest {
     @Test
     void recordsItsPortInTheStateFile() throws Exception {
         var stateFile = directory.resolve("server.json");
-        var settings = new ServerSettings("127.0.0.1", 0, stateFile, directory);
+        var settings = AppConfig.embedded(stateFile, directory);
 
         try (var running = start(settings)) {
             var state = ServerState.read(stateFile).orElseThrow();

@@ -11,7 +11,8 @@ import io.github.devpulse.execution.RunService;
 import io.github.devpulse.execution.WorkflowFiles;
 import io.github.devpulse.execution.WorkflowRun;
 import io.github.devpulse.server.api.RunResource;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
+import io.github.devpulse.server.config.RunConfig;
 import io.github.devpulse.server.http.ApiException;
 import io.github.devpulse.server.json.Json;
 import io.github.devpulse.storage.jdbi.ContentHash;
@@ -39,7 +40,7 @@ public final class RunCoordinator implements AutoCloseable {
     private static final Logger LOGGER = LoggerFactory.getLogger(RunCoordinator.class);
     private final JdbiRunStore store;
     private final Path runs;
-    private final ServerSettings settings;
+    private final AppConfig settings;
     private final Object admission = new Object();
     private boolean stopping;
     private int starting;
@@ -79,7 +80,7 @@ public final class RunCoordinator implements AutoCloseable {
         }
     }
 
-    RunCoordinator(JdbiRunStore store, ServerSettings settings) {
+    RunCoordinator(JdbiRunStore store, AppConfig settings) {
         this.store = store;
         this.settings = settings;
         this.runs = settings.runs();
@@ -311,7 +312,7 @@ public final class RunCoordinator implements AutoCloseable {
                 plan,
                 hash,
                 shell,
-                jobs == null ? Math.min(ServerSettings.DEFAULT_JOBS, settings.maxJobs()) : jobs);
+                jobs == null ? Math.min(RunConfig.DEFAULT_MAX_JOBS, settings.maxJobs()) : jobs);
     }
 
     private String submit(PreparedRun prepared) {

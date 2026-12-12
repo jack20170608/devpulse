@@ -3,7 +3,7 @@ package io.github.devpulse.server;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.devpulse.server.api.RunResource;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.json.Json;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -83,8 +83,7 @@ class RunSubmissionApiTest {
     }
 
     private static ServerContext context(Path directory) throws Exception {
-        return ServerContext.open(
-                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory));
+        return ServerContext.open(AppConfig.embedded(directory.resolve("server.json"), directory));
     }
 
     private static String reserve(HttpClient client, String base, Path directory, Path workflow)

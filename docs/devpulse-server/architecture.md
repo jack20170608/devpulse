@@ -18,7 +18,7 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 | 层 | 类 | 职责 |
 |---|---|---|
 | 入口 | `ServerMain` | 独立进程入口：参数解析、打开 context、前台运行（仍随同一个 JAR 发布） |
-| 设置 | `ServerSettings` | 绑定地址、端口、状态文件、doctor 目录、中央库和运行数据路径 |
+| 设置 | `AppConfig` | 绑定地址、端口、状态文件、doctor 目录、中央库和运行数据路径 |
 | 路径 | `ServerPaths` | `~/.devpulse` 下固定状态文件的位置 |
 | 认证 | `AuthHandler`、`Auth`、`SessionTokens` | Host 校验；启动 token 换 HttpOnly Cookie；CLI 头兜底 |
 | 状态 | `ServerState` | `{pid, port, bootId, version, startedAt}` 的读写 |
@@ -34,7 +34,7 @@ devpulse-storage  ───┴─→ devpulse-server ──→ devpulse（server
 | 包 | 内容 |
 |---|---|
 | `io.github.devpulse.server` | `ServerMain`、`ServerBootstrap`、`ServerContext`：进程入口、启动装配与生命周期 |
-| `.config` | `ServerSettings`、`ServerPaths`：启动参数与文件布局 |
+| `.config` | `AppConfig`、`ServerPaths`：启动配置与文件布局 |
 | `.state` | `ServerState`：运行状态文件 |
 | `.json` | `Json`：唯一的 Jackson mapper 与 JAX-RS provider |
 | `.logging` | `Logging`：程序化 logback 配置 |
@@ -81,7 +81,7 @@ The server owns execution and persistence. Clients speak HTTP only: they never o
 
 ### Layers
 
-`ServerContext` is the composition root: it opens the pooled central database, fixes the boot identity, and hands itself to the resources; `ServerBootstrap` builds MuServer, registers the JAX-RS resources and the auth handler, and writes the state file. `ServerSettings` and `ServerPaths` describe startup settings and the files under `~/.devpulse`; `ServerState` reads and writes the state file. `SystemResource` and `WorkflowResource` are the JAX-RS resources, `WorkflowDto` their records, `Json` the single Jackson mapper/provider, and `ApiException` with `ErrorEnvelope` the uniform error contract. `Auth` and `ServerState` touch no socket, so tests cover them without a network.
+`ServerContext` is the composition root: it opens the pooled central database, fixes the boot identity, and hands itself to the resources; `ServerBootstrap` builds MuServer, registers the JAX-RS resources and the auth handler, and writes the state file. `AppConfig` and `ServerPaths` describe startup settings and the files under `~/.devpulse`; `ServerState` reads and writes the state file. `SystemResource` and `WorkflowResource` are the JAX-RS resources, `WorkflowDto` their records, `Json` the single Jackson mapper/provider, and `ApiException` with `ErrorEnvelope` the uniform error contract. `Auth` and `ServerState` touch no socket, so tests cover them without a network.
 
 ### Workflow files and run snapshots
 
@@ -96,7 +96,7 @@ locations is not migrated automatically.
 | Package | Contents |
 |---|---|
 | `io.github.devpulse.server` | `ServerBootstrap`, `ServerContext`: startup, assembly and lifecycle |
-| `.config` | `ServerSettings`, `ServerPaths`: startup settings and file layout |
+| `.config` | `AppConfig`, `ServerPaths`: startup configuration and file layout |
 | `.state` | `ServerState`: the run-state file |
 | `.json` | `Json`: the single Jackson mapper and JAX-RS provider |
 | `.logging` | `Logging`: programmatic logback configuration |

@@ -3,7 +3,7 @@ package io.github.devpulse.server;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.devpulse.server.api.RunResource;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.json.Json;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -24,8 +24,7 @@ class WorkspaceHistoryApiTest {
         var second = Files.createDirectory(directory.resolve("second"));
         var firstWorkflow = workflow(first);
         var secondWorkflow = workflow(second);
-        var settings =
-                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
+        var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
         try (var running = ServerBootstrap.start(ServerContext.open(settings))) {
             var client = HttpClient.newHttpClient();
             var base = "http://127.0.0.1:" + running.port();

@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * The application configuration: defaults, environment, one HOCON file, and command-line overrides.
@@ -34,8 +35,33 @@ public record AppConfig(
         LogConfig log,
         StorageConfig storage,
         OpencodeConfig opencode,
+        Path stateFile,
         Path file,
         Map<String, String> sources) {
+
+    public AppConfig {
+        Objects.requireNonNull(web);
+        Objects.requireNonNull(run);
+        Objects.requireNonNull(log);
+        Objects.requireNonNull(storage);
+        Objects.requireNonNull(opencode);
+        Objects.requireNonNull(stateFile);
+        sources = Map.copyOf(sources);
+    }
+
+    /** An isolated loopback server on an ephemeral port, without a configuration file. */
+    public static AppConfig embedded(Path stateFile, Path directory) {
+        var home = stateFile.toAbsolutePath().getParent();
+        return new AppConfig(
+                new WebConfig("127.0.0.1", 0),
+                new RunConfig(directory, null, RunConfig.DEFAULT_MAX_JOBS),
+                LogConfig.defaults(),
+                new StorageConfig(home.resolve("server.mv.db"), home.resolve("runs")),
+                OpencodeConfig.defaults(),
+                stateFile,
+                null,
+                Map.of());
+    }
 
     public static final List<String> KEYS =
             List.of(
@@ -312,7 +338,7 @@ public record AppConfig(
                         blankToNull(opencodePassword),
                         bridgeRoot);
         return new AppConfig(
-                web, runConfig, logConfig, storageConfig, opencode, path, Map.copyOf(sources));
+                web, runConfig, logConfig, storageConfig, opencode, paths.state(), path, sources);
     }
 
     private static String text(

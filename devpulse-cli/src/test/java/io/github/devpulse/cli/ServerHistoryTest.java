@@ -8,7 +8,7 @@ import io.github.devpulse.core.dag.TaskKey;
 import io.github.devpulse.execution.RunHistory;
 import io.github.devpulse.server.ServerBootstrap;
 import io.github.devpulse.server.ServerContext;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -20,8 +20,7 @@ class ServerHistoryTest {
     void readsOnlyTheRequestedWorkspace(@TempDir Path directory) throws Exception {
         var first = Files.createDirectory(directory.resolve("first"));
         var second = Files.createDirectory(directory.resolve("second"));
-        var settings =
-                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
+        var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
         var context = ServerContext.open(settings);
         try (var running = ServerBootstrap.start(context)) {
             var graph = DagGraph.builder();

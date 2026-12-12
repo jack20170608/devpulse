@@ -169,7 +169,7 @@ public final class RunResource {
                     var history =
                             new RunHistory(
                                     java.nio.file.Path.of(workspace.path()),
-                                    context.settings().runs(),
+                                    context.config().runs(),
                                     context.store());
                     // Recover a stale RUNNING record before reading it back from the store.
                     history.get(run.id());
@@ -208,7 +208,7 @@ public final class RunResource {
         }
         try {
             var workspace = java.nio.file.Path.of(directory).toRealPath();
-            var history = new RunHistory(workspace, context.settings().runs(), context.store());
+            var history = new RunHistory(workspace, context.config().runs(), context.store());
             return new History(latest ? history.latest().stream().toList() : history.list());
         } catch (IllegalArgumentException exception) {
             throw new ApiException(400, "USAGE", exception.getMessage());
@@ -429,8 +429,6 @@ public final class RunResource {
                         .workspace(run.workspaceId())
                         .orElseThrow(() -> new IOException("Missing run workspace."));
         return new RunHistory(
-                java.nio.file.Path.of(workspace.path()),
-                context.settings().runs(),
-                context.store());
+                java.nio.file.Path.of(workspace.path()), context.config().runs(), context.store());
     }
 }

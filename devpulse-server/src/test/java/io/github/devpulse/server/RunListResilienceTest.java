@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.devpulse.core.dag.DagGraph;
 import io.github.devpulse.core.dag.TaskKey;
 import io.github.devpulse.execution.RunHistory;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -21,13 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 class RunListResilienceTest {
     @Test
     void skipsRunsWhoseWorkspaceWasRemoved(@TempDir Path directory) throws Exception {
-        var settings =
-                new ServerSettings(
-                        "127.0.0.1",
-                        0,
-                        directory.resolve("server.json"),
-                        directory,
-                        directory.resolve("server.mv.db"));
+        var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
         var context = ServerContext.open(settings);
         try (var running = ServerBootstrap.start(context)) {
             var runWorkspace = Files.createDirectory(directory.resolve("run-workspace"));

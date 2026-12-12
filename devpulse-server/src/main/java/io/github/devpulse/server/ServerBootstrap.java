@@ -96,7 +96,7 @@ public final class ServerBootstrap {
                 LOGGER.warn("Could not close the server context: {}", exception.getMessage());
             }
             try {
-                ServerState.clear(context.settings().stateFile(), context.bootId());
+                ServerState.clear(context.config().stateFile(), context.bootId());
             } catch (IOException exception) {
                 LOGGER.warn("Could not clear the server state: {}", exception.getMessage());
             }
@@ -108,7 +108,7 @@ public final class ServerBootstrap {
     }
 
     public static Running start(ServerContext context, boolean noBrowserAuth) throws IOException {
-        var settings = context.settings();
+        var settings = context.config();
         var token = noBrowserAuth ? null : SessionTokens.newToken();
         var resources =
                 token == null

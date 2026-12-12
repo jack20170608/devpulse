@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.devpulse.bash.DaemonManager;
 import io.github.devpulse.server.api.RunResource;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.json.Json;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -39,9 +39,7 @@ class DaemonChildProcessTest {
                         interval: 100ms
                 """);
         var context =
-                ServerContext.open(
-                        new ServerSettings(
-                                "127.0.0.1", 0, directory.resolve("server.json"), directory));
+                ServerContext.open(AppConfig.embedded(directory.resolve("server.json"), directory));
         ProcessHandle child = null;
         Instant childStarted = null;
         try (var running = ServerBootstrap.start(context)) {
@@ -88,7 +86,7 @@ class DaemonChildProcessTest {
                     child.destroyForcibly();
                     child.onExit().get(5, TimeUnit.SECONDS);
                 }
-                var runDirectory = context.settings().runs().resolve(id);
+                var runDirectory = context.config().runs().resolve(id);
                 for (var entry : context.store().daemons(id).entrySet()) {
                     DaemonManager.stop(context.store(), runDirectory, entry.getKey());
                 }

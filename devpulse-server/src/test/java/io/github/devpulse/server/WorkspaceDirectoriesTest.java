@@ -3,7 +3,7 @@ package io.github.devpulse.server;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.devpulse.server.api.SystemResource;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.json.Json;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -25,7 +25,7 @@ class WorkspaceDirectoriesTest {
         Files.createDirectory(directory.resolve("nested"));
         Files.createDirectory(root.resolve(".archived"));
         Files.createFile(root.resolve("notes.txt"));
-        var settings = new ServerSettings("127.0.0.1", 0, home.resolve("server.json"), home);
+        var settings = AppConfig.embedded(home.resolve("server.json"), home);
         try (var running = ServerBootstrap.start(ServerContext.open(settings));
                 var client = HttpClient.newHttpClient()) {
             var base = "http://127.0.0.1:" + running.port() + "/api/workspaces/directories";

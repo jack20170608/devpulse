@@ -6,7 +6,7 @@ import com.google.gson.JsonParser;
 import io.github.devpulse.execution.RunHistory;
 import io.github.devpulse.server.ServerBootstrap;
 import io.github.devpulse.server.ServerContext;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -33,9 +33,7 @@ class RunDetailEndToEndTest {
     @BeforeEach
     void startServer() throws Exception {
         context =
-                ServerContext.open(
-                        new ServerSettings(
-                                "127.0.0.1", 0, directory.resolve("server.json"), directory));
+                ServerContext.open(AppConfig.embedded(directory.resolve("server.json"), directory));
         server = ServerBootstrap.start(context);
     }
 
@@ -126,7 +124,7 @@ class RunDetailEndToEndTest {
         var task = context.store().tasks(id).getFirst();
         var text = "a".repeat(70000) + "\nlast line\n";
         java.nio.file.Files.writeString(
-                context.settings().runs().resolve(id).resolve(task.logPath()), text);
+                context.config().runs().resolve(id).resolve(task.logPath()), text);
 
         var result =
                 inspect(

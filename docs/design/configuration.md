@@ -223,7 +223,7 @@ POST /api/runs
 | `InitCommand` | 生成 `.workflow/<id>.yaml` |
 | `ServerCommand` | 增加 `--config`；端口/目录默认值来自配置 |
 | `DoctorCommand` | 增加"生效配置 + 来源"一节 |
-| `ServerSettings` | 由配置构造 |
+| `ServerContext` | 直接使用启动时解析的 `AppConfig` |
 | 测试 | `PulseConfigurationTest`、`RunCommandJsonTest`、`ReviewCommandJsonTest`、`RunDetailEndToEndTest` |
 | 文档 | `devpulse-cli/README.md`、`pulse-commands.md`、各 architecture 文档、`product-shape.md`、`CLAUDE.md`、copilot 指令 |
 | 示例与脚本 | `run.sh` 示例、`native.sh` 冒烟用例 |
@@ -370,7 +370,8 @@ built-in defaults  <  environment  <  configuration file  <  command-line option
 
 Command-line options override only their own keys. The configuration-file path itself follows
 `--config` > `DEVPULSE_CONFIG` > the default path. All server sub-configurations (Web, Run, Log,
-Storage, Opencode) are aggregated by `AppConfig` but remain separate records. The loader records
+Storage, Opencode) are aggregated by `AppConfig` but remain separate records. `ServerContext` uses
+the resolved `AppConfig` directly. The loader records
 where each final value came from, and `devpulse doctor` prints it:
 
 ```text

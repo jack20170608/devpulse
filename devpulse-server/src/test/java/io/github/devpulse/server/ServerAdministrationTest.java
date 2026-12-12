@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.devpulse.server.api.RunResource;
 import io.github.devpulse.server.api.SystemResource;
 import io.github.devpulse.server.config.AppConfig;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.RunConfig;
+import io.github.devpulse.server.config.StorageConfig;
+import io.github.devpulse.server.config.WebConfig;
 import io.github.devpulse.server.http.ApiException;
 import io.github.devpulse.server.json.Json;
 import java.net.URI;
@@ -28,20 +30,22 @@ class ServerAdministrationTest {
         Files.writeString(file, "devpulse.run.max-jobs = 2\n");
         var config = AppConfig.load(file, null, null);
         var settings =
-                new ServerSettings(
-                        config.host(),
-                        0,
+                new AppConfig(
+                        new WebConfig(config.host(), 0),
+                        new RunConfig(directory, config.bash(), config.maxJobs()),
+                        config.log(),
+                        new StorageConfig(directory.resolve("data"), directory.resolve("runs")),
+                        config.opencode(),
                         directory.resolve("server.json"),
-                        directory,
-                        directory.resolve("data"),
-                        directory.resolve("runs"),
-                        config);
+                        config.file(),
+                        config.sources());
         try (var running = ServerBootstrap.start(ServerContext.open(settings))) {
             Files.writeString(file, "devpulse.run.max-jobs = 9\n");
             var actual = request(running, "/api/server/config", null, running.bootId());
             assertThat(actual.statusCode()).isEqualTo(200);
-            var values = Json.fromJson(actual.body(), SystemResource.Configuration.class).values();
-            assertThat(values)
+            var reported = Json.fromJson(actual.body(), SystemResource.Configuration.class);
+            assertThat(reported.sources()).containsEntry("run.max-jobs", file.toString());
+            assertThat(reported.values())
                     .containsEntry("run.max-jobs", "2")
                     .containsEntry("server.port", Integer.toString(running.port()));
             for (var path : new String[] {"/api/runs", "/api/runs/submissions"}) {
@@ -62,9 +66,7 @@ class ServerAdministrationTest {
                 directory.resolve("run.yaml"),
                 "name: Build\ntasks:\n  - id: build\n    spec:\n      run: 'while :; do :; done'\n");
         var context =
-                ServerContext.open(
-                        new ServerSettings(
-                                "127.0.0.1", 0, directory.resolve("state.json"), directory));
+                ServerContext.open(AppConfig.embedded(directory.resolve("state.json"), directory));
         try (var running = ServerBootstrap.start(context)) {
             var boot = running.bootId();
             var submitted = request(running, "/api/runs", submit(1, null), boot);
@@ -105,14 +107,15 @@ class ServerAdministrationTest {
         var config = AppConfig.load(file, null, null);
         var blockedRuns = Files.createFile(directory.resolve("runs"));
         var settings =
-                new ServerSettings(
-                        config.host(),
-                        0,
+                new AppConfig(
+                        new WebConfig(config.host(), 0),
+                        new RunConfig(directory, config.bash(), config.maxJobs()),
+                        config.log(),
+                        new StorageConfig(directory.resolve("data"), blockedRuns),
+                        config.opencode(),
                         directory.resolve("server.json"),
-                        directory,
-                        directory.resolve("data"),
-                        blockedRuns,
-                        config);
+                        config.file(),
+                        config.sources());
         var report = SystemResource.inspect(settings);
         assertThat(report.error()).contains(missingBash.toString());
         assertThat(report.checks())

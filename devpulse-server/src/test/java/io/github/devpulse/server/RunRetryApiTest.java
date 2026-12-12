@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.devpulse.execution.RetryPlan;
 import io.github.devpulse.server.api.RunResource;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.json.Json;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -38,8 +38,7 @@ class RunRetryApiTest {
                     spec:
                       run: 'test -f allow && printf "%s" "$VERSION" > published'
                 """);
-        var settings =
-                new ServerSettings("127.0.0.1", 0, workspace.resolve("server.json"), workspace);
+        var settings = AppConfig.embedded(workspace.resolve("server.json"), workspace);
         var context = ServerContext.open(settings);
         try (var running = ServerBootstrap.start(context);
                 var client = HttpClient.newHttpClient()) {

@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.google.gson.JsonParser;
 import io.github.devpulse.server.ServerBootstrap;
 import io.github.devpulse.server.ServerContext;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
@@ -29,11 +29,7 @@ class StatusCommandJsonTest {
         server =
                 ServerBootstrap.start(
                         ServerContext.open(
-                                new ServerSettings(
-                                        "127.0.0.1",
-                                        0,
-                                        directory.resolve("server.json"),
-                                        directory)));
+                                AppConfig.embedded(directory.resolve("server.json"), directory)));
     }
 
     @AfterEach

@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.devpulse.bash.DaemonManager;
 import io.github.devpulse.server.api.RunResource;
 import io.github.devpulse.server.api.SystemResource;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.json.Json;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -36,8 +36,7 @@ class DaemonRunApiTest {
                         interval: 100ms
                       stop: 'test -f marker && touch stopped-marker'
                 """);
-        var settings =
-                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory);
+        var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
         var context = ServerContext.open(settings);
         try (var running = ServerBootstrap.start(context)) {
             var client = HttpClient.newHttpClient();

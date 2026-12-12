@@ -6,7 +6,7 @@ import io.github.devpulse.execution.PulsePlan;
 import io.github.devpulse.execution.RunHistory;
 import io.github.devpulse.execution.WorkflowRun;
 import io.github.devpulse.review.TaskDetails;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.RunConfig;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Path;
@@ -142,7 +142,7 @@ public final class RunStartCommand implements Callable<Integer> {
         }
 
         if (dryRun) {
-            var concurrency = jobs == null ? ServerSettings.DEFAULT_JOBS : jobs;
+            var concurrency = jobs == null ? RunConfig.DEFAULT_MAX_JOBS : jobs;
             if (json) {
                 out.println(
                         PulseJson.plan(

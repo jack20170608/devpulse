@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.google.gson.JsonParser;
 import io.github.devpulse.server.ServerBootstrap;
 import io.github.devpulse.server.ServerContext;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.AppConfig;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
@@ -79,7 +79,7 @@ class RemoteRunCommandTest {
                 assertThat(result.code()).isEqualTo(ExitCodes.DAEMON_NOT_READY);
             } finally {
                 for (var run : context.store().runs(null, 10)) {
-                    var path = context.settings().runs().resolve(run.id());
+                    var path = context.config().runs().resolve(run.id());
                     for (var entry : context.store().daemons(run.id()).entrySet()) {
                         io.github.devpulse.bash.DaemonManager.stop(
                                 context.store(), path, entry.getKey());
@@ -132,8 +132,7 @@ class RemoteRunCommandTest {
     }
 
     private static ServerContext context(Path directory) throws Exception {
-        return ServerContext.open(
-                new ServerSettings("127.0.0.1", 0, directory.resolve("server.json"), directory));
+        return ServerContext.open(AppConfig.embedded(directory.resolve("server.json"), directory));
     }
 
     private record Outcome(int code, String out, String err) {}

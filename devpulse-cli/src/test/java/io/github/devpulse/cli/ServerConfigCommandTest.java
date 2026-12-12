@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.devpulse.server.ServerBootstrap;
 import io.github.devpulse.server.ServerContext;
 import io.github.devpulse.server.config.AppConfig;
+import io.github.devpulse.server.config.RunConfig;
 import io.github.devpulse.server.config.ServerPaths;
-import io.github.devpulse.server.config.ServerSettings;
+import io.github.devpulse.server.config.StorageConfig;
+import io.github.devpulse.server.config.WebConfig;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
@@ -38,14 +40,15 @@ class ServerConfigCommandTest {
         Files.writeString(file, "devpulse.run.max-jobs = 2\n");
         var config = AppConfig.load(file, null, null);
         var settings =
-                new ServerSettings(
-                        config.host(),
-                        0,
+                new AppConfig(
+                        new WebConfig(config.host(), 0),
+                        new RunConfig(home, config.bash(), config.maxJobs()),
+                        config.log(),
+                        new StorageConfig(home.resolve("data"), home.resolve("runs")),
+                        config.opencode(),
                         ServerPaths.defaults().state(),
-                        home,
-                        home.resolve("data"),
-                        home.resolve("runs"),
-                        config);
+                        config.file(),
+                        config.sources());
         try (var running = ServerBootstrap.start(ServerContext.open(settings))) {
             var out = new StringWriter();
             var command = new CommandLine(new ServerConfigCommand());
@@ -53,6 +56,7 @@ class ServerConfigCommandTest {
             assertThat(command.execute("--config", file.toString(), "set", "run.max-jobs", "7"))
                     .isZero();
             assertThat(command.execute("--config", file.toString(), "show")).isZero();
+            assertThat(out.toString()).contains("server.port = " + running.port());
             assertThat(out.toString())
                     .containsPattern(
                             "(?s)Effective server settings \\(boot "
