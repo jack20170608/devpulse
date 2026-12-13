@@ -1,8 +1,7 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="ServerMainLocal" type="Application" factoryName="Application" nameIsGenerated="true">
-    <option name="MAIN_CLASS_NAME" value="io.github.devpulse.server.ServerMainLocal" />
+  <configuration default="false" name="ServerMain" type="Application" factoryName="Application" nameIsGenerated="true">
+    <option name="MAIN_CLASS_NAME" value="io.github.devpulse.server.ServerMain" />
     <module name="devpulse-server" />
-    <option name="PROGRAM_PARAMETERS" value="--no-browser-auth" />
     <extension name="coverage">
       <pattern>
         <option name="PATTERN" value="io.github.devpulse.server.*" />

@@ -192,6 +192,9 @@ DEVPULSE_OPENCODE_PASSWORD / DEVPULSE_OPENCODE_BRIDGE_ROOT
 （配置文件、`environment (...)` 或 `default`）。`server config set/unset` 只修改目标文件，
 不改变已经运行的服务。
 
+`bash scripts/smoke-server.sh` 运行进程级 smoke：启动子 JVM、检查 health、通过 API
+停止并验证退出码和状态文件清理；它不属于默认 JUnit 测试。
+
 `server doctor --format json` 输出机器可读的诊断结果。
 `server config` 默认管理当前目录的 `.devpulse/server.conf`；可以用位置参数指定目标文件，
 或使用 `-g` 管理 `~/.devpulse/server.conf`。它只修改 HOCON 文件，不影响已运行的服务：
