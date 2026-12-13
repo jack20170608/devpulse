@@ -17,7 +17,7 @@
 | 端点 | `/api/health`、`/api/doctor`、`/api/workflows`、`/api/runs`、`/api/runs/submissions`、`/api/session/token` |
 | 认证 | 默认由启动 token 换 HttpOnly Cookie（浏览器）；`X-Devpulse-Client` 头（CLI）；Host 校验防 DNS rebinding |
 | Host 校验 | 只接受 `127.0.0.1:<port>`、`localhost:<port>`、`[::1]:<port>` |
-| 端口 | 默认 **18080**；被占用时报错并提示 `--port` |
+| 端口 | 默认 **18080**；被占用时报错；在 `server.conf` 修改 |
 | 状态文件 | `{pid, port, bootId, version, startedAt}`，`devpulse server status` 读取 |
 | OpenAPI | `GET /openapi.json`、`GET /openapi.html`；Host 校验通过即可访问 |
 
@@ -79,8 +79,8 @@ HTTP Basic 密码。`bridge` 模式要求一个 channel 只有一个 host 和一
 选定一个工作区和通过校验的工作流后，点击 **Run workflow**，服务端会在该工作区运行它，
 看板会打开这次运行的详情。同一工作区已有活动运行时，服务端会拒绝新的提交。
 
-默认情况下，浏览器需要启动 token。使用 `devpulse server start --no-browser-auth`
-可关闭随机 token 与浏览器认证，直接访问根 URL。此选项下读取 API 无需凭证；
+默认情况下，浏览器需要启动 token。将 `server.browser-auth = false` 写入配置文件
+可关闭随机 token 与浏览器认证，直接访问根 URL。此模式下读取 API 无需凭证；
 状态变更请求仍需 `X-Devpulse-Client` 头，作为旧浏览器跨站表单的 CSRF 边界。
 仅建议在可信的单用户开发机上使用。服务仍只绑定回环地址，并拒绝
 跨源浏览器请求。
@@ -111,14 +111,14 @@ HTTP Basic 密码。`bridge` 模式要求一个 channel 只有一个 host 和一
 
 ```bash
 devpulse server start        # 后台启动，就绪后返回（默认 18080）
-devpulse server start --no-browser-auth # 禁用浏览器 token（读 API 无凭证，写操作仍需客户端头）
+devpulse server start -c ./server.conf # 使用显式配置启动
 devpulse server run          # 前台运行（调试用）
-devpulse server run --no-browser-auth   # 前台运行并禁用浏览器 token
+devpulse server run -c ./server.conf   # 前台运行并使用显式配置
 devpulse server status       # 是否在运行、端口、版本
 devpulse server stop         # 安全停止；有活动运行或长驻进程时拒绝
 devpulse server doctor       # 检查 Bash、工具和存储
-devpulse server config show  # 比较运行中配置与下次启动配置
-devpulse server config validate # 校验下次启动的配置
+devpulse server config show --all # 查看生效配置和默认值
+devpulse server config validate  # 校验下次启动的配置
 devpulse server config set server.port 18081 # 设置下次启动的端口
 ```
 
@@ -138,27 +138,31 @@ AppConfig
 优先级固定为：
 
 ```text
-CLI option > 配置文件 > 环境变量 > 程序默认值
+配置文件 > 环境变量 > 程序默认值
 ```
 
-`server start` / `server run` / `ServerMain` 都接受同一组参数：
+`server start` / `server run` / `ServerMain` 只接受一个配置参数：
 
 ```text
---config <path>              --host <host>
---port <n>                   --directory <path>
---run-bash <path>            --max-jobs <n>
---log-level <level>          --database <path>
---runs <path>                --opencode-mode direct|bridge
---opencode-url <uri>         --opencode-password <value>
---opencode-bridge-root <path>
+-c, --config <path>
 ```
 
-配置文件仍是一个 HOCON 文件，默认 `~/.devpulse/config.conf`；也可以由
-`DEVPULSE_CONFIG` 指定。配置键：
+所有其余设置都在 `server.conf` 中管理，不再通过进程参数传入。
+
+没有 `-c` 时按以下顺序发现配置：
+
+```text
+当前目录 .devpulse/server.conf
+  -> ~/.devpulse/server.conf
+  -> 全部使用程序默认值
+```
+
+指定 `-c ./server.conf` 时只使用该文件；文件不存在会报错，不回退。最后的 fallback 是
+classpath 中的 `config/server-default.conf`，它只提供默认值，不参与文件选择。配置键：
 
 ```hocon
 devpulse {
-  server { host = 127.0.0.1, port = 18080 }
+  server { host = 127.0.0.1, port = 18080, browser-auth = true }
   run { directory = ".", bash = auto, max-jobs = 4 }
   log { level = info }
   storage { database = "/absolute/server-data", runs = "/absolute/runs" }
@@ -173,8 +177,7 @@ devpulse {
 对应环境变量：
 
 ```text
-DEVPULSE_CONFIG
-DEVPULSE_SERVER_HOST / DEVPULSE_SERVER_PORT
+DEVPULSE_SERVER_HOST / DEVPULSE_SERVER_PORT / DEVPULSE_SERVER_BROWSER_AUTH
 DEVPULSE_RUN_DIRECTORY / DEVPULSE_RUN_BASH / DEVPULSE_RUN_MAX_JOBS
 DEVPULSE_LOG_LEVEL
 DEVPULSE_STORAGE_DATABASE / DEVPULSE_STORAGE_RUNS
@@ -182,32 +185,43 @@ DEVPULSE_OPENCODE_MODE / DEVPULSE_OPENCODE_URL /
 DEVPULSE_OPENCODE_PASSWORD / DEVPULSE_OPENCODE_BRIDGE_ROOT
 ```
 
-`opencode.password` 可以来自配置文件或 CLI，但会进入文件/进程参数；生产环境优先使用
-`DEVPULSE_OPENCODE_PASSWORD`，并限制配置文件权限。CLI 的 `--opencode-password` 会出现在进程
-列表中，和现有 shell 参数一样需要按敏感信息处理。
+`opencode.password` 可以来自配置文件；生产环境优先使用
+`DEVPULSE_OPENCODE_PASSWORD`，并限制配置文件权限。
 
-`server config show` 会显示最终值和来源（`command line`、配置文件、`environment (...)` 或
-`default`）。`server config set` 修改的是下一次启动的文件值，不改变已经运行的服务。
+`server config show` 会显示目标文件的值；`show --all` 显示最终生效值、默认值和来源
+（配置文件、`environment (...)` 或 `default`）。`server config set/unset` 只修改目标文件，
+不改变已经运行的服务。
 
 `server doctor --format json` 输出机器可读的诊断结果。
-`server config` 默认管理 `~/.devpulse/config.conf`，可用 `--config <路径>` 指定文件。
-可设置 `server.host`、`server.port`、`run.directory`、`run.bash`、`run.max-jobs`、
+`server config` 默认管理当前目录的 `.devpulse/server.conf`；可以用位置参数指定目标文件，
+或使用 `-g` 管理 `~/.devpulse/server.conf`。它只修改 HOCON 文件，不影响已运行的服务：
+
+```bash
+devpulse server config show --all
+devpulse server config set server.port 18080
+devpulse server config unset server.port
+devpulse server config set server.port 18080 ./server.conf
+devpulse server config -g set server.port 18080
+```
+
+可设置 `server.host`、`server.port`、`server.browser-auth`、`run.directory`、`run.bash`、`run.max-jobs`、
 `log.level`、`storage.database` 和 `storage.runs`。`run.directory` 用于服务端诊断；
 `run.bash` 为 `auto` 或服务端绝对路径，`run.max-jobs` 限制单次运行的并发；
 未指定 `jobs` 时使用 `4` 和上限中的较小值。存储路径必须为绝对路径。`storage.database`
 是 H2 数据库的基础路径，H2 会追加 `.mv.db`；默认基础路径是
 `~/.devpulse/server-data`。`storage.runs` 默认为 `~/.devpulse/runs`，
 包含运行快照、锁和节点日志。改变路径前请停止运行及长驻进程；改变路径不会迁移数据；
-变更不会影响已经运行的服务，重启后生效。`show` 分别展示运行中实例和下次启动配置，
-其中临时启动参数不会写回文件。
+变更不会影响已经运行的服务，重启后生效。`show` 展示目标文件配置，`show --all` 展示
+最终生效值。
 
 升级前请先停止所有旧版运行及其长驻进程。新的数据库和运行目录不会读取或迁移旧数据，
 旧文件不会被删除。
 
 开发时可在 IDE 中使用测试类路径运行
 `devpulse-server/src/test/java/io/github/devpulse/server/ServerMainLocal.java`。它复用
-`ServerMain` 的配置、参数和前台生命周期，默认使用 `--no-browser-auth`，因此读取 API 不需要凭证
-（状态变更仍需客户端头）；它使用正常的服务端状态文件和数据库，启动前请确认没有其他实例运行。
+`ServerMain` 的配置和前台生命周期。它现在只转发 `-c`，不会再注入额外参数；需要无凭证读取时，
+在配置文件中设置 `server.browser-auth = false`（状态变更仍需客户端头）。它使用正常的服务端状态文件
+和数据库，启动前请确认没有其他实例运行。
 
 ### 原生镜像
 
@@ -287,30 +301,27 @@ AppConfig
 └── OpencodeConfig   mode, url, password, bridge-root
 ```
 
-Precedence is fixed: **CLI option > configuration file > environment > built-in default**.
+Precedence is fixed: **configuration file > environment > built-in default**.
 
 `server start`, `server run`, and `ServerMain` accept the same options:
 
 ```text
---config <path>              --host <host>
---port <n>                   --directory <path>
---run-bash <path>            --max-jobs <n>
---log-level <level>          --database <path>
---runs <path>                --opencode-mode direct|bridge
---opencode-url <uri>         --opencode-password <value>
---opencode-bridge-root <path>
+-c, --config <path>
 ```
 
-The HOCON file remains at `~/.devpulse/config.conf` by default, or is selected by `--config` or
-`DEVPULSE_CONFIG`. The corresponding environment variables are `DEVPULSE_SERVER_HOST`,
+All other settings live in `server.conf`; no other process arguments are accepted. The final
+fallback is the classpath resource `config/server-default.conf`, which supplies defaults only.
+Without `-c`, the server discovers `./.devpulse/server.conf`, then
+`~/.devpulse/server.conf`, then built-in defaults. An explicit `-c` file is used exclusively and
+must exist. The corresponding environment variables are `DEVPULSE_SERVER_HOST`,
 `DEVPULSE_SERVER_PORT`, `DEVPULSE_RUN_DIRECTORY`, `DEVPULSE_RUN_BASH`, `DEVPULSE_RUN_MAX_JOBS`,
 `DEVPULSE_LOG_LEVEL`, `DEVPULSE_STORAGE_DATABASE`, `DEVPULSE_STORAGE_RUNS`,
 `DEVPULSE_OPENCODE_MODE`, `DEVPULSE_OPENCODE_URL`, `DEVPULSE_OPENCODE_PASSWORD`, and
 `DEVPULSE_OPENCODE_BRIDGE_ROOT`.
 
-`opencode.password` can also come from the file or CLI, but those forms are less private: restrict
-the file permissions and prefer `DEVPULSE_OPENCODE_PASSWORD`; `--opencode-password` is visible in
-the process list. `server config show` reports the final values and their sources.
+`opencode.password` can come from the file, but that form is less private: restrict the file
+permissions and prefer `DEVPULSE_OPENCODE_PASSWORD`. `server config show --all` reports the final
+values and their sources.
 
 ### OpenCode bridge (optional)
 
@@ -347,11 +358,11 @@ After selecting a workspace and a valid workflow, click **Run workflow**. The se
 runs it in that workspace, and the dashboard opens the new run. The server rejects
 submissions when the workspace already has an active run.
 
-By default, browsers need the per-boot token. `devpulse server start --no-browser-auth`
-disables the random token and browser authentication, so the dashboard is available at the
-root URL. Reads then need no credentials; state-changing requests still need `X-Devpulse-Client`; use it
-only on a trusted single-user development machine. The server remains loopback-only and
-rejects cross-origin browser requests.
+By default, browsers need the per-boot token. Set `server.browser-auth = false` in the
+configuration file to disable the random token and browser authentication, so the dashboard is
+available at the root URL. Reads then need no credentials; state-changing requests still need
+`X-Devpulse-Client`; use it only on a trusted single-user development machine. The server remains
+loopback-only and rejects cross-origin browser requests.
 
 `POST /api/runs` accepts `execution.directory`, an absolute workspace path on the server,
 and `workflow` with `source` (`auto`, `project`, `user`, or `path`) and `name`.
@@ -377,13 +388,15 @@ The reference project authenticates with zora-sso because it serves multiple use
 
 ### Running locally
 
-`devpulse server config show` compares running settings with the configuration for the next start;
-`devpulse server config validate` validates it; and
+`devpulse server config show --all` prints effective settings and sources;
+`devpulse server config validate` validates the target file; and
 `devpulse server config set server.port 18081` changes the next-start port.
 `devpulse server doctor` checks Bash, tools, and storage; use `--format json` for machine-readable diagnostics. `devpulse server stop` refuses
 while runs or recorded live daemons remain active.
-The default file is `~/.devpulse/config.conf`; use `--config <path>` to select another.
-Supported settings are `server.host`, `server.port`, `run.directory`, `run.bash`, `run.max-jobs`,
+`server config` manages `./.devpulse/server.conf` by default; pass a target path or `-g` for
+`~/.devpulse/server.conf`. Use `show --all` for effective defaults, `set`/`unset` to edit only the
+target file. `-c <path>` on `server start/run` selects one explicit startup file.
+Supported settings are `server.host`, `server.port`, `server.browser-auth`, `run.directory`, `run.bash`, `run.max-jobs`,
 `log.level`, `storage.database`, and `storage.runs`. `run.directory` is used for diagnostics.
 `run.bash` is `auto` or an absolute path on the server. `run.max-jobs` caps per-run parallelism;
 if `jobs` is omitted, the lower of `4` and that ceiling is used. Storage paths must be absolute.
@@ -400,10 +413,10 @@ directory do not read or migrate old data; old files are not deleted.
 
 For development, run
 `devpulse-server/src/test/java/io/github/devpulse/server/ServerMainLocal.java` in the IDE
-with the test classpath. It uses `ServerMain`'s configuration, arguments, and foreground
-lifecycle. It enables `--no-browser-auth` by default, so reads need no credentials;
-state-changing requests still require `X-Devpulse-Client`. It uses the normal server state file and database, so ensure no other
-instance is running.
+with the test classpath. It uses `ServerMain`'s configuration and foreground lifecycle and now
+only forwards `-c`. Set `server.browser-auth = false` in the configuration file when reads should
+need no credentials; state-changing requests still require `X-Devpulse-Client`. It uses the normal
+server state file and database, so ensure no other instance is running.
 
 ### Native image
 

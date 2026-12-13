@@ -169,4 +169,25 @@ class AppConfigTest {
                 .isEqualTo(directory.resolve("bridge").toAbsolutePath().normalize());
         assertThat(config.sources().get("opencode.mode")).isEqualTo(file.toString());
     }
+
+    @Test
+    void explicitMissingFileIsAnError() {
+        var file = directory.resolve("missing.conf");
+        assertThatThrownBy(() -> AppConfig.loadExplicit(file, AppConfig.Overrides.none()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("does not exist");
+    }
+
+    @Test
+    void browserAuthComesFromTheFileOrEnvironment() throws Exception {
+        var file = directory.resolve("server.conf");
+        Files.writeString(file, "devpulse.server.browser-auth = false\n");
+        assertThat(AppConfig.load(file, null, null).web().browserAuth()).isFalse();
+
+        var env = java.util.Map.of("DEVPULSE_SERVER_BROWSER_AUTH", "false");
+        var config =
+                AppConfig.loadWithEnvironment(
+                        directory.resolve("missing.conf"), AppConfig.Overrides.none(), env);
+        assertThat(config.web().browserAuth()).isFalse();
+    }
 }

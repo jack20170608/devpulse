@@ -16,20 +16,11 @@ class ServerCommandTest {
 
         assertThat(command.execute("start", "--help")).isZero();
         assertThat(output.toString())
-                .contains(
-                        "--no-browser-auth",
-                        "--host",
-                        "--max-jobs",
-                        "--log-level",
-                        "--database",
-                        "--runs",
-                        "--opencode-mode",
-                        "--opencode-url",
-                        "--opencode-password",
-                        "--opencode-bridge-root");
+                .contains("--config")
+                .doesNotContain("--host", "--port", "--max-jobs", "--opencode-mode");
 
         output.getBuffer().setLength(0);
         assertThat(command.execute("run", "--help")).isZero();
-        assertThat(output.toString()).contains("--no-browser-auth", "--host", "--opencode-mode");
+        assertThat(output.toString()).contains("--config").doesNotContain("--host", "--port");
     }
 }

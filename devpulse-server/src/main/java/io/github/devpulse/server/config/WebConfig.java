@@ -1,7 +1,7 @@
 package io.github.devpulse.server.config;
 
 /** HTTP listener configuration. */
-public record WebConfig(String host, int port) {
+public record WebConfig(String host, int port, boolean browserAuth) {
     public static final int DEFAULT_PORT = 18080;
 
     public WebConfig {
@@ -13,7 +13,11 @@ public record WebConfig(String host, int port) {
         }
     }
 
+    public WebConfig(String host, int port) {
+        this(host, port, true);
+    }
+
     public static WebConfig defaults() {
-        return new WebConfig("127.0.0.1", DEFAULT_PORT);
+        return new WebConfig("127.0.0.1", DEFAULT_PORT, true);
     }
 }

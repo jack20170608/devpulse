@@ -306,7 +306,7 @@ tasks:
 - 未声明的输出键是拒绝还是忽略；输出大小上限取多少。
 - 引用语法是否允许字符串内插，还是只允许整值引用。
 - 扫描系统能否针对未推送的本地代码；接口是否有配额。
-- MCP 端点的认证方式，以及与 `--no-browser-auth` 的关系。
+- MCP 端点的认证方式，以及与 `server.browser-auth` 的关系。
 - 长驻进程是否也需要输出（例如动态端口）。
 - 接口描述文件的存放位置：工作区、用户目录，还是两者都支持及其优先级。
 - 独立 [Jira CLI](https://github.com/jack20170608/jira-cli) 是否收敛为接口描述。
@@ -613,7 +613,7 @@ Before adding any capability, answer in order:
 - Whether undeclared output keys are rejected or ignored, and what the output size limit is.
 - Whether the reference syntax allows string interpolation or only whole-value references.
 - Whether the scanner can scan unpushed local code, and whether APIs have quotas.
-- How the MCP endpoint authenticates, and how that relates to `--no-browser-auth`.
+- How the MCP endpoint authenticates, and how that relates to `server.browser-auth`.
 - Whether daemons also need outputs (for example, a dynamic port).
 - Where API description files live: the workspace, the user directory, or both, and their precedence.
 - Whether the standalone [Jira CLI](https://github.com/jack20170608/jira-cli) shrinks to an API description.

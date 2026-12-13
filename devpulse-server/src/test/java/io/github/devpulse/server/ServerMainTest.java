@@ -26,18 +26,8 @@ class ServerMainTest {
     }
 
     @Test
-    void acceptsNoBrowserAuthOption() {
-        assertThat(ServerMain.run(new String[] {"--no-browser-auth", "--help"})).isZero();
-    }
-
-    @Test
     void unknownArgumentIsAUsageError() {
         assertThat(ServerMain.run(new String[] {"--unknown"})).isEqualTo(2);
-    }
-
-    @Test
-    void aNonNumericPortIsAUsageError() {
-        assertThat(ServerMain.run(new String[] {"--port", "nope"})).isEqualTo(2);
     }
 
     @Test
@@ -54,8 +44,7 @@ class ServerMainTest {
                                 "-cp",
                                 System.getProperty("java.class.path"),
                                 ServerMainLocal.class.getName(),
-                                "--port",
-                                "invalid")
+                                "-c")
                         .redirectErrorStream(true)
                         .start();
         try {
@@ -67,7 +56,7 @@ class ServerMainTest {
                 output = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
             }
             assertThat(process.exitValue()).isEqualTo(2);
-            assertThat(output).contains("--port must be an integer");
+            assertThat(output).contains("--config needs a value");
         } finally {
             if (process.isAlive()) {
                 process.destroyForcibly();
@@ -82,6 +71,20 @@ class ServerMainTest {
         try (var socket = new ServerSocket(0)) {
             port = socket.getLocalPort();
         }
+        var config = home.resolve("server.conf");
+        Files.writeString(
+                config,
+                """
+                devpulse {
+                  server { host = 127.0.0.1, port = %d, browser-auth = false }
+                  run { directory = "%s" }
+                  storage {
+                    database = "%s"
+                    runs = "%s"
+                  }
+                }
+                """
+                        .formatted(port, home, home.resolve("server-data"), home.resolve("runs")));
         var java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         var process =
                 new ProcessBuilder(
@@ -90,11 +93,8 @@ class ServerMainTest {
                                 "-cp",
                                 System.getProperty("java.class.path"),
                                 ServerMainLocal.class.getName(),
-                                "--port",
-                                Integer.toString(port),
-                                "--directory",
-                                home.toString(),
-                                "--no-browser-auth")
+                                "-c",
+                                config.toString())
                         .redirectErrorStream(true)
                         .redirectOutput(home.resolve("server.log").toFile())
                         .start();
@@ -143,5 +143,13 @@ class ServerMainTest {
                 process.waitFor();
             }
         }
+    }
+
+    @Test
+    void explicitMissingConfigIsAUsageError(@org.junit.jupiter.api.io.TempDir Path directory) {
+        assertThat(
+                        ServerMain.run(
+                                new String[] {"-c", directory.resolve("missing.conf").toString()}))
+                .isEqualTo(2);
     }
 }

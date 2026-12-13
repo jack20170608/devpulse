@@ -15,7 +15,7 @@
 |---|---|---|---|
 | 任务定义 | YAML | 工作区 `.workflow/<id>.yaml` | `PulseConfiguration` |
 | Jira 连接（[独立项目](https://github.com/jack20170608/jira-cli)） | HOCON | `--config` / `./.jira/` / `~/.jira/` | Jira CLI |
-| 服务端参数 | 仅命令行 | `--port`、`--directory` | `ServerCommand` |
+| 服务端参数 | HOCON | `./.devpulse/server.conf` / `~/.devpulse/server.conf` / `-c` | `ServerCommand` |
 | 日志 | XML | classpath `logback.xml` | logback |
 
 后果：服务端参数无处可存（每次都要敲）；三种格式并存；日志级别改了要重新打包。
@@ -46,15 +46,15 @@ workspace/
 
 ```text
 ~/.devpulse/
-├── config.conf             # 唯一的应用配置文件（HOCON）
+├── server.conf             # 全局应用配置（HOCON）
 └── server.json             # 服务端运行状态（程序写，不手改）
 ```
 
-**一个工具一份配置文件**，默认位置固定，`--config <path>` 覆盖。不扫描多个目录、不做工作区级与用户级的层叠合并。
+项目内配置放在 `./.devpulse/server.conf`，全局配置放在 `~/.devpulse/server.conf`。启动时优先使用项目配置，没有再使用全局配置；`-c <path>` 可指定唯一配置文件。
 
 这条规则与独立的 [Jira CLI](https://github.com/jack20170608/jira-cli) 一致：它使用"默认路径 + `--config` 覆盖"的单个 HOCON 文件，本设计把服务端对齐到同一模式。
 
-`.devpulse/` 是**输出**（运行状态），`workflows/` 与 `config.conf` 是**输入**，三者不混放。
+`.devpulse/` 同时包含运行状态和项目配置文件；`workflows/` 是输入，`server.json` 是运行状态，`server.conf` 是配置。
 
 ### 4. workflow 文件
 
@@ -119,7 +119,7 @@ tasks:
 | `devpulse run` | 无 | 列出 `.workflow/` 下可用 workflow，退出码 2 |
 | `devpulse review build` | 同 `run` | 只解析建图、不执行 |
 | `devpulse init build` | workflow id | 生成 `.workflow/build.yaml` 模板 |
-| `devpulse server start --config ./dev.conf` | 配置文件路径 | 使用该配置启动 |
+| `devpulse server start -c ./dev.conf` | 配置文件路径 | 使用该配置启动 |
 
 寻址规则：参数含路径分隔符或以 `.yaml` 结尾 → 按路径处理；否则按 id 在 `.workflow/` 下查找。两者都找不到时报错并列出候选。
 
@@ -161,29 +161,30 @@ devpulse {
 }
 ```
 
-- 默认路径：`~/.devpulse/config.conf`
-- 覆盖：`--config <path>`（也可用 `DEVPULSE_CONFIG` 环境变量，供不便带参数的场景）
-- 文件不存在时使用内置默认值，不报错；文件存在但格式错误时**报错退出**，不静默回退
+- 发现顺序：`./.devpulse/server.conf` → `~/.devpulse/server.conf` → 内置默认值
+- 覆盖：`-c <path>`（显式文件，必须存在；不会回退）
+- 发现到的文件不存在时使用内置默认值；内置默认值来自 classpath 的 `config/server-default.conf`
+- 文件存在但格式错误时**报错退出**，不静默回退
 - `server.host` 只接受回环地址，其它值在加载阶段拒绝
 
 ### 8. 优先级
 
-四层，没有多目录层叠：
+配置文件是唯一的配置输入；`-c` 只选择文件，不覆盖具体字段：
 
 ```text
-程序默认值  <  环境变量  <  配置文件（--config / DEVPULSE_CONFIG / 默认路径）  <  命令行参数
+程序默认值  <  环境变量  <  配置文件
 ```
 
-命令行参数只覆盖同名项（如 `--port`），其余仍来自配置文件或环境变量。配置文件路径本身也遵循
-`--config` > `DEVPULSE_CONFIG` > 默认路径。所有 server 子配置（Web、Run、Log、Storage、Opencode）
-都由 `AppConfig` 聚合，但各自保留独立 record。
+配置文件路径遵循 `-c` > 当前目录 `.devpulse/server.conf` > `~/.devpulse/server.conf` > 默认值。
+所有 server 子配置（Web、Run、Log、Storage、Opencode）都由 `AppConfig` 聚合，但各自保留独立
+record。
 
 加载器记录每个最终值的来源，`devpulse doctor` 输出：
 
 ```text
 Effective configuration
   server.port      18080   (default)
-  log.level        debug   (~/.devpulse/config.conf)
+  log.level        debug   (~/.devpulse/server.conf)
   run.directory    .       (default)
 ```
 
@@ -221,7 +222,7 @@ POST /api/runs
 | `PulsePlan` | 去掉 target 解析，计划即整个文件 |
 | `RunCommand` / `ReviewCommand` | 参数 `[TARGET]` → `[WORKFLOW]`；寻址规则 |
 | `InitCommand` | 生成 `.workflow/<id>.yaml` |
-| `ServerCommand` | 增加 `--config`；端口/目录默认值来自配置 |
+| `ServerCommand` | 增加 `-c/--config`；端口/目录默认值来自配置 |
 | `DoctorCommand` | 增加"生效配置 + 来源"一节 |
 | `ServerContext` | 直接使用启动时解析的 `AppConfig` |
 | 测试 | `PulseConfigurationTest`、`RunCommandJsonTest`、`ReviewCommandJsonTest`、`RunDetailEndToEndTest` |
@@ -244,7 +245,7 @@ POST /api/runs
 ### 14. 明确不做
 
 - 不做多格式兼容（不读 `.devpulse.yaml`、不读 TOML）
-- 不做多目录配置层叠（无工作区级 `devpulse.conf`）
+- 不做任意目录扫描；只发现 `./.devpulse/server.conf` 和 `~/.devpulse/server.conf` 两级
 - 不做配置热加载（改配置需重启服务端）
 - 不做远程配置中心
 - 不做跨文件隐式依赖
@@ -288,13 +289,13 @@ workspace/
 └── .devpulse/              # runtime state (generated, gitignored)
 
 ~/.devpulse/
-├── config.conf             # the single configuration file (HOCON)
+├── server.conf             # project configuration (HOCON)
 └── server.json             # server runtime state
 ```
 
-**One configuration file per tool**, at a fixed default location, overridden by `--config <path>`. No directory scanning and no workspace/user layering. The standalone [Jira CLI](https://github.com/jack20170608/jira-cli) follows this pattern, and the server now matches it.
+Project configuration lives at `./.devpulse/server.conf`; global configuration lives at `~/.devpulse/server.conf`. Startup uses the project file first, then the global file, and `-c <path>` selects one explicit file.
 
-Inputs are `workflows/` and `config.conf`; `.devpulse/` is output.
+Inputs are `workflows/` and `.devpulse/server.conf`; `.devpulse/server.json` is runtime state.
 
 ### 4. Workflow file
 
@@ -335,7 +336,7 @@ Paths resolve relative to the referencing file, cycles are detected at submissio
 | `devpulse run` | none | lists workflows, exits 2 |
 | `devpulse review build` | as `run` | plans without executing |
 | `devpulse init build` | workflow id | writes a template |
-| `devpulse server start --config ./dev.conf` | config path | starts with that configuration |
+| `devpulse server start -c ./dev.conf` | config path | starts with that configuration |
 
 An argument containing a path separator or ending in `.yaml` is a path; otherwise it is an id under `.workflow/`. A miss reports the candidates. `.devpulse.yaml` is no longer read, and `run` loses the target concept.
 
@@ -358,26 +359,28 @@ devpulse {
 }
 ```
 
-The default path is `~/.devpulse/config.conf`, overridden by `--config <path>` (or `DEVPULSE_CONFIG`). A missing file means defaults; a malformed file is an error rather than a silent fallback. `server.host` accepts loopback only.
+Discovery order is `./.devpulse/server.conf` → `~/.devpulse/server.conf` → built-in defaults. `-c <path>` selects one explicit file and must exist. A discovered missing file means defaults from the classpath resource `config/server-default.conf`;
+a malformed file is an error rather than a silent fallback. `server.host` accepts loopback only.
 
 ### 8. Precedence
 
-Four layers, no directory stacking:
+The configuration file is the only configuration input; `-c` selects the file, it does not
+override individual fields:
 
 ```text
-built-in defaults  <  environment  <  configuration file  <  command-line options
+built-in defaults  <  environment  <  configuration file
 ```
 
-Command-line options override only their own keys. The configuration-file path itself follows
-`--config` > `DEVPULSE_CONFIG` > the default path. All server sub-configurations (Web, Run, Log,
-Storage, Opencode) are aggregated by `AppConfig` but remain separate records. `ServerContext` uses
+The file path follows `-c` > `./.devpulse/server.conf` > `~/.devpulse/server.conf` > built-in
+defaults. All server sub-configurations (Web, Run, Log, Storage, Opencode) are aggregated by
+`AppConfig` but remain separate records. `ServerContext` uses
 the resolved `AppConfig` directly. The loader records
 where each final value came from, and `devpulse doctor` prints it:
 
 ```text
 Effective configuration
   server.port      18080   (default)
-  log.level        debug   (~/.devpulse/config.conf)
+  log.level        debug   (~/.devpulse/server.conf)
   run.directory    .       (default)
 ```
 
@@ -411,7 +414,7 @@ Tests keep `logback-test.xml` on the test classpath only.
 
 ### 12. Migration
 
-`PulseConfiguration` parses a single workflow; `PulsePlan` drops target resolution; `RunCommand` and `ReviewCommand` take `[WORKFLOW]`; `InitCommand` writes `.workflow/<id>.yaml`; `ServerCommand` gains `--config`; `DoctorCommand` gains the effective-configuration section; tests and guides follow.
+`PulseConfiguration` parses a single workflow; `PulsePlan` drops target resolution; `RunCommand` and `ReviewCommand` take `[WORKFLOW]`; `InitCommand` writes `.workflow/<id>.yaml`; `ServerCommand` gains `-c/--config`; `DoctorCommand` gains the effective-configuration section; tests and guides follow.
 
 ### 13. Run record schema change
 

@@ -105,7 +105,7 @@ public final class ServerBootstrap {
     }
 
     public static Running start(ServerContext context) throws IOException {
-        return start(context, false);
+        return start(context, !context.config().web().browserAuth());
     }
 
     public static Running start(ServerContext context, boolean noBrowserAuth) throws IOException {

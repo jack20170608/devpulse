@@ -104,7 +104,7 @@ public final class SystemResource {
         var values = new LinkedHashMap<>(config.values());
         values.put("server.port", Integer.toString(uri.getBaseUri().getPort()));
         values.put("run.directory", config.runDirectory().toAbsolutePath().normalize().toString());
-        values.put("server.no-browser-auth", Boolean.toString(noBrowserAuth));
+        values.put("server.browser-auth", Boolean.toString(!noBrowserAuth));
         return new Configuration(
                 context.bootId(),
                 config.file() == null ? null : config.file().toString(),

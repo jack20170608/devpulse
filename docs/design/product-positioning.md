@@ -86,7 +86,7 @@ ACP 管“模型怎么进来”，MCP 管“模型怎么碰执行”；两者可
 | 持久化 | `devpulse-storage` | 运行、事件、历史、产物 |
 | 服务 | `devpulse-server` | 回环 HTTP/SSE、工作流文件、看板 |
 | 客户端 | `devpulse-cli` | 命令入口、提交与跟随 |
-| 界面 | `dashboard.html` | 工作台的三块界面 |
+| 界面 | `index.html` | 工作台的三块界面 |
 
 工作台只消费服务端事实，不新增第二套运行状态。
 
@@ -192,7 +192,7 @@ ACP is how a model enters the workbench; MCP is how a model touches execution. T
 | Persistence | `devpulse-storage` | runs, events, history, artifacts |
 | Service | `devpulse-server` | loopback HTTP/SSE, workflow files, dashboard |
 | Client | `devpulse-cli` | command entry, submit and follow |
-| UI | `dashboard.html` | the three workbench surfaces |
+| UI | `index.html` | the three workbench surfaces |
 
 The workbench consumes server facts only; it adds no second execution-state model.
 
