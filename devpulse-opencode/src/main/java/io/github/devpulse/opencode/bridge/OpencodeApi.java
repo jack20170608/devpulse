@@ -25,6 +25,7 @@ public interface OpencodeApi {
 
     void follow(
             String sessionId,
+            String directory,
             StreamReady ready,
             Consumer<SseEvent> consumer,
             BooleanSupplier running)

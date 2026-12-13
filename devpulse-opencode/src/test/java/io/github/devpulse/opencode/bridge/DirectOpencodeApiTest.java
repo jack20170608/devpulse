@@ -56,9 +56,11 @@ class DirectOpencodeApiTest {
         server.createContext(
                 "/api/session/ses-1/permission/per-1/reply",
                 exchange -> respond(exchange, 204, ""));
+        var eventQuery = new java.util.concurrent.atomic.AtomicReference<String>();
         server.createContext(
                 "/api/event",
                 exchange -> {
+                    eventQuery.set(exchange.getRequestURI().getQuery());
                     exchange.getResponseHeaders().add("Content-Type", "text/event-stream");
                     exchange.sendResponseHeaders(200, 0);
                     try (var out = exchange.getResponseBody()) {
@@ -82,8 +84,14 @@ class DirectOpencodeApiTest {
         api.replyPermission("ses-1", "per-1", "once", null);
 
         AtomicInteger events = new AtomicInteger();
-        api.follow("ses-1", () -> {}, event -> events.incrementAndGet(), () -> events.get() == 0);
+        api.follow(
+                "ses-1",
+                "/workspace",
+                () -> {},
+                event -> events.incrementAndGet(),
+                () -> events.get() == 0);
         assertThat(events.get()).isEqualTo(1);
+        assertThat(eventQuery.get()).contains("location[directory]=/workspace");
         var consumerFailure = new IllegalStateException("consumer failed");
         assertSame(
                 consumerFailure,
@@ -92,6 +100,7 @@ class DirectOpencodeApiTest {
                         () ->
                                 api.follow(
                                         "ses-1",
+                                        "/workspace",
                                         () -> {},
                                         event -> {
                                             throw consumerFailure;
@@ -116,7 +125,7 @@ class DirectOpencodeApiTest {
                 new DirectOpencodeApi(
                         URI.create("http://127.0.0.1:" + server.getAddress().getPort()), "");
         var events = new java.util.ArrayList<String>();
-        api.follow("mine", () -> {}, event -> events.add(event.data()), () -> true);
+        api.follow("mine", "/workspace", () -> {}, event -> events.add(event.data()), () -> true);
         assertThat(events).singleElement().asString().contains("hello");
     }
 

@@ -154,12 +154,21 @@ public final class DirectOpencodeApi implements OpencodeApi {
     @Override
     public void follow(
             String sessionId,
+            String directory,
             StreamReady ready,
             Consumer<SseEvent> consumer,
             BooleanSupplier running)
             throws IOException, InterruptedException {
+        String location = directory;
+        if (location == null || location.isBlank()) {
+            location = sessionDirectory(sessionId);
+        }
+        String path = "/api/event";
+        if (location != null && !location.isBlank()) {
+            path += "?location[directory]=" + encode(location);
+        }
         HttpRequest request =
-                HttpRequest.newBuilder(URI.create(base + "/api/event"))
+                HttpRequest.newBuilder(URI.create(base + path))
                         .header("Authorization", authorization)
                         .header("Accept", "text/event-stream")
                         .GET()
@@ -214,6 +223,18 @@ public final class DirectOpencodeApi implements OpencodeApi {
         boolean text = node.path("type").asText(event).startsWith("session.text.");
         if (sessionId.equals(owner) || (owner.isBlank() && !text)) {
             consumer.accept(new SseEvent(event, data));
+        }
+    }
+
+    private String sessionDirectory(String sessionId) {
+        try {
+            JsonNode response = request("GET", "/api/session/" + encode(sessionId), null);
+            return response.path("data").path("location").path("directory").asText("");
+        } catch (IOException | InterruptedException | RuntimeException exception) {
+            if (exception instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            return "";
         }
     }
 

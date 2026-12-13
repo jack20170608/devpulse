@@ -107,7 +107,7 @@ public final class OpencodeService implements AutoCloseable {
                 request.channel() == null || request.channel().isBlank()
                         ? "ch-" + UUID.randomUUID()
                         : request.channel();
-        SessionState state = new SessionState(id, request.title(), mode);
+        SessionState state = new SessionState(id, request.title(), request.directory(), mode);
         if (sessions.putIfAbsent(id, state) != null) {
             throw new IllegalArgumentException("opencode channel already exists: " + id);
         }
@@ -266,6 +266,7 @@ public final class OpencodeService implements AutoCloseable {
             try {
                 state.direct.follow(
                         state.opencodeId,
+                        state.directory,
                         () -> {
                             state.streamReady.countDown();
                             refreshPermissions(state);
@@ -379,6 +380,7 @@ public final class OpencodeService implements AutoCloseable {
     private static final class SessionState {
         private final String id;
         private final String title;
+        private final String directory;
         private final OpencodeConfig.Mode mode;
         private final long createdAt = Instant.now().toEpochMilli();
         private final AtomicBoolean running = new AtomicBoolean(true);
@@ -393,9 +395,10 @@ public final class OpencodeService implements AutoCloseable {
         private volatile HostBridge bridge;
         private volatile Thread worker;
 
-        private SessionState(String id, String title, OpencodeConfig.Mode mode) {
+        private SessionState(String id, String title, String directory, OpencodeConfig.Mode mode) {
             this.id = id;
             this.title = title;
+            this.directory = directory;
             this.mode = mode;
         }
 

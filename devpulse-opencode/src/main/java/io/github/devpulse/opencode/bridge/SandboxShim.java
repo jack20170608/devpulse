@@ -118,7 +118,12 @@ public final class SandboxShim implements AutoCloseable {
                                 api.createSession(
                                         command.data().path("title").asText(null),
                                         command.data().path("directory").asText(null));
-                        created = new ShimBinding(command.id(), session.id(), session.title());
+                        created =
+                                new ShimBinding(
+                                        command.id(),
+                                        session.id(),
+                                        session.title(),
+                                        command.data().path("directory").asText(null));
                     } else if (!replayedCreate) {
                         throw new IllegalStateException("channel already bound; use a new channel");
                     }
@@ -199,6 +204,7 @@ public final class SandboxShim implements AutoCloseable {
                 String session = binding.sessionId();
                 api.follow(
                         session,
+                        binding.directory(),
                         () -> snapshotPermissions(session),
                         this::forwardEvent,
                         running::get);

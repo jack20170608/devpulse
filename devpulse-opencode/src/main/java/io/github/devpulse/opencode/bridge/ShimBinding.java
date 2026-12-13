@@ -13,7 +13,7 @@ import java.nio.file.StandardOpenOption;
 import tools.jackson.core.JacksonException;
 
 /** Persistent result of a channel's session.create command. */
-record ShimBinding(String commandId, String sessionId, String title) {
+record ShimBinding(String commandId, String sessionId, String title, String directory) {
     ShimBinding {
         if (commandId == null || commandId.isBlank() || sessionId == null || sessionId.isBlank()) {
             throw new IllegalArgumentException("invalid sandbox session binding");
