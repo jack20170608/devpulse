@@ -1,0 +1,19 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="ServerMainDirect" type="Application" factoryName="Application">
+    <envs>
+      <env name="OPENCODE_PASSWORD" value="Aa123456" />
+    </envs>
+    <option name="MAIN_CLASS_NAME" value="io.github.devpulse.server.ServerMain" />
+    <module name="devpulse-server" />
+    <option name="PROGRAM_PARAMETERS" value="-c .run/config/server-direct.conf" />
+    <extension name="coverage">
+      <pattern>
+        <option name="PATTERN" value="io.github.devpulse.server.*" />
+        <option name="ENABLED" value="true" />
+      </pattern>
+    </extension>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

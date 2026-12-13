@@ -4,6 +4,8 @@ import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.logging.Logging;
 import java.io.IOException;
 import java.io.PrintStream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The server's process entry point, independent of the CLI's command tree.
@@ -15,6 +17,8 @@ import java.io.PrintStream;
 public final class ServerMain {
     private ServerMain() {}
 
+    private static final Logger logger = LoggerFactory.getLogger(ServerMain.class);
+
     public static void main(String[] args) {
         System.exit(run(args));
     }
@@ -25,7 +29,7 @@ public final class ServerMain {
         try {
             parsed = ServerArguments.parse(args);
         } catch (ServerArguments.UsageException exception) {
-            System.err.println("devpulse-server: " + exception.getMessage());
+            logger.error("devpulse-server: " + exception.getMessage());
             usage(System.err);
             return 2;
         }
@@ -42,7 +46,7 @@ public final class ServerMain {
                             : AppConfig.loadExplicit(
                                     parsed.configFile(), AppConfig.Overrides.none());
         } catch (IllegalArgumentException exception) {
-            System.err.println("devpulse-server: " + exception.getMessage());
+            logger.error("devpulse-server: " + exception.getMessage());
             return 2;
         }
         return serve(config);
@@ -55,12 +59,13 @@ public final class ServerMain {
      */
     public static int serve(AppConfig config) {
         Logging.configure(config.logLevel());
+        System.out.println(config.dump());
         var noBrowserAuth = !config.web().browserAuth();
         ServerContext context;
         try {
             context = ServerContext.open(config);
         } catch (IOException | RuntimeException exception) {
-            System.err.println(
+            logger.error(
                     "devpulse-server: cannot open the server context: " + exception.getMessage());
             return 1;
         }
@@ -68,8 +73,7 @@ public final class ServerMain {
         try {
             running = ServerBootstrap.start(context);
         } catch (IOException | RuntimeException exception) {
-            System.err.println(
-                    "devpulse-server: cannot start the server: " + exception.getMessage());
+            logger.error("devpulse-server: cannot start the server: " + exception.getMessage());
             return 1;
         }
         var shutdown =

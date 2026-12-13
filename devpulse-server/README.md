@@ -191,6 +191,7 @@ DEVPULSE_OPENCODE_PASSWORD / DEVPULSE_OPENCODE_BRIDGE_ROOT
 `server config show` 会显示目标文件的值；`show --all` 显示最终生效值、默认值和来源
 （配置文件、`environment (...)` 或 `default`）。`server config set/unset` 只修改目标文件，
 不改变已经运行的服务。
+服务启动时也会打印格式化后的生效配置和来源；`opencode.password` 只显示是否已设置，不会打印密钥。
 
 `bash scripts/smoke-server.sh` 运行进程级 smoke：启动子 JVM、检查 health、通过 API
 停止并验证退出码和状态文件清理；它不属于默认 JUnit 测试。
@@ -399,6 +400,8 @@ while runs or recorded live daemons remain active.
 `server config` manages `./.devpulse/server.conf` by default; pass a target path or `-g` for
 `~/.devpulse/server.conf`. Use `show --all` for effective defaults, `set`/`unset` to edit only the
 target file. `-c <path>` on `server start/run` selects one explicit startup file.
+At startup, the server also prints the formatted effective configuration and its sources;
+`opencode.password` is shown only as set or unset and is never printed.
 Supported settings are `server.host`, `server.port`, `server.browser-auth`, `run.directory`, `run.bash`, `run.max-jobs`,
 `log.level`, `storage.database`, and `storage.runs`. `run.directory` is used for diagnostics.
 `run.bash` is `auto` or an absolute path on the server. `run.max-jobs` caps per-run parallelism;

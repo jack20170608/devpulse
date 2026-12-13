@@ -1,7 +1,11 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="ServerMain" type="Application" factoryName="Application" nameIsGenerated="true">
+  <configuration default="false" name="ServerMainBridge" type="Application" factoryName="Application">
+    <envs>
+      <env name="OPENCODE_PASSWORD" value="Aa123456" />
+    </envs>
     <option name="MAIN_CLASS_NAME" value="io.github.devpulse.server.ServerMain" />
     <module name="devpulse-server" />
+    <option name="PROGRAM_PARAMETERS" value="-c .run/config/server-bridge.conf" />
     <extension name="coverage">
       <pattern>
         <option name="PATTERN" value="io.github.devpulse.server.*" />

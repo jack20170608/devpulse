@@ -4,6 +4,7 @@ import com.typesafe.config.Config;
 import com.typesafe.config.ConfigException;
 import com.typesafe.config.ConfigFactory;
 import com.typesafe.config.ConfigParseOptions;
+import com.typesafe.config.ConfigResolveOptions;
 import io.github.devpulse.server.opencode.OpencodeConfig;
 import java.net.InetAddress;
 import java.net.URI;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * The application configuration: defaults, environment, and one HOCON file. The daemon only takes a
@@ -81,6 +83,7 @@ public record AppConfig(
                     "opencode.bridge-root");
 
     private static final Config DEFAULTS = loadDefaults();
+    private static final Pattern ENV_CONFIG_KEY = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
 
     private static Config loadDefaults() {
         var defaults =
@@ -124,11 +127,6 @@ public record AppConfig(
         return Path.of(System.getProperty("user.home"), ".devpulse", "server.conf")
                 .toAbsolutePath()
                 .normalize();
-    }
-
-    /** Compatibility alias for the local target. */
-    public static Path defaultFile() {
-        return localFile();
     }
 
     /**
@@ -196,8 +194,12 @@ public record AppConfig(
                     missing
                             ? ConfigFactory.empty()
                             : ConfigFactory.parseFile(
-                                    path.toFile(),
-                                    ConfigParseOptions.defaults().setAllowMissing(false));
+                                            path.toFile(),
+                                            ConfigParseOptions.defaults().setAllowMissing(false))
+                                    .resolveWith(
+                                            environmentConfig(env),
+                                            ConfigResolveOptions.defaults()
+                                                    .setUseSystemEnvironment(false));
             return resolve(path, persisted, cli, env);
         } catch (ConfigException exception) {
             throw new IllegalArgumentException(
@@ -207,7 +209,13 @@ public record AppConfig(
 
     /** Validate a proposed edit using the same rules as startup, without writing it. */
     public static void validate(Path path, Config persisted) {
-        resolve(path.toAbsolutePath().normalize(), persisted, Overrides.none(), Map.of());
+        resolve(
+                path.toAbsolutePath().normalize(),
+                persisted.resolveWith(
+                        environmentConfig(System.getenv()),
+                        ConfigResolveOptions.defaults().setUseSystemEnvironment(false)),
+                Overrides.none(),
+                System.getenv());
     }
 
     private static Path chooseFile(Path file) {
@@ -223,6 +231,16 @@ public record AppConfig(
             return global;
         }
         return local;
+    }
+
+    private static Config environmentConfig(Map<String, String> environment) {
+        var values = new LinkedHashMap<String, String>();
+        environment.forEach((name, value) -> {
+            if (name != null && value != null && ENV_CONFIG_KEY.matcher(name).matches()) {
+                values.put(name, value);
+            }
+        });
+        return ConfigFactory.parseMap(values);
     }
 
     private static AppConfig resolve(
@@ -643,5 +661,26 @@ public record AppConfig(
         values.put("opencode.url", opencode.url().toString());
         values.put("opencode.bridge-root", opencode.bridgeRoot().toString());
         return values;
+    }
+
+    /** A human-readable view of effective settings, with the OpenCode password redacted. */
+    public String dump() {
+        var values = new LinkedHashMap<>(values());
+        values.put(
+                "opencode.password", opencode.password() == null ? "(not set)" : "(set, redacted)");
+        var keyWidth = KEYS.stream().mapToInt(String::length).max().orElse(0);
+        var output = new StringBuilder("Effective server configuration\n");
+        output.append("  file: ").append(file == null ? "(embedded)" : describe(file)).append('\n');
+        var format = "  %-" + keyWidth + "s = %s  [%s]%n";
+        for (var key : KEYS) {
+            output.append(
+                    String.format(
+                            Locale.ROOT,
+                            format,
+                            key,
+                            values.get(key),
+                            sources.getOrDefault(key, "default")));
+        }
+        return output.toString().stripTrailing();
     }
 }
