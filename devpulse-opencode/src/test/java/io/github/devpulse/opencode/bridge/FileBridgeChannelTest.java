@@ -3,9 +3,7 @@ package io.github.devpulse.opencode.bridge;
 import static io.github.devpulse.opencode.bridge.FileBridgeChannel.Role.HOST;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -17,20 +15,24 @@ import tools.jackson.databind.node.JsonNodeFactory;
 
 class FileBridgeChannelTest {
     @Test
-    void createsPrivateBridgeDirectoriesAndRejectsSharedPosixRoot(@TempDir Path temp)
-            throws Exception {
+    void acceptsSharedRootAndCreatesPrivateBridgeDirectories(@TempDir Path temp) throws Exception {
         Path root = temp.resolve("private-bridge");
-        try (var host = FileBridgeChannel.open(root, "private", HOST)) {
-            assertThat(root.resolve("sessions").resolve("private")).isDirectory();
-        }
-        if (Files.getFileAttributeView(root, PosixFileAttributeView.class) != null) {
-            assertThat(Files.getPosixFilePermissions(root))
-                    .isEqualTo(PosixFilePermissions.fromString("rwx------"));
+        Files.createDirectories(root);
+        boolean posix = Files.getFileAttributeView(root, PosixFileAttributeView.class) != null;
+        if (posix) {
             Files.setPosixFilePermissions(root, PosixFilePermissions.fromString("rwxrwx---"));
-            var failure =
-                    assertThrows(
-                            IOException.class, () -> FileBridgeChannel.open(root, "private", HOST));
-            assertThat(failure).hasMessageContaining("chmod 700");
+        }
+        try (var host = FileBridgeChannel.open(root, "private", HOST)) {
+            Path channelDirectory = root.resolve("sessions").resolve("private");
+            assertThat(channelDirectory).isDirectory();
+            if (posix) {
+                assertThat(Files.getPosixFilePermissions(root))
+                        .isEqualTo(PosixFilePermissions.fromString("rwxrwx---"));
+                assertThat(Files.getPosixFilePermissions(root.resolve("sessions")))
+                        .isEqualTo(PosixFilePermissions.fromString("rwx------"));
+                assertThat(Files.getPosixFilePermissions(channelDirectory))
+                        .isEqualTo(PosixFilePermissions.fromString("rwx------"));
+            }
         }
     }
 

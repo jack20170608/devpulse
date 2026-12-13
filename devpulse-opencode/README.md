@@ -93,7 +93,7 @@ Runs 顶部的 `Agent` 页面提供 session 列表、创建、prompt、事件流
 - shim 逐条提交命令游标。若远端已执行、但本地尚未持久化确认时进程崩溃，命令仍可能重放；不保证恰好一次。宿主轮询在当前进程内按日志帧序号去重，不按 SSE 内容去重。
 - shim 重启后从磁盘恢复绑定并重新订阅 SSE。每次连接后先同步待审批项；断线期间的其他 SSE 不会补发。共享文件系统必须支持原子重命名。
 - 每个 channel 只绑定一个会话，由一个 host 和一个 shim 写入。升级时两端一起更新，并用新 channel 建会话；旧 channel 没有持久化的会话绑定。
-- 共享目录是信任边界。POSIX 上 bridge 根目录、`sessions` 和 channel 目录必须仅对所有者开放（`0700`），两端使用同一有效 UID 或等效的 UID 映射。在 Windows 上由部署者限制 ACL。仅把目录挂载给可信进程；日志以明文保留，停止两端后按需归档或删除。
+- 共享目录是信任边界。程序不会校验或修改已有 bridge 根目录的权限；POSIX 上创建的 `sessions` 和 channel 目录会设为仅所有者可访问（`0700`）。两端应使用同一有效 UID 或等效的 UID 映射。在 Windows 上由部署者限制 ACL。仅把目录挂载给可信进程；日志以明文保留，停止两端后按需归档或删除。
 - sandbox 密码仅从环境变量 `OPENCODE_PASSWORD` 读取，不接受命令行密码。非回环 opencode URL 必须使用 HTTPS。
 
 ## English
@@ -187,5 +187,5 @@ The `Agent` page at the top of Runs lists sessions and supports creation, prompt
 - The shim commits its command cursor per record. Commands may still replay if a process crashes after remote execution but before persisting its local acknowledgment; delivery is not exactly-once. The host poller deduplicates by log frame sequence within the current process, not by SSE content.
 - On restart, the shim restores its binding from disk and resubscribes to SSE. It syncs pending approvals on each connection; other SSE events missed while disconnected are not replayed. The shared filesystem must support atomic rename.
 - One channel binds one session and has one host writer and one shim writer. Upgrade both ends together and use a new channel for the session; legacy channels have no persisted session binding.
-- The shared directory is the trust boundary. On POSIX, the bridge root, `sessions`, and channel directories must be owner-only (`0700`); use the same effective UID or equivalent UID mapping on both ends. On Windows, the deployer must restrict ACLs. Mount the directory only for trusted processes; logs are retained in plaintext, so archive or remove them after stopping both endpoints as needed.
+- The shared directory is the trust boundary. The program does not validate or change permissions on an existing bridge root; on POSIX, newly created `sessions` and channel directories are set to owner-only (`0700`). Use the same effective UID or equivalent UID mapping on both ends. On Windows, the deployer must restrict ACLs. Mount the directory only for trusted processes; logs are retained in plaintext, so archive or remove them after stopping both endpoints as needed.
 - The sandbox reads its password only from the `OPENCODE_PASSWORD` environment variable, not a command-line option. Non-loopback opencode URLs require HTTPS.
