@@ -17,7 +17,7 @@
 | 端点 | `/api/health`、`/api/doctor`、`/api/workflows`、`/api/runs`、`/api/runs/submissions`、`/api/session/token` |
 | 认证 | 默认由启动 token 换 HttpOnly Cookie（浏览器）；`X-Devpulse-Client` 头（CLI）；Host 校验防 DNS rebinding |
 | Host 校验 | 只接受 `127.0.0.1:<port>`、`localhost:<port>`、`[::1]:<port>` |
-| 端口 | 默认 **12580**；被占用时报错并提示 `--port` |
+| 端口 | 默认 **18080**；被占用时报错并提示 `--port` |
 | 状态文件 | `{pid, port, bootId, version, startedAt}`，`devpulse server status` 读取 |
 | OpenAPI | `GET /openapi.json`、`GET /openapi.html`；Host 校验通过即可访问 |
 
@@ -52,7 +52,11 @@
 
 ### OpenCode 桥（可选）
 
-顶部的 **Agent** 页面可以创建 opencode session、发送 prompt、查看事件流并审批 permission。
+顶部的 **Chat**（`?view=chat`）仅接入 OpenCode。先运行 `opencode serve --hostname 127.0.0.1 --port 4096`。
+首条消息自动创建会话；Enter 发送，Shift+Enter 换行。左栏可新建或切换对话，窄屏使用顶部下拉框。
+在 **Settings** 设置新对话的目录、标题和桥接通道。直连默认使用选中的工作区；切换模式不影响已有会话。
+回复按文本增量显示，可停止执行、审批当前会话的请求，或在 **Events** 查看最近 500 条原始事件。
+服务端仅在内存中保留每个会话最近 2000 条事件（含用户输入），重启后看板不再显示这些会话。
 它走 `/api/opencode`：`direct` 模式由服务端直接调用 `opencode serve`；`bridge` 模式只读写共享目录，
 由 sandbox 内的 Java shim 调用 loopback 上的 opencode。
 
@@ -106,7 +110,7 @@ HTTP Basic 密码。`bridge` 模式要求一个 channel 只有一个 host 和一
 ### 运行
 
 ```bash
-devpulse server start        # 后台启动，就绪后返回（默认 12580）
+devpulse server start        # 后台启动，就绪后返回（默认 18080）
 devpulse server start --no-browser-auth # 禁用浏览器 token（读 API 无凭证，写操作仍需客户端头）
 devpulse server run          # 前台运行（调试用）
 devpulse server run --no-browser-auth   # 前台运行并禁用浏览器 token
@@ -115,7 +119,7 @@ devpulse server stop         # 安全停止；有活动运行或长驻进程时�
 devpulse server doctor       # 检查 Bash、工具和存储
 devpulse server config show  # 比较运行中配置与下次启动配置
 devpulse server config validate # 校验下次启动的配置
-devpulse server config set server.port 12581 # 设置下次启动的端口
+devpulse server config set server.port 18081 # 设置下次启动的端口
 ```
 
 ### 配置分层与优先级
@@ -154,7 +158,7 @@ CLI option > 配置文件 > 环境变量 > 程序默认值
 
 ```hocon
 devpulse {
-  server { host = 127.0.0.1, port = 12580 }
+  server { host = 127.0.0.1, port = 18080 }
   run { directory = ".", bash = auto, max-jobs = 4 }
   log { level = info }
   storage { database = "/absolute/server-data", runs = "/absolute/runs" }
@@ -230,7 +234,7 @@ It registers no CLI command; `devpulse server run|status|stop` come from the uni
 
 ### Implemented (first slice of phase 3)
 
-`GET /api/health` and `GET /api/doctor`. There are no accounts: a browser exchanges the per-boot token from the server log for an HttpOnly `devpulse_session` cookie, while the CLI sends `X-Devpulse-Client`. The server binds port 12580 by default, validates the `Host` header against the loopback names and port, and records pid, port, boot id, version and start time in `~/.devpulse/server.json`, which `devpulse server status` reads.
+`GET /api/health` and `GET /api/doctor`. There are no accounts: a browser exchanges the per-boot token from the server log for an HttpOnly `devpulse_session` cookie, while the CLI sends `X-Devpulse-Client`. The server binds port 18080 by default, validates the `Host` header against the loopback names and port, and records pid, port, boot id, version and start time in `~/.devpulse/server.json`, which `devpulse server status` reads.
 
 ### Run dashboard (in progress)
 
@@ -310,8 +314,14 @@ the process list. `server config show` reports the final values and their source
 
 ### OpenCode bridge (optional)
 
-The **Agent** page creates opencode sessions, sends prompts, streams events and approves
-permissions through `/api/opencode`. In `direct` mode the server calls `opencode serve`; in
+**Chat** (`?view=chat`) supports OpenCode only. Start `opencode serve --hostname 127.0.0.1 --port 4096` first.
+The first message creates a chat. Enter sends and Shift+Enter inserts a newline. Start or switch
+chats in the sidebar, or use the top selector on narrow screens. **Settings** sets the directory,
+title and bridge channel for new chats. Direct mode defaults to the selected workspace; switching
+modes does not change existing chats. Replies appear incrementally. Stop execution, approve requests
+for the current chat or inspect the last 500 raw events under **Events**. The server keeps only the
+last 2,000 events per chat (including prompts) in memory; chats disappear from the dashboard on restart.
+Chat uses `/api/opencode`. In `direct` mode the server calls `opencode serve`; in
 `bridge` mode it only reads and writes a shared directory, and a Java shim inside the sandbox
 calls the loopback opencode server.
 
@@ -369,7 +379,7 @@ The reference project authenticates with zora-sso because it serves multiple use
 
 `devpulse server config show` compares running settings with the configuration for the next start;
 `devpulse server config validate` validates it; and
-`devpulse server config set server.port 12581` changes the next-start port.
+`devpulse server config set server.port 18081` changes the next-start port.
 `devpulse server doctor` checks Bash, tools, and storage; use `--format json` for machine-readable diagnostics. `devpulse server stop` refuses
 while runs or recorded live daemons remain active.
 The default file is `~/.devpulse/config.conf`; use `--config <path>` to select another.

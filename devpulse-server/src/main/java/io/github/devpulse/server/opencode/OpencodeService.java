@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
@@ -151,13 +153,26 @@ public final class OpencodeService implements AutoCloseable {
             throw new IllegalArgumentException("text must not be blank");
         }
         try {
+            // The first reply can arrive before the prompt POST returns.
+            if (state.mode == OpencodeConfig.Mode.DIRECT
+                    && !state.streamReady.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("OpenCode event stream is not connected");
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted waiting for OpenCode", exception);
+        }
+        state.append(
+                JsonNodeFactory.instance.objectNode().put("text", request.text()), "chat.user");
+        try {
             if (state.mode == OpencodeConfig.Mode.DIRECT) {
                 state.direct.prompt(
                         state.opencodeId, request.text(), request.files(), request.delivery());
             } else {
                 state.bridge.prompt(request.text(), request.files(), request.delivery());
             }
-        } catch (IOException | InterruptedException exception) {
+        } catch (IOException | InterruptedException | RuntimeException exception) {
+            state.append(JsonNodeFactory.instance.objectNode(), "chat.send.failed");
             if (exception instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
@@ -251,7 +266,10 @@ public final class OpencodeService implements AutoCloseable {
             try {
                 state.direct.follow(
                         state.opencodeId,
-                        () -> refreshPermissions(state),
+                        () -> {
+                            state.streamReady.countDown();
+                            refreshPermissions(state);
+                        },
                         sse -> {
                             JsonNode event = parse(sse.data());
                             if (event == null) {
@@ -364,6 +382,7 @@ public final class OpencodeService implements AutoCloseable {
         private final OpencodeConfig.Mode mode;
         private final long createdAt = Instant.now().toEpochMilli();
         private final AtomicBoolean running = new AtomicBoolean(true);
+        private final CountDownLatch streamReady = new CountDownLatch(1);
         private final AtomicLong eventSeq = new AtomicLong();
         private final Deque<EventView> events = new ArrayDeque<>();
         private final Map<String, PermissionView> permissions = new ConcurrentHashMap<>();

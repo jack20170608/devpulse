@@ -5,9 +5,6 @@ public final class ServerMainLocal {
     private ServerMainLocal() {}
 
     public static void main(String[] args) {
-        var options = new String[args.length + 1];
-        options[0] = "--no-browser-auth";
-        System.arraycopy(args, 0, options, 1, args.length);
-        ServerMain.main(options);
+        ServerMain.main(args);
     }
 }

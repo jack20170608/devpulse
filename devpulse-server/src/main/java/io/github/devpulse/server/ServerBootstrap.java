@@ -11,6 +11,7 @@ import io.github.devpulse.server.api.RunResource;
 import io.github.devpulse.server.api.SessionResource;
 import io.github.devpulse.server.api.SystemResource;
 import io.github.devpulse.server.api.WorkflowResource;
+import io.github.devpulse.server.config.WebConfig;
 import io.github.devpulse.server.http.ApiException;
 import io.github.devpulse.server.http.AuthHandler;
 import io.github.devpulse.server.http.SessionTokens;
@@ -153,7 +154,10 @@ public final class ServerBootstrap {
                                         .withServers(
                                                 List.of(
                                                         serverObject()
-                                                                .withUrl("http://127.0.0.1:12580")
+                                                                .withUrl(
+                                                                        "http://127.0.0.1:"
+                                                                                + WebConfig
+                                                                                        .DEFAULT_PORT)
                                                                 .withDescription(
                                                                         "Default loopback endpoint;"
                                                                                 + " the actual port is in"

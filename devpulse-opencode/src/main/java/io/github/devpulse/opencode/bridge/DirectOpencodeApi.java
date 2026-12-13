@@ -2,9 +2,6 @@ package io.github.devpulse.opencode.bridge;
 
 import static io.github.devpulse.opencode.bridge.BridgeCodec.MAPPER;
 
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
-
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -26,6 +23,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 
 /** Direct HTTP client for the opencode serve API. */
 public final class DirectOpencodeApi implements OpencodeApi {
@@ -211,7 +210,9 @@ public final class DirectOpencodeApi implements OpencodeApi {
             return;
         }
         String owner = node.path("data").path("sessionID").asText("");
-        if (owner.isBlank() || sessionId.equals(owner)) {
+        // The shared stream also carries global notifications, but chat text must have an owner.
+        boolean text = node.path("type").asText(event).startsWith("session.text.");
+        if (sessionId.equals(owner) || (owner.isBlank() && !text)) {
             consumer.accept(new SseEvent(event, data));
         }
     }

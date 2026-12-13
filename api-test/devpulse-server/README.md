@@ -14,7 +14,7 @@
    ```
    用 `devpulse server status` 查看端口。
 2. 修改 `http-client.env.json`：
-   - `host`：实际端口，默认 `http://127.0.0.1:12580`；
+   - `host`：实际端口，默认 `http://127.0.0.1:18080`；
    - `workspace`：服务端本机真实存在的项目目录，必须使用绝对路径；
    - `workflowId`：示例 workflow 的 id，默认 `http-demo`。
 3. 打开此目录下的请求文件，并在编辑器中选择此目录的 `dev` 环境。
@@ -57,7 +57,7 @@ These `.http` files track how the devpulse server API is used. Run their asserti
    ```
    Use `devpulse server status` for the port.
 2. Edit `http-client.env.json`:
-   - `host`: the actual port, default `http://127.0.0.1:12580`;
+   - `host`: the actual port, default `http://127.0.0.1:18080`;
    - `workspace`: an existing workspace directory on the server machine, expressed as an absolute path;
    - `workflowId`: the demo workflow id, default `http-demo`.
 3. Open a request file in this directory and select this directory's `dev` environment in the editor.

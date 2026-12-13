@@ -104,7 +104,7 @@ class ServerConfigCommandTest {
         command.setOut(new PrintWriter(out));
 
         assertThat(command.execute("--config", file.toString(), "show")).isZero();
-        assertThat(out.toString()).contains("next server start", "server.port = 12580");
+        assertThat(out.toString()).contains("next server start", "server.port = 18080");
         assertThat(command.execute("--config", file.toString(), "validate")).isZero();
     }
 

@@ -100,6 +100,27 @@ class DirectOpencodeApiTest {
     }
 
     @Test
+    void onlyForwardsChatTextForTheRequestedSession() throws Exception {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/api/event",
+                exchange ->
+                        respond(
+                                exchange,
+                                200,
+                                "data: {\"type\":\"session.text.delta\",\"data\":{\"delta\":\"unowned\"}}\n\n"
+                                        + "data: {\"type\":\"session.text.delta\",\"data\":{\"sessionID\":\"other\"}}\n\n"
+                                        + "data: {\"type\":\"session.text.delta\",\"data\":{\"sessionID\":\"mine\",\"delta\":\"hello\"}}\n\n"));
+        server.start();
+        var api =
+                new DirectOpencodeApi(
+                        URI.create("http://127.0.0.1:" + server.getAddress().getPort()), "");
+        var events = new java.util.ArrayList<String>();
+        api.follow("mine", () -> {}, event -> events.add(event.data()), () -> true);
+        assertThat(events).singleElement().asString().contains("hello");
+    }
+
+    @Test
     void refusesPlainHttpToNonLoopback() {
         assertThrows(
                 IllegalArgumentException.class,

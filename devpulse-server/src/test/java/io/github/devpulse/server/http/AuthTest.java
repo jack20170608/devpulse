@@ -9,13 +9,13 @@ class AuthTest {
 
     @Test
     void acceptsOnlyLoopbackHostsWithTheRightPort() {
-        assertThat(Auth.hostAllowed("127.0.0.1:12580", 12580)).isTrue();
-        assertThat(Auth.hostAllowed("localhost:12580", 12580)).isTrue();
-        assertThat(Auth.hostAllowed("[::1]:12580", 12580)).isTrue();
+        assertThat(Auth.hostAllowed("127.0.0.1:18080", 18080)).isTrue();
+        assertThat(Auth.hostAllowed("localhost:18080", 18080)).isTrue();
+        assertThat(Auth.hostAllowed("[::1]:18080", 18080)).isTrue();
 
-        assertThat(Auth.hostAllowed("127.0.0.1:12581", 12580)).isFalse();
-        assertThat(Auth.hostAllowed("evil.example:12580", 12580)).isFalse();
-        assertThat(Auth.hostAllowed(null, 12580)).isFalse();
+        assertThat(Auth.hostAllowed("127.0.0.1:18081", 18080)).isFalse();
+        assertThat(Auth.hostAllowed("evil.example:18080", 18080)).isFalse();
+        assertThat(Auth.hostAllowed(null, 18080)).isFalse();
     }
 
     @Test

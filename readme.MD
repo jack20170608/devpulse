@@ -14,7 +14,7 @@ devpulse 是基于 Java 21 和 Maven 的**个人执行工作台**：单用户、
 bash build.sh cli
 bash run.sh --help
 java -jar devpulse-cli/target/devpulse.jar --help
-bash run.sh server start          # 本地看板：http://127.0.0.1:12580
+bash run.sh server start          # 本地看板：http://127.0.0.1:18080
 ```
 
 `build.sh` 默认构建全部模块，也支持 `bash build.sh cli|dist` 按需构建，`--clean` 可清理所选模块的旧产物；`dist` 目标始终先清理再打包。`run.sh` 构建并运行统一入口，不会修改父终端的环境变量。安装与发行包见 [发行与安装](devpulse-dist/README.md)。运行 JAR 需要 Java 21 或更高版本；实际执行 `run` 和 `doctor` 还需要 Bash。
@@ -71,7 +71,7 @@ From the repository root (use Git Bash on Windows):
 bash build.sh cli
 bash run.sh --help
 java -jar devpulse-cli/target/devpulse.jar --help
-bash run.sh server start          # local dashboard: http://127.0.0.1:12580
+bash run.sh server start          # local dashboard: http://127.0.0.1:18080
 ```
 
 `build.sh` builds every module by default, or use `bash build.sh cli|dist` to build a selected target; `--clean` removes its previous output, while `dist` always cleans before packaging. `run.sh` builds and runs the unified entry point without modifying the parent shell's environment. See [distribution and installation](devpulse-dist/README.md) for installation. Running the JAR requires Java 21 or later; `run` and `doctor` also require Bash.

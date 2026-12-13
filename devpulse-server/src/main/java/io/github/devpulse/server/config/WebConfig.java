@@ -2,7 +2,7 @@ package io.github.devpulse.server.config;
 
 /** HTTP listener configuration. */
 public record WebConfig(String host, int port) {
-    public static final int DEFAULT_PORT = 12580;
+    public static final int DEFAULT_PORT = 18080;
 
     public WebConfig {
         if (!"127.0.0.1".equals(host) && !"localhost".equals(host)) {

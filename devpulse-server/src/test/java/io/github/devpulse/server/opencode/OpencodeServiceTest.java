@@ -23,7 +23,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 class OpencodeServiceTest {
     @Test
     void storesPermissionEventsAndReplies(@TempDir Path root) throws Exception {
-        var fake = new FakeApi();
+        var fake = new FakeApi(false);
         var config = config(OpencodeConfig.Mode.DIRECT, root);
         try (var service = new OpencodeService(config, ignored -> fake)) {
             var session = service.create(new OpencodeService.CreateRequest("demo", "/tmp", null));
@@ -41,6 +41,11 @@ class OpencodeServiceTest {
             assertThat(fake.replied.await(2, TimeUnit.SECONDS)).isTrue();
             assertThat(service.events(session.id(), 0, 10))
                     .anyMatch(event -> "permission.asked".equals(event.kind()));
+            service.prompt(session.id(), new OpencodeService.PromptRequest("你好", null, null));
+            assertThat(service.events(session.id(), 0, 10))
+                    .filteredOn(event -> event.kind().equals("chat.user"))
+                    .extracting(event -> event.data().path("text").asText())
+                    .containsExactly("你好");
         }
     }
 
@@ -83,10 +88,6 @@ class OpencodeServiceTest {
         private final CountDownLatch replied = new CountDownLatch(1);
         private final AtomicInteger snapshots = new AtomicInteger();
         private final boolean missedEvent;
-
-        private FakeApi() {
-            this(false);
-        }
 
         private FakeApi(boolean missedEvent) {
             this.missedEvent = missedEvent;

@@ -137,7 +137,7 @@ devpulse {
 
   server {
     host = 127.0.0.1
-    port = 12580
+    port = 18080
   }
 
   run {
@@ -182,7 +182,7 @@ devpulse {
 
 ```text
 Effective configuration
-  server.port      12580   (default)
+  server.port      18080   (default)
   log.level        debug   (~/.devpulse/config.conf)
   run.directory    .       (default)
 ```
@@ -349,7 +349,7 @@ devpulse {
 
   server {
     host = 127.0.0.1
-    port = 12580
+    port = 18080
   }
 
   run { directory = "." }
@@ -376,7 +376,7 @@ where each final value came from, and `devpulse doctor` prints it:
 
 ```text
 Effective configuration
-  server.port      12580   (default)
+  server.port      18080   (default)
   log.level        debug   (~/.devpulse/config.conf)
   run.directory    .       (default)
 ```

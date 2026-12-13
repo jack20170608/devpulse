@@ -17,7 +17,7 @@ class AppConfigTest {
         var config = AppConfig.load(directory.resolve("absent.conf"), null, null);
 
         assertThat(config.host()).isEqualTo("127.0.0.1");
-        assertThat(config.port()).isEqualTo(12580);
+        assertThat(config.port()).isEqualTo(18080);
         assertThat(config.values()).doesNotContainKey("workflows.dir");
         assertThat(config.sources()).doesNotContainKey("workflows.dir");
         assertThat(config.runDirectory()).hasToString(".");

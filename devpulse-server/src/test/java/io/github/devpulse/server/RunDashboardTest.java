@@ -91,6 +91,8 @@ class RunDashboardTest {
                             "data-page=\"agent\"",
                             "id=\"page-agent\"",
                             "id=\"agent-events\"",
+                            "\"X-Devpulse-Client\": \"dashboard\"",
+                            "postJson(agentPath(agentSelected) + \"/prompt\"",
                             "not(.panel-heading):not(.dag-header)",
                             "run-date-heading",
                             "run-status-dot",

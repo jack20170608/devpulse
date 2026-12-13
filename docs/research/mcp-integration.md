@@ -64,7 +64,7 @@ devpulse mcp serve
   │  工具/资源 handler
   │  HTTP/1.1 + X-Devpulse-Client
   ▼
-devpulse server (127.0.0.1:12580)
+devpulse server (127.0.0.1:18080)
   RunCoordinator · RunService · 事件日志 · storage
 ```
 
@@ -256,7 +256,7 @@ devpulse mcp serve
   │  tool/resource handlers
   │  HTTP/1.1 + X-Devpulse-Client
   ▼
-devpulse server (127.0.0.1:12580)
+devpulse server (127.0.0.1:18080)
   RunCoordinator · RunService · event log · storage
 ```
 

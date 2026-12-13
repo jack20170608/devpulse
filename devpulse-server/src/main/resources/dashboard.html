@@ -717,29 +717,62 @@
       .sidebar .brand .panel-minimize { display: none; }
     }
 
-    .agent-grid { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 16px; }
-    .agent-sessions, .agent-conversation { display: flex; flex-direction: column; min-height: 460px; }
-    .agent-create { display: grid; gap: 6px; padding: 10px 14px; border-bottom: 1px solid #eceef1; }
-    .agent-create input, .agent-prompt textarea { width: 100%; padding: 8px 9px; border: 1px solid #dfe3ea; border-radius: 7px; background: #fff; color: #20232b; font: inherit; font-size: 12px; }
-    .agent-session-list { display: grid; gap: 2px; overflow: auto; padding: 6px; }
+    .chat-view .sidebar { background: #f7f8fc; }
+    .chat-view :is(.sidebar-search, #search-summary, .sidebar-content, .sidebar.collapsed .agent-sessions) { display: none; }
+    .chat-view .shell { display: flex; flex-direction: column; height: 100dvh; }
+    .chat-view main { flex: 1; min-height: 0; width: 100%; max-width: none; padding: 0; }
+    .agent-sessions { flex: 1; min-height: 0; overflow: auto; padding: 12px 4px; }
+    .agent-sessions h2 { margin: 26px 8px 8px; font-size: 12px; color: #747c90; }
+    .agent-new { display: flex; gap: 9px; align-items: center; padding: 11px 14px; border: 0; border-radius: 12px; background: #e6edff; color: #315bcc; font-weight: 600; }
+    .agent-new:hover { background: #dae5ff; }
+    .agent-session-list { display: grid; grid-template-columns: minmax(0,1fr); gap: 3px; }
+    .agent-session span, #agent-conversation-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .agent-session { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px; border: 0; border-radius: 7px; background: transparent; color: #374151; text-align: left; cursor: pointer; }
     .agent-session:hover { background: #eceef1; }
     .agent-session.selected { background: #e9edf5; }
     .agent-session small { color: #8a8f98; font-size: 11px; }
-    .agent-mode { align-self: center; padding: 4px 9px; border: 1px solid #dfe3ea; border-radius: 999px; color: #6b7280; font-size: 11px; }
-    .agent-mode-controls { display: flex; align-items: center; gap: 6px; }
-    .agent-mode-controls select { padding: 6px 8px; border: 1px solid #dfe3ea; border-radius: 7px; background: #fff; color: #374151; font: inherit; font-size: 12px; }
-    .agent-events { flex: 1; min-height: 220px; max-height: 46vh; overflow: auto; margin: 0; padding: 12px 16px; background: #0d131d; color: #d7e2f1; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; }
-    .agent-events .empty { background: #fff; color: #777e8a; }
-    .agent-events .event { padding: 5px 0; border-bottom: 1px solid rgba(120, 170, 255, .1); }
-    .agent-events .event-kind { color: #8db7ff; }
-    .agent-events pre { min-height: 0; max-height: none; margin: 3px 0 0; padding: 0; border: 0; background: transparent; color: #c9d6e5; font-size: 10.5px; line-height: 1.45; }
-    .agent-permissions { display: grid; gap: 6px; padding: 0 16px; }
+    #page-agent { height: 100%; display: flex; flex-direction: column; padding: 0 20px 18px; }
+    .agent-bar, .agent-actions { display: flex; gap: 10px; align-items: center; color: #687386; font-size: 12px; }
+    .agent-bar { padding: 14px 0; }
+    #agent-conversation-title { flex: 1; font-size: 14px; color: #293142; }
+    .agent-bar details { position: relative; }
+    .agent-bar summary { cursor: pointer; list-style: none; padding: 6px; }
+    .agent-bar summary:hover, .agent-bar details[open] summary { color: #315bcc; }
+    .agent-popover { position: absolute; z-index: 3; right: 0; top: 100%; width: min(340px, 78vw); max-height: 65dvh; overflow: auto; background: white; padding: 16px; border: 1px solid #e6e9ef; border-radius: 14px; box-shadow: 0 12px 36px #24335a1a; overflow-wrap: anywhere; }
+    .agent-create { display: grid; gap: 10px; }
+    .agent-create input, #page-agent select { min-width: 0; padding: 8px; border: 1px solid #dfe3ea; border-radius: 8px; background: #fff; font: inherit; }
+    #agent-events { width: min(480px, 85vw); white-space: pre-wrap; font: 12px/1.6 monospace; }
+    .agent-thread { overflow-y: auto; min-height: 0; flex: 1; }
+    .agent-column { width: min(100%, 760px); margin-inline: auto; }
+    #agent-messages { font-size: 15px; line-height: 1.75; color: #222936; overflow-wrap: anywhere; }
+    .chat-message { margin: 18px 0 28px; white-space: pre-wrap; }
+    .chat-message.user { width: fit-content; max-width: 85%; margin-left: auto; padding: 10px 17px; background: #edf3ff; border-radius: 18px 18px 4px 18px; }
+    .chat-message.assistant::before { content: "OpenCode"; display: block; margin-bottom: 5px; font-size: 13px; font-weight: 650; color: #3967d6; }
+    .chat-note { color: #6a7486; font-size: 13px; }
+    #agent-welcome { text-align: center; margin-bottom: 26px; }
+    #agent-welcome h1 { margin: 12px 0 6px; font-size: clamp(23px, 3vw, 32px); letter-spacing: -.035em; }
+    #agent-welcome p { color: #737e91; margin: 0; }
+    #page-agent:has(#agent-welcome:not([hidden])) .agent-thread { flex: .8; }
+    #page-agent:has(#agent-welcome:not([hidden]))::after { content: ""; flex: 1; }
+    .agent-permissions { display: grid; gap: 6px; max-height: 25dvh; overflow: auto; overflow-wrap: anywhere; }
     .agent-permission { display: grid; gap: 5px; padding: 9px 10px; border: 1px solid #e6c98f; border-radius: 8px; background: #fffaf0; font-size: 12px; }
     .agent-permission-actions { display: flex; gap: 5px; }
-    .agent-prompt { display: flex; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid #eceef1; }
-    .agent-prompt textarea { flex: 1; resize: vertical; }
-    @media (max-width: 800px) { .agent-grid { grid-template-columns: 1fr; } }
+    .agent-prompt { margin-top: 12px; padding: 15px 14px 12px 18px; border: 1px solid #dfe3ec; border-radius: 22px; box-shadow: 0 5px 24px #2a477610; }
+    .agent-prompt:focus-within { border-color: #9eb7fa; }
+    .agent-prompt textarea { display: block; width: 100%; background: transparent; border: 0; outline: none; font: inherit; font-size: 16px; line-height: 1.55; resize: none; max-height: 23dvh; }
+    .agent-actions { margin-top: 10px; }
+    #agent-mode { margin-right: auto; background: #f1f5ff; color: #335fc7; border-radius: 20px; padding: 5px 11px; }
+    #agent-send { border: 0; border-radius: 50%; background: #4269ee; color: white; width: 36px; height: 36px; font-size: 23px; }
+    #agent-send:disabled { opacity: .45; }
+    #agent-history { display: none; max-width: 38%; }
+    .chat-view .sidebar.collapsed + .shell #agent-history { display: block; }
+    @media (max-width: 800px) {
+      .chat-view .sidebar, .chat-view .workspace-scope, .chat-view .workspace-scope + span, .agent-hint { display: none; }
+      #page-agent { padding: 0 12px 12px; }
+      #agent-history { display: block; }
+      #agent-conversation-title { visibility: hidden; }
+      .agent-bar { gap: 3px; }
+    }
   </style>
 </head>
 <body>
@@ -761,6 +794,11 @@
 <div class="app">
 <aside class="sidebar" data-panel="sidebar" aria-label="Workbench navigation">
   <div class="brand"><img class="brand-mark brand-logo" src="/logo.svg" alt="" width="30" height="30"><span class="brand-name">devpulse</span><button class="panel-minimize" type="button" data-minimize="sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#dsh-icon-panel-left"></use></svg></button></div>
+  <section id="agent-sidebar" class="agent-sessions" aria-label="Chat history" hidden>
+    <button id="agent-new" class="agent-new" type="button"><svg class="icon" aria-hidden="true"><use href="#dsh-icon-plus"></use></svg>New chat</button>
+    <h2>Recent chats</h2>
+    <div id="agent-sessions" class="agent-session-list"></div>
+  </section>
   <div class="sidebar-search">
     <label class="sr-only" for="global-search">Search workspaces and runs</label>
     <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#dsh-icon-search"></use></svg>
@@ -825,7 +863,7 @@
     <nav class="nav" aria-label="Workspace views">
       <button class="nav-button selected" type="button" data-page="runs" aria-current="page">Runs</button>
       <button class="nav-button" type="button" data-page="workflows">Workflows</button>
-      <button class="nav-button" type="button" data-page="agent">Agent</button>
+      <button class="nav-button" type="button" data-page="agent">Chat</button>
     </nav>
   </div>
   <div class="topbar-tools">
@@ -920,38 +958,48 @@
   </div>
   </div>
   <div id="page-agent" hidden>
-    <section class="page-heading">
-      <div><h1>Agent</h1><p class="subtitle">Drive opencode through a direct or file-bridge transport.</p></div>
-      <div class="agent-mode-controls">
-        <span id="agent-mode" class="agent-mode">direct</span>
-        <select id="agent-mode-select" aria-label="opencode transport mode">
-          <option value="direct">direct</option>
-          <option value="bridge">bridge</option>
-        </select>
-        <button id="agent-mode-apply" class="workspace-button" type="button">Apply</button>
-      </div>
-    </section>
-    <div id="agent-error" class="error" role="alert" hidden></div>
-    <div class="agent-grid">
-      <section class="panel agent-sessions" aria-labelledby="agent-sessions-title">
-        <div class="panel-heading"><h2 id="agent-sessions-title">Sessions</h2><span id="agent-session-count" class="updated"></span></div>
-        <div class="agent-create">
-          <input id="agent-title" placeholder="Session title" autocomplete="off">
-          <input id="agent-directory" placeholder="Sandbox directory" autocomplete="off">
-          <input id="agent-channel" placeholder="Bridge channel (bridge mode)" autocomplete="off">
-          <button id="agent-create-run" class="workspace-button" type="button">Create</button>
+    <div class="agent-bar">
+      <select id="agent-history" aria-label="Chat history"><option value="">New chat</option></select>
+      <strong id="agent-conversation-title">New chat</strong>
+      <span id="agent-session-state" role="status"></span>
+      <details name="chat-tools" id="agent-settings">
+        <summary>Settings</summary>
+        <div class="agent-popover agent-create">
+          <strong>New chat defaults</strong>
+          <span id="agent-endpoint"></span>
+          <select id="agent-mode-select" aria-label="OpenCode transport mode">
+            <option value="direct">direct</option>
+            <option value="bridge">bridge</option>
+          </select>
+          <button id="agent-mode-apply" class="workspace-button" type="button">Apply server mode</button>
+          <input id="agent-title" placeholder="Optional chat title" aria-label="Chat title">
+          <input id="agent-directory" placeholder="Working directory" aria-label="Working directory">
+          <input id="agent-channel" placeholder="Bridge channel" aria-label="Bridge channel">
+          <button id="agent-create-run" class="workspace-button" type="button">Create chat</button>
         </div>
-        <div id="agent-sessions" class="agent-session-list"><div class="empty">No sessions yet.</div></div>
-      </section>
-      <section class="panel agent-conversation" aria-labelledby="agent-conversation-title">
-        <div class="panel-heading"><div><h2 id="agent-conversation-title">Conversation</h2><span id="agent-session-state" class="updated"></span></div></div>
-        <div id="agent-events" class="agent-events"><div class="empty">Select or create a session.</div></div>
-        <div id="agent-permissions" class="agent-permissions"></div>
-        <form id="agent-prompt-form" class="agent-prompt">
-          <textarea id="agent-prompt" rows="3" placeholder="Prompt opencode…"></textarea>
-          <button class="workspace-button" type="submit">Send</button>
-        </form>
-      </section>
+      </details>
+      <details name="chat-tools" id="agent-debug"><summary>Events</summary><div class="agent-popover" id="agent-events"></div></details>
+    </div>
+    <div class="agent-thread" id="agent-thread">
+      <div class="agent-column" id="agent-messages" role="log" aria-label="Conversation"></div>
+    </div>
+    <div class="agent-column">
+      <div id="agent-welcome">
+        <img src="/logo.svg" alt="" width="44" height="44">
+        <h1>What are we working on?</h1>
+        <p>Start a conversation with OpenCode.</p>
+      </div>
+      <div id="agent-error" class="error" role="alert" hidden></div>
+      <div id="agent-permissions" class="agent-permissions"></div>
+      <form id="agent-prompt-form" class="agent-prompt">
+        <textarea id="agent-prompt" rows="2" aria-label="Message OpenCode" placeholder="Ask OpenCode anything…" required></textarea>
+        <div class="agent-actions">
+          <span id="agent-mode">OpenCode</span>
+          <span class="agent-hint">Shift + Enter for a new line</span>
+          <button id="agent-stop" type="button" class="workspace-button" hidden>Stop</button>
+          <button id="agent-send" type="submit" aria-label="Send message" disabled>↑</button>
+        </div>
+      </form>
     </div>
   </div>
   <div id="page-workflows" hidden>
@@ -1102,11 +1150,24 @@
     return requestJson(path, {cache: "no-store"});
   }
 
+  function postJson(path, body) {
+    return requestJson(path, {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-Devpulse-Client": "dashboard"},
+      body: JSON.stringify(body)
+    });
+  }
+
   async function requestJson(path, options) {
     const response = await fetch(path, options);
     if (!response.ok) {
       const body = await response.json().catch(() => null);
       throw new Error(body?.error?.message || `Request failed (${response.status})`);
+    }
+    if (response.status === 204) return null;
+    if (response.status === 202) {
+      const body = await response.text();
+      return body ? JSON.parse(body) : null;
     }
     return response.json();
   }
@@ -1985,7 +2046,7 @@
     const tag = event.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target.isContentEditable) return;
     event.preventDefault();
-    $("global-search").focus();
+    (page === "agent" ? $("agent-prompt") : $("global-search")).focus();
   });
   $("refresh-button").addEventListener("click", refresh);
 
@@ -2223,6 +2284,8 @@
 
   function showPage(name) {
     page = name;
+    document.body.classList.toggle("chat-view", name === "agent");
+    $("agent-sidebar").hidden = name !== "agent";
     $("run-overview").hidden = name !== "runs";
     for (const button of document.querySelectorAll("[data-page]")) {
       const selected = button.dataset.page === name;
@@ -2234,93 +2297,163 @@
     renderWorkspaces();
     if (name === "runs") refresh();
     if (name === "workflows") loadWorkflows();
-    if (name === "agent") loadAgent();
+    if (name === "agent") {
+      loadAgent();
+      loadAgentEvents();
+    }
   }
 
-  let agentSelected = null, agentAfter = 0, agentSessionsKey = "", agentTimer = 0;
-  async function agentJson(path, options) {
-    return requestJson(path, options);
-  }
-  function agentPost(path, body) {
-    return agentJson(path, {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(body)
-    });
+  let agentSelected = "", agentAfter = 0, agentSessionsKey = "", agentMode = "";
+  let agentSessions = [], agentPermissions = [], agentLoading = false, agentSending = false;
+  let agentGeneration = 0, agentReading = null;
+  const agentReplies = new Map(), agentDrafts = new Map();
+  const promptBox = $("agent-prompt");
+  const agentPath = id => "/api/opencode/sessions/" + encodeURIComponent(id);
+  function agentError(error) {
+    $("agent-error").textContent = error.message || String(error);
+    $("agent-error").hidden = false;
   }
   async function loadAgent() {
+    if (agentLoading) return;
+    agentLoading = true;
     try {
       const [status, sessions, permissions] = await Promise.all([
-        agentJson("/api/opencode/status"),
-        agentJson("/api/opencode/sessions"),
-        agentJson("/api/opencode/permissions")
+        get("/api/opencode/status"),
+        get("/api/opencode/sessions"),
+        get("/api/opencode/permissions")
       ]);
-      $("agent-mode").textContent = status.mode + " · " + status.url;
-      $("agent-mode-select").value = status.mode;
-      $("agent-session-count").textContent = String(sessions.length);
-      renderAgentSessions(sessions);
-      renderAgentPermissions(permissions);
-      if (!agentSelected && sessions.length) selectAgent(sessions[0].id);
-      $("agent-error").hidden = true;
+      if (agentMode !== status.mode) {
+        agentMode = status.mode;
+        $("agent-mode-select").value = agentMode;
+      }
+      $("agent-directory").placeholder = agentMode === "direct" ? workspace || "Working directory" : "Sandbox directory";
+      $("agent-endpoint").textContent = agentMode === "direct" ? status.url : status.bridgeRoot;
+      agentSessions = sessions.reverse();
+      agentPermissions = permissions;
+      renderAgentSessions(agentSessions);
+      updateChat();
     } catch (error) {
-      $("agent-error").textContent = error.message || String(error);
-      $("agent-error").hidden = false;
+      agentError(error);
+    } finally {
+      agentLoading = false;
     }
+  }
+  function updateChat() {
+    const current = agentSessions.find(item => item.id === agentSelected);
+    $("agent-conversation-title").textContent = current?.title || "New chat";
+    $("agent-mode").textContent = "OpenCode · " + (current?.mode || agentMode || "…");
+    $("agent-session-state").textContent = agentSending ? "Sending…" :
+      current?.state === "RUNNING" ? "Working…" : current?.state === "WAITING_PERMISSION" ? "Approval needed" : "";
+    $("agent-stop").hidden = !current || current.state === "IDLE";
+    $("agent-welcome").hidden = !!agentSelected;
+    $("agent-history").value = agentSelected;
+    $("agent-create-run").disabled = agentSending || !agentMode;
+    $("agent-send").disabled = agentSending || !agentMode || !promptBox.value.trim();
+    renderAgentPermissions(agentPermissions.filter(item => item.sessionId === agentSelected));
   }
   function renderAgentSessions(sessions) {
     const list = $("agent-sessions");
-    const key = JSON.stringify(sessions.map(item => [item.id, item.state, item.title]));
+    const key = JSON.stringify([sessions, agentPermissions.map(p => p.sessionId)]);
     if (key === agentSessionsKey) return;
     agentSessionsKey = key;
     list.replaceChildren();
-    if (!sessions.length) {
-      list.append(placeholder("No sessions", "Create one to start an opencode task."));
-      return;
-    }
+    $("agent-history").replaceChildren(new Option("New chat", ""));
+    if (!sessions.length) list.append(el("p", "No conversations yet", "chat-note"));
     for (const session of sessions) {
       const row = el("button", null, "agent-session" + (session.id === agentSelected ? " selected" : ""));
       row.type = "button";
       row.dataset.agent = session.id;
-      row.append(el("span", session.title || session.id), el("small", session.state + " · " + session.id));
+      const title = session.title || session.id;
+      const pending = agentPermissions.some(item => item.sessionId === session.id);
+      row.title = title;
+      row.append(el("span", title));
+      if (pending || session.state !== "IDLE") row.append(el("small", pending ? "Approval needed" : session.state));
+      $("agent-history").add(new Option(title + (pending ? " · Approval needed" : ""), session.id));
       row.onclick = () => selectAgent(session.id);
       list.append(row);
     }
   }
-  function selectAgent(id) {
-    if (agentSelected === id) return;
+  function selectAgent(id, created = false) {
+    if (agentSending && !created) {
+      $("agent-history").value = agentSelected;
+      return;
+    }
+    if (created && !agentSelected) agentDrafts.delete("");
+    else {
+      agentDrafts.set(agentSelected, promptBox.value);
+      promptBox.value = agentDrafts.get(id) || "";
+    }
+    resizePrompt();
+    agentGeneration++;
     agentSelected = id;
     agentAfter = 0;
-    $("agent-events").replaceChildren(placeholder("Loading", "Reading the event stream…"));
-    renderAgentSessionsFromCache();
-    loadAgentEvents();
-  }
-  function renderAgentSessionsFromCache() {
+    agentReplies.clear();
+    $("agent-events").replaceChildren();
+    $("agent-messages").replaceChildren();
+    $("agent-error").hidden = true;
+    $("agent-debug").open = $("agent-settings").open = false;
     for (const row of $("agent-sessions").querySelectorAll("[data-agent]")) {
       row.classList.toggle("selected", row.dataset.agent === agentSelected);
     }
+    updateChat();
+    loadAgentEvents();
+    promptBox.focus();
+  }
+  function appendChatEvent(event) {
+    const messages = $("agent-messages");
+    const data = event.data?.data || event.data || {};
+    if (event.kind === "chat.user") {
+      messages.append(el("div", data.text, "chat-message user"));
+    } else if (event.kind === "session.text.delta" || event.kind === "session.text.ended") {
+      const key = JSON.stringify([data.assistantMessageID, data.ordinal ?? 0]);
+      let reply = agentReplies.get(key);
+      const text = data.delta ?? data.text;
+      if (typeof text !== "string" || !text) return;
+      if (!reply) {
+        reply = el("div", "", "chat-message assistant");
+        agentReplies.set(key, reply);
+        messages.append(reply);
+      }
+      if (event.kind === "session.text.ended") reply.textContent = text;
+      else reply.append(text);
+    } else if (["session.execution.failed", "session.execution.interrupted", "bridge.error", "chat.send.failed"].includes(event.kind)) {
+      messages.append(el("p", data.error?.message || data.message || event.kind, "chat-note"));
+    }
   }
   async function loadAgentEvents() {
-    if (!agentSelected) return;
+    const generation = agentGeneration;
+    if (!agentSelected || agentReading === generation) return;
+    agentReading = generation;
     try {
-      const events = await agentJson("/api/opencode/sessions/" + encodeURIComponent(agentSelected) + "/events?after=" + agentAfter + "&limit=500");
-      if (!events.length) return;
-      const host = $("agent-events");
-      if (agentAfter === 0) host.replaceChildren();
-      for (const event of events) {
-        agentAfter = Math.max(agentAfter, event.seq);
-        const item = el("div", null, "event");
-        item.append(el("span", event.kind + " #" + event.seq, "event-kind"));
-        item.append(el("pre", JSON.stringify(event.data, null, 2)));
-        host.append(item);
+      while (page === "agent") {
+        const events = await get(agentPath(agentSelected) + "/events?after=" + agentAfter + "&limit=500");
+        if (generation !== agentGeneration || !events.length) return;
+        const thread = $("agent-thread"), raw = $("agent-events");
+        const follow = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 64;
+        if (events[0].seq > agentAfter + 1) {
+          $("agent-messages").append(el("p", "Earlier events are no longer available.", "chat-note"));
+        }
+        for (const event of events) {
+          if (event.seq <= agentAfter) continue;
+          agentAfter = event.seq;
+          appendChatEvent(event);
+          raw.append(el("div", `#${event.seq} ${event.kind}\n${JSON.stringify(event.data)}\n\n`));
+          if (raw.childElementCount > 500) raw.firstElementChild.remove();
+        }
+        if (follow) thread.scrollTop = thread.scrollHeight;
+        if (events.length < 500) break;
       }
-      host.scrollTop = host.scrollHeight;
     } catch (error) {
-      $("agent-error").textContent = error.message || String(error);
-      $("agent-error").hidden = false;
+      if (generation === agentGeneration) agentError(error);
+    } finally {
+      if (agentReading === generation) agentReading = null;
     }
   }
   function renderAgentPermissions(permissions) {
     const host = $("agent-permissions");
+    const key = JSON.stringify(permissions.map(item => [item.sessionId, item.requestId]));
+    if (host.dataset.key === key) return;
+    host.dataset.key = key;
     host.replaceChildren();
     if (!permissions.length) return;
     for (const permission of permissions) {
@@ -2342,60 +2475,87 @@
   }
   async function replyAgentPermission(permission, decision) {
     try {
-      await agentPost("/api/opencode/sessions/" + encodeURIComponent(permission.sessionId) + "/permissions/" + encodeURIComponent(permission.requestId) + "/reply", {decision});
+      await postJson(agentPath(permission.sessionId) + "/permissions/" + encodeURIComponent(permission.requestId) + "/reply", {decision});
       await loadAgent();
     } catch (error) {
       $("agent-error").textContent = error.message || String(error);
       $("agent-error").hidden = false;
     }
   }
-  async function createAgentSession() {
-    const title = $("agent-title").value.trim();
-    if (!title) return;
+  async function sendAgentPrompt(createOnly = false) {
+    const text = promptBox.value.trim();
+    if (agentSending || !agentMode || (!createOnly && !text)) return;
+    agentSending = true;
+    promptBox.readOnly = true;
+    $("agent-error").hidden = true;
+    updateChat();
     try {
-      const created = await agentPost("/api/opencode/sessions", {
-        title,
-        directory: $("agent-directory").value.trim() || null,
-        channel: $("agent-channel").value.trim() || null
-      });
-      $("agent-title").value = "";
-      agentSelected = created.id;
-      agentAfter = 0;
-      await loadAgent();
+      if (!agentSelected || createOnly) {
+        const created = await postJson("/api/opencode/sessions", {
+          title: $("agent-title").value.trim() || Array.from(text).slice(0, 48).join("") || "New chat",
+          directory: $("agent-directory").value.trim() || (agentMode === "direct" && workspace) || null,
+          channel: agentMode === "bridge" ? $("agent-channel").value.trim() || null : null
+        });
+        $("agent-title").value = $("agent-channel").value = "";
+        agentSessions = [created, ...agentSessions.filter(item => item.id !== created.id)];
+        renderAgentSessions(agentSessions);
+        selectAgent(created.id, true);
+        if (createOnly) return;
+      }
+      await postJson(agentPath(agentSelected) + "/prompt", {text});
+      promptBox.value = "";
+      $("agent-thread").scrollTop = $("agent-thread").scrollHeight;
+      loadAgentEvents();
     } catch (error) {
-      $("agent-error").textContent = error.message || String(error);
-      $("agent-error").hidden = false;
+      agentError(error);
+    } finally {
+      agentSending = false;
+      promptBox.readOnly = false;
+      resizePrompt();
+      updateChat();
+      loadAgent();
+      if (page === "agent") promptBox.focus();
     }
   }
-  async function sendAgentPrompt() {
-    if (!agentSelected) return;
-    const text = $("agent-prompt").value.trim();
-    if (!text) return;
-    try {
-      await agentPost("/api/opencode/sessions/" + encodeURIComponent(agentSelected) + "/prompt", {text});
-      $("agent-prompt").value = "";
-      await loadAgentEvents();
-    } catch (error) {
-      $("agent-error").textContent = error.message || String(error);
-      $("agent-error").hidden = false;
-    }
+  function resizePrompt() {
+    promptBox.style.height = "auto";
+    if (promptBox.scrollHeight) promptBox.style.height = promptBox.scrollHeight + "px";
   }
-  $("agent-create-run").addEventListener("click", createAgentSession);
+  promptBox.addEventListener("input", () => {
+    resizePrompt();
+    $("agent-send").disabled = agentSending || !agentMode || !promptBox.value.trim();
+  });
+  promptBox.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      sendAgentPrompt();
+    }
+  });
+  $("agent-new").onclick = () => selectAgent("");
+  $("agent-history").onchange = event => selectAgent(event.target.value);
+  $("agent-create-run").onclick = () => sendAgentPrompt(true);
+  $("agent-stop").onclick = async () => {
+    try {
+      await postJson(agentPath(agentSelected) + "/interrupt", {});
+      loadAgent();
+    } catch (error) { agentError(error); }
+  };
   $("agent-mode-apply").addEventListener("click", async () => {
     try {
-      const status = await agentPost("/api/opencode/mode", {mode: $("agent-mode-select").value});
-      $("agent-mode").textContent = status.mode + " · " + status.url;
+      await postJson("/api/opencode/mode", {mode: $("agent-mode-select").value});
+      agentMode = "";
+      await loadAgent();
     } catch (error) {
       $("agent-error").textContent = error.message || String(error);
       $("agent-error").hidden = false;
     }
   });
   $("agent-prompt-form").addEventListener("submit", event => { event.preventDefault(); sendAgentPrompt(); });
-  agentTimer = setInterval(() => {
-    if (page !== "agent") return;
+  setInterval(() => {
+    if (page !== "agent" || document.hidden) return;
     loadAgent();
     loadAgentEvents();
-  }, 1200);
+  }, 800);
 
   function workflowPath(id, source) {
     return "/api/workflows/" + encodeURIComponent(id) + "?preview=true&source=" + encodeURIComponent(source)
@@ -2434,11 +2594,7 @@
     updateWorkflowRunButton();
     $("workflow-error").hidden = true;
     try {
-      const {runId} = await requestJson("/api/runs", {
-        method: "POST",
-        headers: {"Content-Type": "application/json", "X-Devpulse-Client": "dashboard"},
-        body: JSON.stringify({execution: {directory}, workflow: {source, name}})
-      });
+      const {runId} = await postJson("/api/runs", {execution: {directory}, workflow: {source, name}});
       if (typeof runId !== "string" || !runId) {
         throw new Error("The server did not return a run ID. Check run history before trying again.");
       }
@@ -3021,9 +3177,12 @@
   for (const id of minimizedPanels) applyPanelMinimized(id, true, false);
 
   renderWorkspaces();
-  refresh();
   const initialView = new URLSearchParams(location.search).get("view");
-  if (initialView) setDagView(initialView);
+  if (initialView === "chat") showPage("agent");
+  else {
+    refresh();
+    if (initialView) setDagView(initialView);
+  }
   setInterval(() => {
     if (page === "runs" && !document.hidden) refresh();
   }, 2000);
