@@ -23,12 +23,13 @@ import tools.jackson.databind.node.JsonNodeFactory;
 class OpencodeServiceTest {
     @Test
     void storesPermissionEventsAndReplies(@TempDir Path root) throws Exception {
-        var fake = new FakeApi(false);
+        var fake = new FakeApi();
         var config = config(OpencodeConfig.Mode.DIRECT, root);
         try (var service = new OpencodeService(config, ignored -> fake)) {
-            var session = service.create(new OpencodeService.CreateRequest("demo", "/tmp", null));
+            var session =
+                    service.create(new OpencodeService.CreateRequest("demo", "/tmp", null, null));
             assertThat(session.opencodeSessionId()).isEqualTo("ses-1");
-
+            assertThat(service.list().getFirst().workspace()).isEqualTo("/tmp");
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             while (service.permissions().isEmpty() && System.nanoTime() < deadline) {
                 Thread.sleep(20);
@@ -51,7 +52,8 @@ class OpencodeServiceTest {
 
     @Test
     void bridgeRecoversPendingApprovalWithoutAnSseEvent(@TempDir Path root) throws Exception {
-        var fake = new FakeApi(true);
+        var fake = new FakeApi();
+        fake.missedEvent = true;
         var config = config(OpencodeConfig.Mode.BRIDGE, root);
         var shim =
                 new SandboxShim(
@@ -65,8 +67,10 @@ class OpencodeServiceTest {
         Thread.ofVirtual().start(worker);
         try (shim;
                 var service = new OpencodeService(config)) {
-            var session =
-                    service.create(new OpencodeService.CreateRequest("demo", null, "recovery"));
+            var request =
+                    new OpencodeService.CreateRequest("demo", "/sandbox", "recovery", "/host");
+            var session = service.create(request);
+            assertThat(service.list().getFirst().workspace()).isEqualTo("/host");
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             while (service.permissions().isEmpty() && System.nanoTime() < deadline) {
                 Thread.sleep(20);
@@ -87,11 +91,7 @@ class OpencodeServiceTest {
     private static final class FakeApi implements OpencodeApi {
         private final CountDownLatch replied = new CountDownLatch(1);
         private final AtomicInteger snapshots = new AtomicInteger();
-        private final boolean missedEvent;
-
-        private FakeApi(boolean missedEvent) {
-            this.missedEvent = missedEvent;
-        }
+        private boolean missedEvent;
 
         @Override
         public SessionInfo createSession(String title, String directory) {

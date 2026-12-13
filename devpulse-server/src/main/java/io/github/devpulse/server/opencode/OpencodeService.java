@@ -58,12 +58,13 @@ public final class OpencodeService implements AutoCloseable {
             String id,
             String opencodeSessionId,
             String title,
+            String workspace,
             String state,
             String mode,
             long createdAt,
             String lastError) {}
 
-    public record CreateRequest(String title, String directory, String channel) {}
+    public record CreateRequest(String title, String directory, String channel, String workspace) {}
 
     public record PromptRequest(String text, List<String> files, String delivery) {}
 
@@ -107,14 +108,14 @@ public final class OpencodeService implements AutoCloseable {
                 request.channel() == null || request.channel().isBlank()
                         ? "ch-" + UUID.randomUUID()
                         : request.channel();
-        SessionState state = new SessionState(id, request.title(), request.directory(), mode);
+        SessionState state = new SessionState(id, request, mode);
         if (sessions.putIfAbsent(id, state) != null) {
             throw new IllegalArgumentException("opencode channel already exists: " + id);
         }
         try {
             if (state.mode == OpencodeConfig.Mode.DIRECT) {
                 var api = direct();
-                var info = api.createSession(request.title(), request.directory());
+                var info = api.createSession(request.title(), state.directory);
                 state.opencodeId = info.id();
                 state.direct = api;
                 startDirectFollower(state);
@@ -380,6 +381,7 @@ public final class OpencodeService implements AutoCloseable {
     private static final class SessionState {
         private final String id;
         private final String title;
+        private final String workspace;
         private final String directory;
         private final OpencodeConfig.Mode mode;
         private final long createdAt = Instant.now().toEpochMilli();
@@ -395,11 +397,18 @@ public final class OpencodeService implements AutoCloseable {
         private volatile HostBridge bridge;
         private volatile Thread worker;
 
-        private SessionState(String id, String title, String directory, OpencodeConfig.Mode mode) {
+        private SessionState(String id, CreateRequest request, OpencodeConfig.Mode mode) {
             this.id = id;
-            this.title = title;
-            this.directory = directory;
+            this.title = request.title();
             this.mode = mode;
+            // A bridge directory belongs to the sandbox, not the host workspace tree.
+            if (mode == OpencodeConfig.Mode.BRIDGE) {
+                workspace = request.workspace();
+                directory = request.directory();
+            } else {
+                workspace = request.workspace() == null ? request.directory() : request.workspace();
+                directory = workspace;
+            }
         }
 
         private long createdAt() {
@@ -408,7 +417,14 @@ public final class OpencodeService implements AutoCloseable {
 
         private SessionView view() {
             return new SessionView(
-                    id, opencodeId, title, state, mode.name().toLowerCase(), createdAt, lastError);
+                    id,
+                    opencodeId,
+                    title,
+                    workspace,
+                    state,
+                    mode.name().toLowerCase(),
+                    createdAt,
+                    lastError);
         }
 
         private synchronized void append(JsonNode event, String fallbackKind) {

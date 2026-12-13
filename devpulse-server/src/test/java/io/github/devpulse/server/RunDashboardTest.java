@@ -88,15 +88,16 @@ class RunDashboardTest {
                             "run-workbench.has-inspector",
                             "dsh-icon-panel-left",
                             "dsh-icon-close",
-                            "data-page=\"agent\"",
-                            "id=\"page-agent\"",
+                            "data-page=\"agent\" role=\"tabpanel\" aria-labelledby=\"session-chat\"",
+                            "id=\"page-agent\" data-page=\"agent\"",
                             "id=\"agent-events\"",
                             "\"X-Devpulse-Client\": \"dashboard\"",
-                            "postJson(agentPath(agentSelected) + \"/prompt\"",
+                            "await postJson(agentPath(id) + \"/prompt\", {text})",
+                            "Select a workspace to chat with OpenCode.",
                             "not(.panel-heading):not(.dag-header)",
                             "run-date-heading",
                             "run-status-dot",
-                            "data-page=\"workflows\"",
+                            "data-page=\"workflows\" role=\"tabpanel\" aria-labelledby=\"session-workflows\"",
                             "aria-label=\"Workspace views\"",
                             "data-system=\"environment\"",
                             "data-system=\"configuration\"",
@@ -109,6 +110,7 @@ class RunDashboardTest {
                             "Workflow files");
             assertThat(dashboard)
                     .doesNotContain(
+                            "id=\"agent-sidebar\"",
                             "type=\"password\"",
                             "data-page=\"environment\"",
                             "search-workspaces",

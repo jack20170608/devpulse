@@ -27,9 +27,10 @@
 任务状态和日志尾部；运行页面每两秒刷新。看板可以启动工作流，但不提供停止按钮。
 日志单次最多返回末尾 64 KiB。
 
-左栏顶部有一个全局搜索框（快捷键 `/`），同时过滤工作区和运行历史；搜索有 120ms 防抖，并显示匹配数量。
-工作区按 **Pinned**（手动加入）和 **Recent**（近期运行出现）分组；运行历史固定在工作区列表下方，
-不再嵌套在每个工作区里。运行历史按日期分组，最新运行在前；有搜索词时显示跨工作区的匹配，
+左栏顶部有一个全局搜索框（快捷键 `/`），同时过滤工作区、会话标题和运行历史；搜索有 120ms 防抖，并显示匹配数量。
+工作区按 **Pinned**（手动加入）和 **Recent**（近期运行或会话涉及）分组。选择工作区后，会话标题下方显示
+**Chat / Workflows / Runs** 标签。后两者使用当前工作区的数据，切换标签会保留选中的会话和未发送的草稿。
+打开 **Runs** 或搜索时，工作区列表下方显示运行历史，按日期分组，最新运行在前；有搜索词时显示跨工作区的匹配，
 查看全部工作区时每条运行也会显示所属工作区。Run history 的筛选栏默认折叠，用标题旁的筛选按钮展开。
 选择一次运行后默认显示依赖图：节点按依赖分层，颜色表示状态，
 失败与跳过的传播、正在运行的任务和关键路径一眼可见。可切换到 Timeline（甘特式时间线）
@@ -40,21 +41,23 @@
 左侧工作区栏可收起为图标栏，这些状态保存在当前浏览器。勾选 Critical path 高亮最长耗时链，
 可按 Problems 或 Running and pending 过滤；`?view=timeline|tasks` 与 `#<task>` 可直接打开对应视图与任务。
 
-左侧工作区列表会显示近期运行涉及的目录。点击「+」打开目录选择弹窗：从服务端用户主目录开始，
+点击左侧 **Workspaces** 标题旁的「+」打开目录选择弹窗：从服务端用户主目录开始，
 可以浏览子目录、显示隐藏目录或输入绝对路径。确认后把已有目录加入工作区列表，不会创建目录。
 每行的「⋯」菜单可重命名显示名称、复制目录路径、归档或从列表移除；可通过归档列表恢复。
 这些操作不会更改磁盘目录、工作流或运行历史。选中工作区后，未搜索时运行历史和工作流切换到该范围；搜索时运行历史显示全局匹配；
-“All workspaces”显示全部近期运行，工作流页面则只显示个人工作流。列表与选择保存在当前
-浏览器，不修改服务端配置。在主区顶部切换 Runs 和 Workflows；左下角的 **System information**
+“All workspaces”显示全部近期运行，旁边的文件夹按钮打开个人工作流。列表与选择保存在当前
+浏览器，不修改服务端配置。也可从工作区的「⋯」菜单查看运行或浏览工作流；左下角的 **System information**
 菜单可打开环境诊断和 Devpulse 配置。环境诊断展示 Java、Bash、工具与就绪检查；配置只读展示
 当前服务端的生效设置、启动配置文件与设置来源。修改配置仍用 `devpulse server config`。
 看板不支持修改工作流。
 
 ### OpenCode 桥（可选）
 
-顶部的 **Chat**（`?view=chat`）仅接入 OpenCode。先运行 `opencode serve --hostname 127.0.0.1 --port 4096`。
-首条消息自动创建会话；Enter 发送，Shift+Enter 换行。左栏可新建或切换对话，窄屏使用顶部下拉框。
-在 **Settings** 设置新对话的目录、标题和桥接通道。直连默认使用选中的工作区；切换模式不影响已有会话。
+看板默认打开聊天工作区（`?view=chat`），仅接入 OpenCode。先运行 `opencode serve --hostname 127.0.0.1 --port 4096`。
+必须先选工作区才能新建聊天。点击目录名或行内「+」开始新对话，首条消息自动创建会话；
+Enter 发送，Shift+Enter 换行。点击目录前的箭头收起或展开会话，点击标题继续对话。窄屏用左上角按钮打开侧栏。
+直连使用所选工作区目录。**Settings** 可设置标题，桥接模式还可单独指定沙箱目录和通道；
+会话始终归属本机工作区，切换模式不影响已有会话。
 回复按文本增量显示，可停止执行、审批当前会话的请求，或在 **Events** 查看最近 500 条原始事件。
 服务端仅在内存中保留每个会话最近 2000 条事件（含用户输入），重启后看板不再显示这些会话。
 它走 `/api/opencode`：`direct` 模式由服务端直接调用 `opencode serve`；`bridge` 模式只读写共享目录，
@@ -260,10 +263,12 @@ Open the token URL printed at startup to view the latest 100 server-submitted ru
 states, and log tails. The Runs page refreshes every two seconds. The dashboard can
 start workflows but does not offer a stop button. Each log response contains at most the last 64 KiB.
 
-A global search box at the top of the sidebar (shortcut `/`) filters both workspaces and run
+A global search box at the top of the sidebar (shortcut `/`) filters workspaces, chat titles and run
 history; it debounces input and shows match counts. Workspaces are grouped into **Pinned**
-(explicitly added) and **Recent** (seen in recent runs). Run history is a fixed section below the
-workspace list rather than being nested under each workspace; when a query is present it searches
+(explicitly added) and **Recent** (seen in recent runs or chats). Select a workspace to see
+**Chat / Workflows / Runs** tabs below the session title. Workflows and runs belong to the current
+workspace. Switching tabs preserves the selected chat and unsent draft. When viewing **Runs** or
+searching, run history appears below the workspace list, grouped by date, newest first. Search matches
 across workspaces, and each row shows its workspace when viewing all workspaces. The Run history
 filter bar is collapsed by default and opens from the filter button beside its heading. Select a run to see its dependency graph by default:
 nodes are layered by dependency and colored by state, exposing failed/skipped propagation,
@@ -277,16 +282,16 @@ rail; both states stay in the current browser. Toggle Critical path
 to highlight the longest chain, filter by Problems or Running and pending, and use
 `?view=timeline|tasks` plus `#<task>` to open a view and task directly.
 
-The workspace sidebar lists directories from recent runs. Click “+” to open the directory picker.
+Click “+” beside the **Workspaces** heading to open the directory picker.
 Browse from the server user's home, show hidden directories, or enter an absolute path.
 Confirm to add an existing directory to the list; the picker does not create directories.
 Use a row's “⋯” menu to rename its display label, copy the path, archive it, or remove
 it from the list. Archived workspaces can be restored. These actions do not change directories,
 workflows, or run history. The selected workspace scopes run history and workflows when no search is active; while searching, run history shows global matches.
 “All workspaces” shows all recent
-runs and only personal workflows on the Workflows page. The list and selection stay in the
-current browser without changing the server configuration. Switch between Runs and Workflows at
-the top of the main panel. The bottom-left **System information** menu opens environment
+runs; the folder button beside it opens personal workflows. The list and selection stay in the
+current browser without changing the server configuration. You can also use a workspace's “⋯” menu to view
+runs or browse workflows. The bottom-left **System information** menu opens environment
 diagnostics and Devpulse configuration. Diagnostics show Java, Bash, tools, and readiness
 checks; the read-only configuration shows the running server's effective settings, startup
 file, and setting sources. Use `devpulse server config` to change settings. The dashboard
@@ -329,11 +334,14 @@ values and their sources.
 
 ### OpenCode bridge (optional)
 
-**Chat** (`?view=chat`) supports OpenCode only. Start `opencode serve --hostname 127.0.0.1 --port 4096` first.
-The first message creates a chat. Enter sends and Shift+Enter inserts a newline. Start or switch
-chats in the sidebar, or use the top selector on narrow screens. **Settings** sets the directory,
-title and bridge channel for new chats. Direct mode defaults to the selected workspace; switching
-modes does not change existing chats. Replies appear incrementally. Stop execution, approve requests
+The dashboard opens the chat workspace by default (`?view=chat`). It supports OpenCode only.
+Start `opencode serve --hostname 127.0.0.1 --port 4096` first. Select a workspace before starting
+a chat. Click a directory name or its “+” to start a conversation. The first message creates the
+session. Enter sends and Shift+Enter inserts a newline. Toggle the arrow to collapse or expand
+chats and click a title to resume. On narrow screens the top-left button opens the sidebar.
+Direct mode uses the selected workspace directory. **Settings** sets the title and, in bridge mode,
+a separate sandbox directory and channel. Chats remain under the host workspace; switching modes
+does not change existing chats. Replies appear incrementally. Stop execution, approve requests
 for the current chat or inspect the last 500 raw events under **Events**. The server keeps only the
 last 2,000 events per chat (including prompts) in memory; chats disappear from the dashboard on restart.
 Chat uses `/api/opencode`. In `direct` mode the server calls `opencode serve`; in

@@ -20,7 +20,10 @@ class OpencodeEndpointTest {
         try (var service = new OpencodeService(config)) {
             assertThrows(
                     IllegalArgumentException.class,
-                    () -> service.create(new OpencodeService.CreateRequest("demo", null, "retry")));
+                    () ->
+                            service.create(
+                                    new OpencodeService.CreateRequest(
+                                            "demo", null, "retry", null)));
             assertThat(service.list()).isEmpty();
         }
     }
