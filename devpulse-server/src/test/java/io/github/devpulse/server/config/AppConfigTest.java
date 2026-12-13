@@ -22,6 +22,7 @@ class AppConfigTest {
         assertThat(config.sources()).doesNotContainKey("workflows.dir");
         assertThat(config.runDirectory()).hasToString(".");
         assertThat(config.logLevel()).isEqualTo("info");
+        assertThat(config.opencode().password()).isNull();
         assertThat(config.sources().get("server.port")).isEqualTo("default");
     }
 

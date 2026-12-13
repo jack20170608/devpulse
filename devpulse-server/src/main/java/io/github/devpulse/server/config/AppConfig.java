@@ -93,15 +93,6 @@ public record AppConfig(
         return defaults;
     }
 
-    private static final String DEFAULT_HOST = "127.0.0.1";
-    private static final int DEFAULT_PORT = WebConfig.DEFAULT_PORT;
-    private static final Path DEFAULT_DIRECTORY = Path.of(".");
-    private static final int DEFAULT_MAX_JOBS = RunConfig.DEFAULT_MAX_JOBS;
-    private static final String DEFAULT_LOG_LEVEL = "info";
-    private static final boolean DEFAULT_BROWSER_AUTH = true;
-    private static final String DEFAULT_OPENCODE_MODE = "direct";
-    private static final String DEFAULT_OPENCODE_URL = "http://127.0.0.1:4096";
-
     /** Command-line values. Every field is nullable; {@code null} means "not supplied". */
     public record Overrides(
             String host,
