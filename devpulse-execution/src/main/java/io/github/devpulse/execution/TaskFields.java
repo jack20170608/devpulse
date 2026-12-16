@@ -97,7 +97,7 @@ final class TaskFields {
         if (task.hasPathOrNull("retry")) {
             PulseConfiguration.requireType(task, "retry", ConfigValueType.OBJECT);
             var retry = task.getConfig("retry");
-            PulseConfiguration.rejectUnknown(retry, "retry", RETRY_FIELDS);
+            PulseConfiguration.rejectUnknown(retry, RETRY_FIELDS);
             if (retry.hasPathOrNull("attempts")) {
                 PulseConfiguration.requireType(retry, "attempts", ConfigValueType.NUMBER);
                 if (!(retry.getValue("attempts").unwrapped() instanceof Integer count)

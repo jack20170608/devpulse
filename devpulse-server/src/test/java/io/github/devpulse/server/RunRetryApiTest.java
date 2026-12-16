@@ -27,16 +27,15 @@ class RunRetryApiTest {
                 tasks:
                   - id: prepare
                     outputs: [version]
-                    spec:
-                      run: |
+                    register: prep
+                    shell: |
                         echo invoked >> invocations
                         echo 'version=1.2.3' >> "$DEVPULSE_OUTPUT"
                   - id: publish
                     needs: [prepare]
-                    env:
-                      VERSION: ${needs.prepare.outputs.version}
-                    spec:
-                      run: 'test -f allow && printf "%s" "$VERSION" > published'
+                    environment:
+                      VERSION: "{{ prep.outputs.version }}"
+                    shell: 'test -f allow && printf "%s" "$VERSION" > published'
                 """);
         var settings = AppConfig.embedded(workspace.resolve("server.json"), workspace);
         var context = ServerContext.open(settings);

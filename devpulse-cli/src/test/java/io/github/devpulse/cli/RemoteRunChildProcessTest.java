@@ -27,8 +27,7 @@ class RemoteRunChildProcessTest {
                 """
                 tasks:
                   - id: build
-                    spec:
-                      run: >-
+                    shell: >-
                         sleep 60 & child=$!;
                         if ps -W >/dev/null 2>&1; then
                           ps -W | awk -v child="$child" '$1 == child { print "child:" $4 }';

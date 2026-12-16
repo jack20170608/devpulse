@@ -55,7 +55,7 @@ final class DagWidget implements Widget {
             rows.put(depth, row + 1);
             var node =
                     new Node(
-                            task.name(),
+                            task.id(),
                             nodes.size() + 1,
                             depth,
                             depth * (NODE_WIDTH + COLUMN_GAP),

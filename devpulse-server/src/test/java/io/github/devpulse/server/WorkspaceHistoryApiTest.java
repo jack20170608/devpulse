@@ -49,8 +49,7 @@ class WorkspaceHistoryApiTest {
                 name: Build
                 tasks:
                   - id: build
-                    spec:
-                      run: "echo hello"
+                    shell: "echo hello"
                 """);
         return file;
     }

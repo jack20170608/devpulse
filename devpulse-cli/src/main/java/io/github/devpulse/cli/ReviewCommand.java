@@ -157,15 +157,15 @@ public final class ReviewCommand implements Callable<Integer> {
                                 : task.needs().stream()
                                         .map(name -> "[" + name + "]")
                                         .collect(Collectors.joining(", "));
-                out.println("  [" + task.name() + "] <- " + dependencies);
+                out.println("  [" + task.id() + "] <- " + dependencies);
             }
             out.println();
             out.println("Topological order and commands " + "(not a fixed execution schedule):");
             var index = 1;
             for (var task : plan.tasks()) {
-                out.println(index++ + ". [" + task.name() + "]");
+                out.println(index++ + ". [" + task.id() + "]");
                 out.println(task.command());
-                TaskDetails.daemonDetails(task, plan.daemonOptions().get(task.name()))
+                TaskDetails.daemonDetails(task, plan.daemonOptions().get(task.id()))
                         .forEach(out::println);
                 out.println();
             }

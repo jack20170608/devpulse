@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import com.typesafe.config.ConfigException;
-import io.github.devpulse.bash.BashTaskDefinition;
 import io.github.devpulse.core.dag.DaemonOptions;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,16 +17,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/**
- * Guards the workflow-file contract: one file is one workflow, the file name is the id, and unknown
- * fields, wrong types, blank commands, and daemon-only fields are rejected before any task runs.
- */
+/** Guards the L2 workflow file contract: strict fields, one action and clear errors. */
 class PulseConfigurationTest {
     @TempDir Path directory;
 
     private PulseConfiguration load(String id, String yaml) throws IOException {
-        var workflows = directory.resolve(".workflow");
-        Files.createDirectories(workflows);
+        var workflows = Files.createDirectories(directory.resolve(".workflow"));
         var file = workflows.resolve(id + ".yaml");
         Files.writeString(file, yaml);
         return PulseConfiguration.load(directory, file);
@@ -39,13 +34,12 @@ class PulseConfigurationTest {
 
     @Test
     void appliesDocumentedDefaults() throws IOException {
-        var configuration =
-                load("check", yaml("tasks:", "  - id: check", "    spec:", "      run: 'true'"));
+        var configuration = load("check", yaml("tasks:", "  - id: check", "    shell: 'true'"));
         assertThat(configuration.workflowId()).isEqualTo("check");
         assertThat(configuration.name()).isEqualTo("check");
-        assertThat(configuration.tasks())
-                .extracting(BashTaskDefinition::name)
-                .containsExactly("check");
+        assertThat(configuration.tasks()).extracting(WorkflowTask::id).containsExactly("check");
+        assertThat(configuration.tasks().get(0).actionKind()).isEqualTo("shell");
+        assertThat(configuration.tasks().get(0).retries()).isEqualTo(1);
         assertThat(configuration.daemonOptions()).isEmpty();
     }
 
@@ -57,16 +51,17 @@ class PulseConfigurationTest {
                         yaml(
                                 "tasks:",
                                 "  - id: server",
-                                "    kind: bash",
-                                "    spec:",
+                                "    daemon:",
                                 "      run: 'node server.js'",
                                 "      ready:",
                                 "        cmd: 'true'",
                                 "        interval: 250ms"));
-        DaemonOptions options = configuration.daemonOptions().get("server");
+        var options = configuration.daemonOptions().get("server");
         assertThat(options.checkInterval()).isEqualTo(Duration.ofMillis(250));
-        assertThat(options.readyTimeout()).isEqualTo(DaemonOptions.DEFAULT.readyTimeout());
-        assertThat(options.checkTimeout()).isEqualTo(DaemonOptions.DEFAULT.checkTimeout());
+        assertThat(options.readyTimeout())
+                .isEqualTo(DaemonOptions.DEFAULT.readyTimeout());
+        assertThat(options.checkTimeout())
+                .isEqualTo(DaemonOptions.DEFAULT.checkTimeout());
     }
 
     @Test
@@ -78,9 +73,7 @@ class PulseConfigurationTest {
                                 "name: Build pipeline",
                                 "tasks:",
                                 "  - id: check",
-                                "    spec:",
-                                "      run: 'true'"));
-        assertThat(configuration.workflowId()).isEqualTo("build");
+                                "    shell: 'true'"));
         assertThat(configuration.name()).isEqualTo("Build pipeline");
     }
 
@@ -98,8 +91,7 @@ class PulseConfigurationTest {
                         yaml(
                                 "tasks:",
                                 "  - id: check",
-                                "    spec:",
-                                "      run: 'true'",
+                                "    shell: 'true'",
                                 "extra: 1"),
                         "Unknown field: extra"),
                 arguments(
@@ -108,36 +100,22 @@ class PulseConfigurationTest {
                         yaml(
                                 "tasks:",
                                 "  - id: check",
-                                "    retries: 1",
-                                "    spec:",
-                                "      run: 'true'"),
-                        "Unknown field: retries"),
+                                "    unknown: 1",
+                                "    shell: 'true'"),
+                        "Unknown field: unknown"),
                 arguments(
-                        "unknown spec field",
+                        "two actions",
                         "check",
                         yaml(
                                 "tasks:",
                                 "  - id: check",
-                                "    spec:",
-                                "      run: 'true'",
-                                "      shell: bash"),
-                        "Unknown field: shell"),
+                                "    shell: 'true'",
+                                "    debug: hi"),
+                        "exactly one action"),
                 arguments(
-                        "unknown ready field",
-                        "server",
-                        yaml(
-                                "tasks:",
-                                "  - id: server",
-                                "    spec:",
-                                "      run: 'x'",
-                                "      ready:",
-                                "        cmd: 'true'",
-                                "        retries: 1"),
-                        "Unknown field: retries"),
-                arguments(
-                        "blank run command",
+                        "blank shell",
                         "check",
-                        yaml("tasks:", "  - id: check", "    spec:", "      run: '   '"),
+                        yaml("tasks:", "  - id: check", "    shell: '   '"),
                         "Must not be blank"),
                 arguments(
                         "missing tasks",
@@ -145,9 +123,9 @@ class PulseConfigurationTest {
                         yaml("name: empty"),
                         "Required field is missing."),
                 arguments(
-                        "task id outside the allowed pattern",
+                        "bad task id",
                         "check",
-                        yaml("tasks:", "  - id: Check", "    spec:", "      run: 'true'"),
+                        yaml("tasks:", "  - id: Check", "    shell: 'true'"),
                         "Must match [a-z][a-z0-9_-]*"),
                 arguments(
                         "duplicate task id",
@@ -155,43 +133,33 @@ class PulseConfigurationTest {
                         yaml(
                                 "tasks:",
                                 "  - id: check",
-                                "    spec:",
-                                "      run: 'true'",
+                                "    shell: 'true'",
                                 "  - id: check",
-                                "    spec:",
-                                "      run: 'false'"),
+                                "    shell: 'false'"),
                         "Duplicate task id: check"),
                 arguments(
-                        "unknown task kind",
-                        "check",
-                        yaml(
-                                "tasks:",
-                                "  - id: check",
-                                "    kind: service",
-                                "    spec:",
-                                "      run: 'true'"),
-                        "Unknown task kind: service"),
-                arguments(
-                        "daemon-only field on a batch task",
-                        "check",
-                        yaml(
-                                "tasks:",
-                                "  - id: check",
-                                "    spec:",
-                                "      run: 'true'",
-                                "      stopTimeout: 5s"),
-                        "Only daemon tasks support this field."),
-                arguments(
-                        "non-positive stop timeout",
+                        "daemon loop",
                         "server",
                         yaml(
                                 "tasks:",
                                 "  - id: server",
-                                "    spec:",
+                                "    daemon:",
                                 "      run: 'x'",
                                 "      ready:",
                                 "        cmd: 'true'",
-                                "      stopTimeout: 0s"),
+                                "    loop: [a]"),
+                        "Daemon tasks do not support this field."),
+                arguments(
+                        "zero ready timeout",
+                        "server",
+                        yaml(
+                                "tasks:",
+                                "  - id: server",
+                                "    daemon:",
+                                "      run: 'x'",
+                                "      ready:",
+                                "        cmd: 'true'",
+                                "        timeout: 0s"),
                         "Must be a positive duration."));
     }
 
@@ -204,9 +172,8 @@ class PulseConfigurationTest {
                                 "tasks:",
                                 "  - id: check",
                                 "    needs: [missing]",
-                                "    spec:",
-                                "      run: 'true'"));
-        assertThatThrownBy(() -> configuration.plan())
+                                "    shell: 'true'"));
+        assertThatThrownBy(configuration::plan)
                 .isInstanceOf(ConfigException.BadValue.class)
                 .hasMessageContaining("needs");
     }
@@ -220,13 +187,11 @@ class PulseConfigurationTest {
                                 "tasks:",
                                 "  - id: a",
                                 "    needs: [b]",
-                                "    spec:",
-                                "      run: 'true'",
+                                "    shell: 'true'",
                                 "  - id: b",
                                 "    needs: [a]",
-                                "    spec:",
-                                "      run: 'true'"));
-        assertThatThrownBy(() -> configuration.plan())
+                                "    shell: 'true'"));
+        assertThatThrownBy(configuration::plan)
                 .isInstanceOf(ConfigException.BadValue.class)
                 .hasMessageContaining("needs");
     }
@@ -241,8 +206,7 @@ class PulseConfigurationTest {
 
     @Test
     void reportsEmptyWorkflow() throws IOException {
-        var workflows = directory.resolve(".workflow");
-        Files.createDirectories(workflows);
+        var workflows = Files.createDirectories(directory.resolve(".workflow"));
         var file = workflows.resolve("empty.yaml");
         Files.writeString(file, "{}\n");
         assertThatThrownBy(() -> PulseConfiguration.load(directory, file))
@@ -253,13 +217,8 @@ class PulseConfigurationTest {
     @Test
     void rejectsDuplicateYamlKey() {
         var duplicate =
-                yaml(
-                        "tasks:",
-                        "  - id: check",
-                        "    spec:",
-                        "      run: 'true'",
-                        "      run: 'false'");
+                yaml("tasks:", "  - id: check", "    shell: 'true'", "    shell: 'false'");
         assertThatThrownBy(() -> load("check", duplicate))
-                .hasMessageContaining("Duplicate YAML key: run");
+                .hasMessageContaining("Duplicate YAML key: shell");
     }
 }

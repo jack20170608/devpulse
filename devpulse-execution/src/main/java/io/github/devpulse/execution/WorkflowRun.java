@@ -1,6 +1,5 @@
 package io.github.devpulse.execution;
 
-import io.github.devpulse.bash.BashResult;
 import io.github.devpulse.bash.BashTaskAdapter;
 import io.github.devpulse.core.dag.DagDaemon;
 import io.github.devpulse.core.dag.DagRun;
@@ -88,19 +87,31 @@ public final class WorkflowRun {
             history.ended(state);
             var succeeded = 0;
             var failed = 0;
+            var skipped = 0;
             for (var entry : result.tasks().entrySet()) {
                 var node = entry.getValue();
                 var health = result.daemons().get(entry.getKey());
-                if (node.state() == DagRun.NodeState.SUCCESS
-                        && (health == null || health.health() == DagDaemon.Health.READY)) {
-                    succeeded++;
+                if (node.state() == DagRun.NodeState.SUCCESS) {
+                    if (workflow.isDaemon(entry.getKey())) {
+                        if (health == null || health.health() == DagDaemon.Health.READY) {
+                            succeeded++;
+                        } else {
+                            failed++;
+                        }
+                    } else {
+                        var taskResult = taskResult(node);
+                        if (taskResult != null && taskResult.skipped()) {
+                            skipped++;
+                        } else {
+                            succeeded++;
+                        }
+                    }
                 } else if (node.state() == DagRun.NodeState.FAILED
-                        || node.state() == DagRun.NodeState.TIMED_OUT
-                        || node.state() == DagRun.NodeState.SUCCESS && health != null) {
+                        || node.state() == DagRun.NodeState.TIMED_OUT) {
                     failed++;
                 }
             }
-            var skipped = result.tasks().size() - succeeded - failed;
+            skipped = result.tasks().size() - succeeded - failed;
             return new Result(
                     state, succeeded, failed, skipped, outcome(result.tasks(), result.daemons()));
         } catch (InterruptedException exception) {
@@ -150,29 +161,48 @@ public final class WorkflowRun {
     }
 
     private void persist(TaskKey<?> key, DagRun.NodeResult result) throws IOException {
+        var taskResult = taskResult(result);
         var state =
                 switch (result.state()) {
-                    case SUCCESS ->
-                            workflow.isDaemon(key)
-                                    ? RunHistory.State.READY
-                                    : RunHistory.State.SUCCESS;
+                    case SUCCESS -> {
+                        if (workflow.isDaemon(key)) {
+                            yield RunHistory.State.READY;
+                        }
+                        yield taskResult != null && taskResult.skipped()
+                                ? RunHistory.State.SKIPPED
+                                : RunHistory.State.SUCCESS;
+                    }
                     case FAILED, TIMED_OUT -> RunHistory.State.FAILED;
                     case SKIPPED -> RunHistory.State.SKIPPED;
                     case CANCELLED -> RunHistory.State.CANCELLED;
                     default -> RunHistory.State.INTERRUPTED;
                 };
-        Integer code = null;
-        if (result.error() instanceof BashTaskAdapter.ExitFailure failure) {
+        Integer code = taskResult == null ? null : taskResult.rc();
+        if (code == null && result.error() instanceof BashTaskAdapter.ExitFailure failure) {
             code = failure.exitCode();
+        }
+        var error = taskResult == null ? message(result.error()) : taskResult.error();
+        if (error == null && result.error() != null && state == RunHistory.State.FAILED) {
+            error = message(result.error());
         }
         history.completed(
                 key.id(),
                 state,
                 code,
-                message(result.error()),
+                error,
                 state == RunHistory.State.READY ? null : result.finishedAt(),
-                result.attempts(),
-                result.value() instanceof BashResult bash ? bash.outputs() : Map.of());
+                taskResult == null ? result.attempts() : taskResult.attempts(),
+                taskResult == null ? Map.of() : taskResult.outputs());
+    }
+
+    private static TaskResult taskResult(DagRun.NodeResult result) {
+        if (result.value() instanceof TaskResult taskResult) {
+            return taskResult;
+        }
+        if (result.error() instanceof TaskFailure failure) {
+            return failure.result();
+        }
+        return null;
     }
 
     private void finishFailure(RunHistory.State state, Throwable failure) {

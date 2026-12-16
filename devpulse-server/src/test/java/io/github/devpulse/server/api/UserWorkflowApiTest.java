@@ -23,7 +23,7 @@ class UserWorkflowApiTest {
             System.setProperty("user.home", directory.toString());
             var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
             try (var running = ServerBootstrap.start(ServerContext.open(settings))) {
-                var content = "tasks:\n  - id: check\n    spec:\n      run: 'true'\n";
+                var content = "tasks:\n  - id: check\n    shell: 'true'\n";
                 var base = WorkflowApiTest.base(running);
                 var user = base + "/build?source=user";
                 assertThat(WorkflowApiTest.put(user, content, null, "*").statusCode())

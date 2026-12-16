@@ -41,7 +41,7 @@ class WorkflowStoreTest {
     @Test
     void createsTheFirstRevisionWithAContentHash() throws IOException {
         var workspace = workspace("/tmp/one");
-        var content = "tasks:\n  - id: check\n    spec:\n      run: 'true'\n";
+        var content = "tasks:\n  - id: check\n    shell: 'true'\n";
 
         var head = store.push(workspace, "build", "Build", content, null);
 
@@ -58,8 +58,8 @@ class WorkflowStoreTest {
     @Test
     void advancesTheHeadAndKeepsEveryRevision() throws IOException {
         var workspace = workspace("/tmp/two");
-        var first = "tasks:\n  - id: a\n    spec:\n      run: 'true'\n";
-        var second = first + "  - id: b\n    spec:\n      run: 'true'\n";
+        var first = "tasks:\n  - id: a\n    shell: 'true'\n";
+        var second = first + "  - id: b\n    shell: 'true'\n";
 
         var revisionOne = store.push(workspace, "build", null, first, null);
         var revisionTwo = store.push(workspace, "build", null, second, 1);
@@ -77,7 +77,7 @@ class WorkflowStoreTest {
     @Test
     void refusesAStaleBaseRevisionAndLeavesTheHeadAlone() throws IOException {
         var workspace = workspace("/tmp/three");
-        var content = "tasks:\n  - id: a\n    spec:\n      run: 'true'\n";
+        var content = "tasks:\n  - id: a\n    shell: 'true'\n";
         store.push(workspace, "build", null, content, null);
 
         assertThatThrownBy(() ->
@@ -85,7 +85,7 @@ class WorkflowStoreTest {
                                 workspace,
                                 "build",
                                 null,
-                                content + "  - id: b\n    spec:\n      run: 'true'\n",
+                                content + "  - id: b\n    shell: 'true'\n",
                                 0))
                 .isInstanceOf(WorkflowConflictException.class)
                 .satisfies(exception ->

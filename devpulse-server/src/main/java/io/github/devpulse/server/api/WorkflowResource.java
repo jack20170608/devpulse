@@ -206,7 +206,7 @@ public final class WorkflowResource {
         try {
             var tasks =
                     PulseConfiguration.load(root, file, content).plan().tasks().stream()
-                            .map(task -> new WorkflowDto.Task(task.name(), task.needs()))
+                            .map(task -> new WorkflowDto.Task(task.id(), task.needs()))
                             .toList();
             return new WorkflowDto.Preview(tasks, null);
         } catch (ConfigException | IOException | IllegalArgumentException exception) {

@@ -5,7 +5,8 @@
 ## 中文
 
 这是早期设计提案，命令和配置项以[现行 CLI 命令](../devpulse-cli/pulse-commands.md)
-和[服务端配置](../../devpulse-server/README.md)为准。
+和[服务端配置](../../devpulse-server/README.md)为准。当前 workflow YAML 语言以
+[workflow-language.md](workflow-language.md) 为准；本文中的旧 `id/kind/spec` schema 仅作历史参考。
 
 ### 1. 问题
 
@@ -264,7 +265,9 @@ POST /api/runs
 ## English
 
 This is the original design proposal. See the [current CLI commands](../devpulse-cli/pulse-commands.md)
-and [server configuration](../../devpulse-server/README.md) for the implemented interface.
+and [server configuration](../../devpulse-server/README.md) for the implemented interface. The current
+workflow YAML language is [workflow-language.md](workflow-language.md); the old `id/kind/spec` schema in
+this document is historical.
 
 ### 1. Problem
 

@@ -25,8 +25,7 @@ class RunCancellationTest {
                 name: Build
                 tasks:
                   - id: build
-                    spec:
-                      run: "echo started; while :; do :; done"
+                    shell: "echo started; while :; do :; done"
                 """);
         var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
         try (var running = ServerBootstrap.start(ServerContext.open(settings))) {

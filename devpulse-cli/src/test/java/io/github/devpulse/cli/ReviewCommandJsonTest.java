@@ -45,12 +45,10 @@ class ReviewCommandJsonTest {
                 """
                 tasks:
                   - id: build
-                    spec:
-                      run: 'true'
+                    shell: 'true'
                   - id: test
                     needs: [build]
-                    spec:
-                      run: 'true'
+                    shell: 'true'
                 """);
         var result = execute("dev", "--format", "json");
 
@@ -63,7 +61,7 @@ class ReviewCommandJsonTest {
 
     @Test
     void classifiesAnInvalidConfiguration() throws IOException {
-        write("check", "tasks:\n  - id: check\n    spec:\n      run: 'true'\nextra: 1\n");
+        write("check", "tasks:\n  - id: check\n    shell: 'true'\nextra: 1\n");
         var result = execute("check", "--format", "json");
 
         assertThat(result.exitCode()).isEqualTo(ExitCodes.CONFIG_INVALID);
@@ -89,12 +87,10 @@ class ReviewCommandJsonTest {
                 tasks:
                   - id: first
                     needs: [second]
-                    spec:
-                      run: 'touch must-not-exist'
+                    shell: 'touch must-not-exist'
                   - id: second
                     needs: [first]
-                    spec:
-                      run: 'touch must-not-exist'
+                    shell: 'touch must-not-exist'
                 """);
         var result = execute("invalid.yml", "--format", "json", "--source", "path");
 

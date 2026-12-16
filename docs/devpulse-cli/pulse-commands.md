@@ -57,32 +57,28 @@ devpulse daemon stop --run RUN_ID --task service
 name: Build and verify
 tasks:
   - id: prepare
-    kind: bash
     outputs: [version]
-    spec:
-      run: printf 'version=1.2.3\n' >> "$DEVPULSE_OUTPUT"
+    shell: printf 'version=1.2.3\n' >> "$DEVPULSE_OUTPUT"
+    register: prep
   - id: build
     needs: [prepare]
-    env:
-      VERSION: ${needs.prepare.outputs.version}
-    retry:
-      attempts: 2
-      delay: 1s
+    environment:
+      VERSION: "{{ prep.outputs.version }}"
+    retries: 2
+    delay: 1s
     timeout: 30s
-    spec:
-      run: printf 'Building %s\n' "$VERSION"
+    shell: printf 'Building %s\n' "$VERSION"
 ```
 
-每个文件定义一个 DAG。节点目前只支持 `kind: bash`，该字段可省略。
-输出通过 `$DEVPULSE_OUTPUT` 写入 `key=value`，只有直接依赖可以引用；
-输出键匹配 `[a-z][a-z0-9_]*`，每个任务最多声明 32 个，键最长 64 个字符，
-值为单行且最多 4096 字节。同一键以最后一次写入为准。成功脚本缺少声明输出、
-写入未声明输出或格式无效时，任务失败。输出会保存在服务端，不能写入凭证。
-`env` 支持字面值或整值引用，引用值作为环境变量传递，不拼进脚本。`retry.attempts`
-是总尝试次数（1–10，默认 1）；`timeout` 约束单次尝试。取消不会触发节点重试。
-在 `spec` 中添加 `ready.cmd` 可声明长驻节点；其 `run` 命令必须以前台方式持续运行，
-可用 `ready.interval`、`ready.timeout`、`ready.checkTimeout`、`spec.stop` 和
-`spec.stopTimeout` 配置生命周期。长驻节点不支持批任务的 `outputs`、`env`、`retry` 和 `timeout`。
+每个文件定义一个 DAG，任务使用 L2 的 `shell`、`daemon`、`debug`、`assert` 或 `fail` 动作之一。
+输出通过 `$DEVPULSE_OUTPUT` 写入 `key=value`；输出键匹配 `[a-z][a-z0-9_]*`，
+每个任务最多声明 32 个，键最长 64 个字符，值为单行且最多 4096 字节。同一键以最后一次写入为准。
+成功脚本缺少声明输出、写入未声明输出或格式无效时，任务失败。输出会保存在服务端，不能写入凭证。
+`environment` 支持字面值或模板引用；`when`、`loop`、`register`、`retries`、`delay`、`until`
+和 `failed_when` 的完整语义见 `docs/design/workflow-language.md`。`retries` 是总尝试次数（1–10，默认 1）；
+`timeout` 约束单次尝试，取消不会触发节点重试。`daemon` 动作的 `run` 命令必须以前台方式持续运行，
+其 `ready`、`stop` 和 `stopTimeout` 配置生命周期；长驻节点不支持批任务的 `outputs`、`environment`、
+`retries`、`delay`、`until`、`failed_when`、`when`、`loop` 和 `register`。
 
 ## English
 
@@ -143,31 +139,27 @@ devpulse daemon stop --run RUN_ID --task service
 name: Build and verify
 tasks:
   - id: prepare
-    kind: bash
     outputs: [version]
-    spec:
-      run: printf 'version=1.2.3\n' >> "$DEVPULSE_OUTPUT"
+    shell: printf 'version=1.2.3\n' >> "$DEVPULSE_OUTPUT"
+    register: prep
   - id: build
     needs: [prepare]
-    env:
-      VERSION: ${needs.prepare.outputs.version}
-    retry:
-      attempts: 2
-      delay: 1s
+    environment:
+      VERSION: "{{ prep.outputs.version }}"
+    retries: 2
+    delay: 1s
     timeout: 30s
-    spec:
-      run: printf 'Building %s\n' "$VERSION"
+    shell: printf 'Building %s\n' "$VERSION"
 ```
 
-Each file defines one DAG. The only task kind is `bash`, and the `kind` field is optional.
-Write outputs as `key=value` to `$DEVPULSE_OUTPUT`; only direct dependents can reference them.
-Output keys match `[a-z][a-z0-9_]*`: a task can declare up to 32 keys of at most 64 characters
-each, and values are single-line and at most 4096 bytes. The last write wins for repeated keys.
-After a script exits successfully, missing or undeclared outputs and invalid format fail the task.
-Outputs are stored on the server, so do not put credentials in them. `env` accepts literals or
-whole-value references, passed as environment variables rather than interpolated into scripts.
-`retry.attempts` is the total number of attempts (1–10, default 1), and `timeout` applies per attempt.
-Cancellation does not trigger a task retry. Adding `ready.cmd` under `spec` declares a daemon: keep its `run` command in the
-foreground and optionally configure lifecycle behavior with `ready.interval`, `ready.timeout`,
-`ready.checkTimeout`, `spec.stop`, and `spec.stopTimeout`. Daemons do not support batch task
-`outputs`, `env`, `retry`, or `timeout`.
+Each file defines one DAG. Tasks use one L2 action: `shell`, `daemon`, `debug`, `assert`, or `fail`.
+Write outputs as `key=value` to `$DEVPULSE_OUTPUT`. Output keys match `[a-z][a-z0-9_]*`: a task can
+declare up to 32 keys of at most 64 characters each, and values are single-line and at most 4096 bytes.
+The last write wins for repeated keys. After a script exits successfully, missing or undeclared outputs
+and invalid format fail the task. Outputs are stored on the server, so do not put credentials in them.
+`environment` accepts literals or template references. Full semantics for `when`, `loop`, `register`,
+`retries`, `delay`, `until`, and `failed_when` are in `docs/design/workflow-language.md`. `retries` is
+the total number of attempts (1–10, default 1), and `timeout` applies per attempt. Cancellation does
+not trigger a task retry. A `daemon` action keeps its `run` command in the foreground and configures
+lifecycle behavior with `ready`, `stop`, and `stopTimeout`. Daemons do not support batch task
+`outputs`, `environment`, `retries`, `delay`, `until`, `failed_when`, `when`, `loop`, or `register`.

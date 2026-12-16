@@ -64,7 +64,7 @@ public final class ReviewTui {
             var task = plan.tasks().get(index);
             taskLabels[index] =
                     "%2d  L%d  %s"
-                            .formatted(index + 1, dag.depth(task.name()), display(task.name()));
+                            .formatted(index + 1, dag.depth(task.id()), display(task.id()));
         }
     }
 
@@ -221,7 +221,7 @@ public final class ReviewTui {
         }
 
         var task = plan.tasks().get(selection.selected());
-        var detailsBlock = block("Task: " + display(task.name()));
+        var detailsBlock = block("Task: " + display(task.id()));
         var area = detailsBlock.inner(columns.get(1));
         var details = new ArrayList<Line>();
         details.add(Line.styled("Prerequisites (success / daemon readiness):", ACCENT));
@@ -235,27 +235,27 @@ public final class ReviewTui {
                                             "  "
                                                     + display(name)
                                                     + " --> "
-                                                    + display(task.name()))));
+                                                    + display(task.id()))));
         }
         details.add(Line.empty());
         details.add(Line.styled("Unlocks (within this plan):", ACCENT));
         var dependents =
-                plan.tasks().stream().filter(next -> next.needs().contains(task.name())).toList();
+                plan.tasks().stream().filter(next -> next.needs().contains(task.id())).toList();
         if (dependents.isEmpty()) {
             details.add(Line.from("  (none / final task)"));
         } else {
             dependents.forEach(next ->
                     details.add(
                             Line.from(
-                                    "  " + display(task.name()) + " --> " + display(next.name()))));
+                                    "  " + display(task.id()) + " --> " + display(next.name()))));
         }
         details.add(Line.empty());
         details.add(Line.styled("Command / Bash:", ACCENT));
         display(task.command()).lines().forEach(line -> details.add(Line.from(line)));
-        if (task.daemon() != null) {
+        if (task.isDaemon()) {
             details.add(Line.empty());
             details.add(Line.styled("Daemon lifecycle:", ACCENT));
-            TaskDetails.daemonDetails(task, plan.daemonOptions().get(task.name()))
+            TaskDetails.daemonDetails(task, plan.daemonOptions().get(task.id()))
                     .forEach(value ->
                             display(value).lines().forEach(line -> details.add(Line.from(line))));
         }

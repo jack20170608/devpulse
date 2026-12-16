@@ -39,25 +39,24 @@ final class PulseJson {
         var tasks = new JsonArray();
         for (var task : plan.tasks()) {
             var item = new JsonObject();
-            item.addProperty("name", task.name());
+            item.addProperty("name", task.id());
             item.addProperty("command", task.command());
             var needs = new JsonArray();
             task.needs().forEach(needs::add);
             item.add("needs", needs);
-            var daemon = task.daemon();
-            item.addProperty("kind", daemon == null ? "task" : "daemon");
-            if (daemon != null) {
+            item.addProperty("kind", task.actionKind());
+            if (task.action() instanceof io.github.devpulse.execution.TaskAction.Daemon daemon) {
                 var ready = new JsonObject();
-                ready.addProperty("cmd", daemon.readyCommand());
-                var options = plan.daemonOptions().get(task.name());
+                ready.addProperty("cmd", daemon.spec().readyCommand());
+                var options = plan.daemonOptions().get(task.id());
                 if (options != null) {
                     ready.addProperty("interval", options.checkInterval().toString());
                     ready.addProperty("timeout", options.readyTimeout().toString());
                     ready.addProperty("checkTimeout", options.checkTimeout().toString());
                 }
                 item.add("ready", ready);
-                item.addProperty("stop", daemon.stopCommand());
-                item.addProperty("stopTimeout", daemon.stopTimeout().toString());
+                item.addProperty("stop", daemon.spec().stopCommand());
+                item.addProperty("stopTimeout", daemon.spec().stopTimeout().toString());
             }
             tasks.add(item);
         }

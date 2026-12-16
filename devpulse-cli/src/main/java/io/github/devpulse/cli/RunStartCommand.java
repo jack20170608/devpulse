@@ -168,9 +168,9 @@ public final class RunStartCommand implements Callable<Integer> {
                                 + WorkflowFiles.source(config.directory(), workflowFile)
                                 + ")");
                 for (var task : plan.tasks()) {
-                    out.println("[" + task.name() + "] needs: " + task.needs());
+                    out.println("[" + task.id() + "] needs: " + task.needs());
                     out.println(task.command());
-                    TaskDetails.daemonDetails(task, plan.daemonOptions().get(task.name()))
+                    TaskDetails.daemonDetails(task, plan.daemonOptions().get(task.id()))
                             .forEach(out::println);
                 }
             }

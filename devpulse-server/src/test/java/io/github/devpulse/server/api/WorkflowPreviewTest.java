@@ -23,9 +23,9 @@ class WorkflowPreviewTest {
                 tasks:
                   - id: test
                     needs: [compile]
-                    spec: {run: 'true'}
+                    shell: 'true'
                   - id: compile
-                    spec: {run: 'true'}
+                    shell: 'true'
                 """);
         var invalid = "tasks: [\n";
         Files.writeString(definitions.resolve("broken.yaml"), invalid);

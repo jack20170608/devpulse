@@ -4,34 +4,27 @@ name: Operations inspection demo
 
 tasks:
   - id: inventory
-    kind: bash
-    spec:
-      run: |
+    shell: |
         printf '%s\n' 'SIMULATION: no live probes will run.' \
           'Servers: ops-a01, ops-a02, ops-a03' \
           'Data stores: postgres-primary, postgres-replica, redis-cache' \
           'Services: gateway, orders, billing'
 
   - id: server-reachability
-    kind: bash
     needs: [inventory]
-    spec:
-      run: |
+    shell: |
         printf '%s\n' 'ops-a01 reachable (9 ms)' 'ops-a02 reachable (11 ms)' 'ops-a03 reachable (13 ms)'
 
   - id: server-load
-    kind: bash
     needs: [server-reachability]
-    spec:
-      run: |
+    shell: |
         printf '%s\n' 'ops-a01 CPU 27%, memory 52%' 'ops-a02 CPU 43%, memory 64%' 'ops-a03 CPU 35%, memory 59%'
 
   - id: server-disk
-    kind: bash
     needs: [server-load]
     outputs: [status]
-    spec:
-      run: |
+    register: serverDisk
+    shell: |
         disk_used=87
         status=OK
         if ((disk_used >= 95)); then status=CRITICAL
@@ -41,25 +34,20 @@ tasks:
         printf 'status=%s\n' "$status" >> "$DEVPULSE_OUTPUT"
 
   - id: postgres-connect
-    kind: bash
     needs: [inventory]
-    spec:
-      run: |
+    shell: |
         printf '%s\n' 'postgres-primary: SELECT 1 succeeded (18 ms)'
 
   - id: postgres-replication
-    kind: bash
     needs: [postgres-connect]
-    spec:
-      run: |
+    shell: |
         printf '%s\n' 'postgres-replica replay lag: 2 s (budget: 10 s)'
 
   - id: postgres-backup
-    kind: bash
     needs: [postgres-replication]
     outputs: [status]
-    spec:
-      run: |
+    register: postgresBackup
+    shell: |
         backup_age_hours=9
         status=OK
         if ((backup_age_hours >= 48)); then status=CRITICAL
@@ -69,25 +57,20 @@ tasks:
         printf 'status=%s\n' "$status" >> "$DEVPULSE_OUTPUT"
 
   - id: redis-connect
-    kind: bash
     needs: [inventory]
-    spec:
-      run: |
+    shell: |
         printf '%s\n' 'redis-cache: PING returned PONG (3 ms)'
 
   - id: redis-memory
-    kind: bash
     needs: [redis-connect]
-    spec:
-      run: |
+    shell: |
         printf '%s\n' 'redis-cache: 62% of maxmemory in use'
 
   - id: redis-evictions
-    kind: bash
     needs: [redis-memory]
     outputs: [status]
-    spec:
-      run: |
+    register: redisEvictions
+    shell: |
         evictions=0
         status=OK
         if ((evictions > 0)); then status=WARN; fi
@@ -95,25 +78,20 @@ tasks:
         printf 'status=%s\n' "$status" >> "$DEVPULSE_OUTPUT"
 
   - id: gateway-health
-    kind: bash
     needs: [inventory]
-    spec:
-      run: |
+    shell: |
         printf '%s\n' 'gateway GET /healthz: 200 (24 ms)'
 
   - id: orders-readiness
-    kind: bash
     needs: [gateway-health]
-    spec:
-      run: |
+    shell: |
         printf '%s\n' 'orders GET /readyz: 200; all 3 replicas ready'
 
   - id: billing-latency
-    kind: bash
     needs: [orders-readiness]
     outputs: [status]
-    spec:
-      run: |
+    register: billingLatency
+    shell: |
         latency_ms=180
         status=OK
         if ((latency_ms >= 1000)); then status=CRITICAL
@@ -123,25 +101,20 @@ tasks:
         printf 'status=%s\n' "$status" >> "$DEVPULSE_OUTPUT"
 
   - id: dns-resolution
-    kind: bash
     needs: [inventory]
-    spec:
-      run: |
+    shell: |
         printf '%s\n' 'gateway.example.test resolved to 192.0.2.10'
 
   - id: edge-tls
-    kind: bash
     needs: [dns-resolution]
-    spec:
-      run: |
+    shell: |
         printf '%s\n' 'gateway.example.test: certificate valid for another 42 days'
 
   - id: edge-errors
-    kind: bash
     needs: [edge-tls]
     outputs: [status]
-    spec:
-      run: |
+    register: edgeErrors
+    shell: |
         errors=3
         status=OK
         if ((errors >= 100)); then status=CRITICAL
@@ -151,41 +124,38 @@ tasks:
         printf 'status=%s\n' "$status" >> "$DEVPULSE_OUTPUT"
 
   - id: infrastructure-summary
-    kind: bash
     needs: [server-disk, postgres-backup, redis-evictions]
-    env:
-      SERVERS: ${needs.server-disk.outputs.status}
-      POSTGRES: ${needs.postgres-backup.outputs.status}
-      REDIS: ${needs.redis-evictions.outputs.status}
+    environment:
+      SERVERS: {{ serverDisk.outputs.status }}
+      POSTGRES: {{ postgresBackup.outputs.status }}
+      REDIS: {{ redisEvictions.outputs.status }}
     outputs: [summary]
-    spec:
-      run: |
+    register: infrastructureSummary
+    shell: |
         summary="Servers=$SERVERS PostgreSQL=$POSTGRES Redis=$REDIS"
         printf '%s\n' "$summary"
         printf 'summary=%s\n' "$summary" >> "$DEVPULSE_OUTPUT"
 
   - id: application-summary
-    kind: bash
     needs: [billing-latency, edge-errors]
-    env:
-      SERVICES: ${needs.billing-latency.outputs.status}
-      INGRESS: ${needs.edge-errors.outputs.status}
+    environment:
+      SERVICES: {{ billingLatency.outputs.status }}
+      INGRESS: {{ edgeErrors.outputs.status }}
     outputs: [summary]
-    spec:
-      run: |
+    register: applicationSummary
+    shell: |
         summary="Services=$SERVICES Ingress=$INGRESS"
         printf '%s\n' "$summary"
         printf 'summary=%s\n' "$summary" >> "$DEVPULSE_OUTPUT"
 
   - id: inspection-report
-    kind: bash
     needs: [infrastructure-summary, application-summary]
-    env:
-      INFRASTRUCTURE: ${needs.infrastructure-summary.outputs.summary}
-      APPLICATIONS: ${needs.application-summary.outputs.summary}
+    environment:
+      INFRASTRUCTURE: {{ infrastructureSummary.outputs.summary }}
+      APPLICATIONS: {{ applicationSummary.outputs.summary }}
     outputs: [severity, warnings, critical]
-    spec:
-      run: |
+    register: inspectionReport
+    shell: |
         warnings=0
         critical=0
         read -r -a domains <<< "$INFRASTRUCTURE $APPLICATIONS"
@@ -206,13 +176,11 @@ tasks:
         printf 'severity=%s\nwarnings=%s\ncritical=%s\n' "$severity" "$warnings" "$critical" >> "$DEVPULSE_OUTPUT"
 
   - id: inspection-gate
-    kind: bash
     needs: [inspection-report]
-    env:
-      SEVERITY: ${needs.inspection-report.outputs.severity}
-      WARNINGS: ${needs.inspection-report.outputs.warnings}
-      CRITICAL: ${needs.inspection-report.outputs.critical}
-    spec:
-      run: |
+    environment:
+      SEVERITY: {{ inspectionReport.outputs.severity }}
+      WARNINGS: {{ inspectionReport.outputs.warnings }}
+      CRITICAL: {{ inspectionReport.outputs.critical }}
+    shell: |
         printf 'Inspection closed: %s (%s warnings, %s critical findings).\n' "$SEVERITY" "$WARNINGS" "$CRITICAL"
         if [[ "$SEVERITY" == CRITICAL ]]; then exit 1; fi

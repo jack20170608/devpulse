@@ -1,10 +1,7 @@
 package io.github.devpulse.execution;
 
-import io.github.devpulse.bash.BashResult;
 import io.github.devpulse.bash.BashShell;
-import io.github.devpulse.bash.BashTaskAdapter;
 import io.github.devpulse.storage.RunStore;
-import io.github.devpulse.storage.model.TaskResult;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Path;
@@ -27,7 +24,7 @@ public final class RunService {
     /** A finished run: the id it was recorded under, and the result the caller classifies. */
     public record Outcome(String runId, WorkflowRun.Result result) {}
 
-    public record Reuse(String parentRunId, Map<String, BashResult> results) {
+    public record Reuse(String parentRunId, Map<String, TaskResult> results) {
         public static final Reuse NONE = new Reuse(null, Map.of());
 
         public Reuse {
@@ -69,7 +66,8 @@ public final class RunService {
         Objects.requireNonNull(store, "store");
         Objects.requireNonNull(reuse, "reuse");
 
-        var fingerprints = TaskFingerprints.of(plan.tasks(), plan.daemonOptions());
+        var fingerprints =
+                TaskFingerprints.of(plan.tasks(), plan.daemonOptions(), plan.vars());
         try (var history =
                 new RunHistory(directory, runs, store)
                         .begin(
@@ -96,9 +94,9 @@ public final class RunService {
                 }
                 throw failure;
             }
-            var adapter = new BashTaskAdapter(shell, directory, console, history);
+            var runtime = new TaskRuntime(shell, directory, console, history, plan.vars());
             var run =
-                    new WorkflowRun(plan.workflow(adapter, reuse.results()), history, concurrency);
+                    new WorkflowRun(plan.workflow(runtime, reuse.results()), history, concurrency);
             var hook = Thread.ofPlatform().unstarted(run::cancel);
             Runtime.getRuntime().addShutdownHook(hook);
             try {
@@ -134,9 +132,9 @@ public final class RunService {
         var nodes = new LinkedHashMap<String, PlanManifest.Node>();
         for (var task : plan.tasks()) {
             nodes.put(
-                    task.name(),
+                    task.id(),
                     new PlanManifest.Node(
-                            task.name(), fingerprints.get(task.name()), task.needs()));
+                            task.id(), fingerprints.get(task.id()), task.needs()));
         }
         return new PlanManifest(
                 target,
@@ -168,7 +166,7 @@ public final class RunService {
             try {
                 history.store()
                         .recordResult(
-                                new TaskResult(
+                                new io.github.devpulse.storage.model.TaskResult(
                                         history.workspaceId(),
                                         task.name(),
                                         fingerprint,

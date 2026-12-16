@@ -20,7 +20,7 @@ class RunSnapshotApiTest {
     void reservationFreezesResolvedWorkflowAndContent(@TempDir Path directory) throws Exception {
         var workflows = Files.createDirectory(directory.resolve(".workflow"));
         var file = workflows.resolve("check.yaml");
-        var original = "tasks:\n  - id: check\n    spec:\n      run: 'echo original > marker'\n";
+        var original = "tasks:\n  - id: check\n    shell: 'echo original > marker'\n";
         Files.writeString(file, original);
         var context =
                 ServerContext.open(AppConfig.embedded(directory.resolve("server.json"), directory));

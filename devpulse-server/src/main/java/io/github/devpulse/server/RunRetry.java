@@ -1,12 +1,12 @@
 package io.github.devpulse.server;
 
-import io.github.devpulse.bash.BashResult;
 import io.github.devpulse.execution.PlanManifest;
 import io.github.devpulse.execution.PulsePlan;
 import io.github.devpulse.execution.RetryPlan;
 import io.github.devpulse.execution.RunHistory;
 import io.github.devpulse.execution.RunService;
 import io.github.devpulse.execution.TaskFingerprints;
+import io.github.devpulse.execution.TaskResult;
 import io.github.devpulse.server.http.ApiException;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -37,14 +37,14 @@ final class RunRetry {
         var needs = new LinkedHashMap<String, List<String>>();
         var daemons = new LinkedHashSet<String>();
         for (var task : current.tasks()) {
-            needs.put(task.name(), task.needs());
-            if (task.daemon() != null) {
-                daemons.add(task.name());
+            needs.put(task.id(), task.needs());
+            if (task.isDaemon()) {
+                daemons.add(task.id());
             }
-            var previous = tasks.get(task.name());
+            var previous = tasks.get(task.id());
             if (previous != null) {
                 states.put(
-                        task.name(),
+                        task.id(),
                         previous.outputs().keySet().containsAll(task.outputs())
                                 ? previous.state()
                                 : RunHistory.State.INTERRUPTED);
@@ -53,7 +53,7 @@ final class RunRetry {
         return RetryPlan.compute(
                 manifest,
                 states,
-                TaskFingerprints.of(current.tasks(), current.daemonOptions()),
+                TaskFingerprints.of(current.tasks(), current.daemonOptions(), current.vars()),
                 needs,
                 daemons,
                 fromScratch || !bash.toString().equals(manifest.bash()));
@@ -61,10 +61,12 @@ final class RunRetry {
 
     static RunService.Reuse results(RunHistory.Snapshot parent, RetryPlan decision) {
         var names = new LinkedHashSet<>(decision.reuse());
-        var reused = new LinkedHashMap<String, BashResult>();
+        var reused = new LinkedHashMap<String, TaskResult>();
         for (var task : parent.tasks()) {
             if (names.contains(task.name())) {
-                reused.put(task.name(), new BashResult(0, task.outputs()));
+                reused.put(
+                        task.name(),
+                        TaskResult.success(0, "", "", 0, task.outputs(), null));
             }
         }
         return new RunService.Reuse(parent.id(), reused);
