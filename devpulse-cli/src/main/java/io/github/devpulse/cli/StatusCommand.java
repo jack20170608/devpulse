@@ -350,10 +350,31 @@ abstract class StatusCommand implements Callable<Integer> {
                         time(task.startedAt()),
                         time(task.startedAt() == null ? null : task.finishedAt()),
                         duration(task.startedAt(), task.finishedAt(), task.state(), now));
+                if (task.action() != null) {
+                    out.println(
+                            "  "
+                                    + task.displayName()
+                                    + " / "
+                                    + task.action()
+                                    + " · "
+                                    + (task.outcome() == null ? task.state() : task.outcome()));
+                    if (task.skipped()) out.println("  Skipped: " + task.skipReason());
+                    if (task.result() != null)
+                        for (var entry : task.result().results()) {
+                            out.println(
+                                    "  Item "
+                                            + entry.item()
+                                            + ": "
+                                            + entry.outcome()
+                                            + " (attempts: "
+                                            + entry.attempts()
+                                            + ")");
+                        }
+                }
                 if (task.error() != null) {
                     out.println("  " + task.error());
                 }
-                if (task.attempts() > 1) {
+                if (task.action() != null || task.attempts() > 1) {
                     out.println("  Attempts: " + task.attempts());
                 }
                 task.outputs()

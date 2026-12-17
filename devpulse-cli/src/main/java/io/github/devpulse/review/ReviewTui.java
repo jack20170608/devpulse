@@ -21,8 +21,8 @@ import dev.tamboui.widgets.block.Borders;
 import dev.tamboui.widgets.list.ListState;
 import dev.tamboui.widgets.list.ListWidget;
 import dev.tamboui.widgets.paragraph.Paragraph;
-import io.github.devpulse.execution.PulseConfiguration;
-import io.github.devpulse.execution.PulsePlan;
+import io.github.devpulse.execution.workflow.WorkflowConfiguration;
+import io.github.devpulse.execution.workflow.WorkflowPlan;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -33,8 +33,8 @@ import org.jline.terminal.TerminalBuilder;
 public final class ReviewTui {
     private static final Style ACCENT = Style.create().cyan().bold();
     private final String target;
-    private final PulseConfiguration configuration;
-    private final PulsePlan plan;
+    private final WorkflowConfiguration configuration;
+    private final WorkflowPlan plan;
     private final int jobs;
     private final String source;
     private final ListState selection = new ListState();
@@ -48,8 +48,8 @@ public final class ReviewTui {
 
     private ReviewTui(
             String target,
-            PulseConfiguration configuration,
-            PulsePlan plan,
+            WorkflowConfiguration configuration,
+            WorkflowPlan plan,
             int jobs,
             String source) {
         this.target = target;
@@ -63,15 +63,14 @@ public final class ReviewTui {
         for (var index = 0; index < plan.tasks().size(); index++) {
             var task = plan.tasks().get(index);
             taskLabels[index] =
-                    "%2d  L%d  %s"
-                            .formatted(index + 1, dag.depth(task.name()), display(task.name()));
+                    "%2d  L%d  %s".formatted(index + 1, dag.depth(task.id()), display(task.id()));
         }
     }
 
     public static boolean show(
             String target,
-            PulseConfiguration configuration,
-            PulsePlan plan,
+            WorkflowConfiguration configuration,
+            WorkflowPlan plan,
             int jobs,
             String source)
             throws IOException, InterruptedException {
@@ -154,7 +153,7 @@ public final class ReviewTui {
         }
         if (!previous.equals(selection.selected())) {
             scroll = 0;
-            dag.select(plan.tasks().get(selection.selected()).name());
+            dag.select(plan.tasks().get(selection.selected()).id());
         }
         return true;
     }
@@ -221,7 +220,7 @@ public final class ReviewTui {
         }
 
         var task = plan.tasks().get(selection.selected());
-        var detailsBlock = block("Task: " + display(task.name()));
+        var detailsBlock = block("Task: " + display(task.id()));
         var area = detailsBlock.inner(columns.get(1));
         var details = new ArrayList<Line>();
         details.add(Line.styled("Prerequisites (success / daemon readiness):", ACCENT));
@@ -232,30 +231,27 @@ public final class ReviewTui {
                     .forEach(name ->
                             details.add(
                                     Line.from(
-                                            "  "
-                                                    + display(name)
-                                                    + " --> "
-                                                    + display(task.name()))));
+                                            "  " + display(name) + " --> " + display(task.id()))));
         }
         details.add(Line.empty());
         details.add(Line.styled("Unlocks (within this plan):", ACCENT));
         var dependents =
-                plan.tasks().stream().filter(next -> next.needs().contains(task.name())).toList();
+                plan.tasks().stream().filter(next -> next.needs().contains(task.id())).toList();
         if (dependents.isEmpty()) {
             details.add(Line.from("  (none / final task)"));
         } else {
             dependents.forEach(next ->
                     details.add(
-                            Line.from(
-                                    "  " + display(task.name()) + " --> " + display(next.name()))));
+                            Line.from("  " + display(task.id()) + " --> " + display(next.id()))));
         }
         details.add(Line.empty());
-        details.add(Line.styled("Command / Bash:", ACCENT));
-        display(task.command()).lines().forEach(line -> details.add(Line.from(line)));
-        if (task.daemon() != null) {
+        details.add(
+                Line.styled(display(task.name().source()) + " / " + task.action().key(), ACCENT));
+        display(TaskDetails.source(task)).lines().forEach(line -> details.add(Line.from(line)));
+        if (task.action() instanceof io.github.devpulse.execution.workflow.TaskAction.Daemon) {
             details.add(Line.empty());
             details.add(Line.styled("Daemon lifecycle:", ACCENT));
-            TaskDetails.daemonDetails(task, plan.daemonOptions().get(task.name()))
+            TaskDetails.daemonDetails(task)
                     .forEach(value ->
                             display(value).lines().forEach(line -> details.add(Line.from(line))));
         }

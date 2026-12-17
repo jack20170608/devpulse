@@ -10,6 +10,8 @@
 
 ## 中文
 
+> 本文的 `kind` / `spec` 决策和 YAML 示例仅作历史记录。现行格式见[工作流语言](workflow-language.md)。
+
 ### 1. 决定台账
 
 | # | 决定 | 理由 |
@@ -169,6 +171,8 @@ devpulse-dist          发行
 **不做**：运行期热插拔插件（与将来的 native 冲突）、远程执行、多用户权限、容器隔离。
 
 ## English
+
+> The `kind` / `spec` decision and YAML examples are historical. See the [workflow language](workflow-language.md) for the current format.
 
 Since this architecture discussion, the Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli) and is no longer a devpulse Maven module.
 

@@ -1,5 +1,6 @@
 package io.github.devpulse.execution.workflow;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -38,10 +39,12 @@ public record TaskResult(
         results = List.copyOf(results);
     }
 
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     public boolean failed() {
         return outcome == TaskOutcome.FAILED;
     }
 
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     public boolean skipped() {
         return outcome == TaskOutcome.SKIPPED;
     }

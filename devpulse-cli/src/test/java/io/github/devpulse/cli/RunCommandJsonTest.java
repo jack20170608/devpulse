@@ -61,12 +61,10 @@ class RunCommandJsonTest {
                 """
                 tasks:
                   - id: build
-                    spec:
-                      run: 'true'
+                    shell: 'true'
                   - id: test
                     needs: [build]
-                    spec:
-                      run: 'true'
+                    shell: 'true'
                 """);
         var result = execute("dev", "--dry-run", "--format", "json");
 
@@ -89,8 +87,7 @@ class RunCommandJsonTest {
                 """
                 tasks:
                   - id: server
-                    kind: bash
-                    spec:
+                    daemon:
                       run: 'true'
                       ready:
                         cmd: 'true'
@@ -113,7 +110,7 @@ class RunCommandJsonTest {
 
     @Test
     void keepsTextOutputForDryRun() throws IOException {
-        write("check", "tasks:\n  - id: check\n    spec:\n      run: 'true'\n");
+        write("check", "tasks:\n  - id: check\n    shell: 'true'\n");
         var result = execute("check", "--dry-run");
 
         assertThat(result.exitCode()).isEqualTo(ExitCodes.OK);
@@ -123,7 +120,7 @@ class RunCommandJsonTest {
 
     @Test
     void classifiesAnInvalidConfiguration() throws IOException {
-        write("check", "tasks:\n  - id: check\n    spec:\n      run: 'true'\nextra: 1\n");
+        write("check", "tasks:\n  - id: check\n    shell: 'true'\nextra: 1\n");
         var result = execute("check", "--dry-run", "--format", "json");
 
         assertThat(result.exitCode()).isEqualTo(ExitCodes.CONFIG_INVALID);
@@ -153,12 +150,10 @@ class RunCommandJsonTest {
                 tasks:
                   - id: a
                     needs: [b]
-                    spec:
-                      run: 'true'
+                    shell: 'true'
                   - id: b
                     needs: [a]
-                    spec:
-                      run: 'true'
+                    shell: 'true'
                 """);
         var result = execute("check", "--dry-run", "--format", "json");
 
@@ -209,7 +204,7 @@ class RunCommandJsonTest {
 
     @Test
     void keepsTextErrorsOnStderr() throws IOException {
-        write("check", "tasks:\n  - id: check\n    spec:\n      run: 'true'\nextra: 1\n");
+        write("check", "tasks:\n  - id: check\n    shell: 'true'\nextra: 1\n");
         var result = execute("check", "--dry-run");
 
         assertThat(result.exitCode()).isEqualTo(ExitCodes.CONFIG_INVALID);

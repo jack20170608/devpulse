@@ -53,7 +53,7 @@ public interface RunStore extends AutoCloseable {
     /** One run's tasks in their recorded order. */
     List<TaskRecord> tasks(String runId) throws IOException;
 
-    /** Tasks of several runs, grouped by run id and ordered within each run. */
+    /** List-view tasks without result JSON, grouped by run id and ordered within each run. */
     Map<String, List<TaskRecord>> tasks(List<String> runIds) throws IOException;
 
     /** The reuse index lookup: a finished result for this exact node in this workspace. */

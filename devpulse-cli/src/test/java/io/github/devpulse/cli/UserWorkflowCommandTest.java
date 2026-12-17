@@ -48,8 +48,7 @@ class UserWorkflowCommandTest {
                     .isZero();
             Files.writeString(
                     file,
-                    "tasks:\n  - id: check\n    spec:\n"
-                            + "      run: 'cat workspace-marker.txt > location.txt'\n");
+                    "tasks:\n  - id: check\n    shell: 'cat workspace-marker.txt > location.txt'\n");
 
             var review = command(new WorkflowCommand());
             assertThat(

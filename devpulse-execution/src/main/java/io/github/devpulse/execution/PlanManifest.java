@@ -26,7 +26,16 @@ public record PlanManifest(
         WorkflowRef workflow) {
 
     /** One node's execution-relevant definition, fingerprinted. */
-    public record Node(String name, String fingerprint, List<String> needs) {
+    public record Node(
+            String name,
+            String fingerprint,
+            List<String> needs,
+            String action,
+            String displayName) {
+        public Node(String name, String fingerprint, List<String> needs) {
+            this(name, fingerprint, needs, null, null);
+        }
+
         public Node {
             needs = List.copyOf(needs);
         }

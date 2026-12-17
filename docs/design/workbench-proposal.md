@@ -6,6 +6,8 @@
 
 ## 中文
 
+> 本提案中的 `kind` / `spec` 示例及实现状态描述反映提案写作时的情况，不是现行语法。请使用[工作流语言](workflow-language.md)中的格式。
+
 本文面向后续实施者，说明要做什么、不做什么、按什么顺序做，以及每一步如何判断完成。用户背景与痛点见[个人工作台：痛点与产品方向](personal-workbench.md)；现有任务执行器的定位见[产品定位与竞品分析](positioning.md)。
 
 文中的 YAML 语法、字段名和接口名都是**示意草案**，实施时可以调整；第 4 节的决定和第 11 节的守则是**方向约束**，调整前需要与产品负责人确认。
@@ -312,6 +314,8 @@ tasks:
 - 独立 [Jira CLI](https://github.com/jack20170608/jira-cli) 是否收敛为接口描述。
 
 ## English
+
+> The `kind` / `spec` examples and implementation status describe the system at the time of this proposal, not the current syntax. Use the [workflow language](workflow-language.md) instead.
 
 This document is for future implementers. It explains what to build, what not to build, in what order, and how to tell each step is done. For the user's background and problems, see [personal workbench: problems and product direction](personal-workbench.md); for the positioning of the existing task runner, see [positioning and competitive landscape](positioning.md).
 

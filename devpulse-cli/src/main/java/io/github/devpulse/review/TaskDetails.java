@@ -1,20 +1,30 @@
 package io.github.devpulse.review;
 
-import io.github.devpulse.bash.BashTaskDefinition;
-import io.github.devpulse.core.dag.DaemonOptions;
+import io.github.devpulse.execution.workflow.TaskAction;
+import io.github.devpulse.execution.workflow.TaskDefinition;
 import java.util.List;
 
 public final class TaskDetails {
     private TaskDetails() {}
 
-    public static List<String> daemonDetails(BashTaskDefinition task, DaemonOptions options) {
-        var daemon = task.daemon();
-        if (daemon == null) {
+    public static String source(TaskDefinition task) {
+        return switch (task.action()) {
+            case TaskAction.Shell shell -> shell.script().source();
+            case TaskAction.Daemon daemon -> daemon.run().source();
+            case TaskAction.Debug debug -> debug.message().source();
+            case TaskAction.Fail fail -> fail.message().source();
+            case TaskAction.Assert assertion -> assertion.that().source();
+        };
+    }
+
+    public static List<String> daemonDetails(TaskDefinition task) {
+        if (!(task.action() instanceof TaskAction.Daemon daemon)) {
             return List.of();
         }
+        var options = daemon.options();
         return List.of(
                 "Type: daemon; needs waits for readiness",
-                "Readiness / Bash: " + daemon.readyCommand(),
+                "Readiness / Bash: " + daemon.ready().source(),
                 "Readiness timeout: "
                         + options.readyTimeout()
                         + "; interval: "
@@ -23,9 +33,9 @@ public final class TaskDetails {
                         + options.checkTimeout(),
                 "Lifecycle: user-managed; no automatic stop",
                 "Stop / Bash: "
-                        + (daemon.stopCommand() == null
+                        + (daemon.stop() == null
                                 ? "(terminate owned process tree)"
-                                : daemon.stopCommand()),
+                                : daemon.stop().source()),
                 "Stop timeout: " + daemon.stopTimeout());
     }
 }

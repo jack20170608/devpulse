@@ -65,7 +65,7 @@ class RemoteRunCommandTest {
                 """
                 tasks:
                   - id: service
-                    spec:
+                    daemon:
                       run: "while :; do :; done"
                       ready:
                         cmd: "false"
@@ -128,7 +128,7 @@ class RemoteRunCommandTest {
         var workflows = Files.createDirectory(directory.resolve(".workflow"));
         Files.writeString(
                 workflows.resolve("dev.yaml"),
-                "tasks:\n  - id: build\n    spec:\n      run: '" + command + "'\n");
+                "tasks:\n  - id: build\n    shell: '" + command + "'\n");
     }
 
     private static ServerContext context(Path directory) throws Exception {

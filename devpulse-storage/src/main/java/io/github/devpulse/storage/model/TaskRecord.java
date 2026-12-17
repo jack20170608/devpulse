@@ -38,8 +38,54 @@ public record TaskRecord(
         String reusedFrom,
         Integer attempts,
         String inputDigest,
+        String action,
+        String displayName,
+        String outcome,
+        String skipReason,
+        String resultJson,
         List<String> needs) {
     public TaskRecord {
         needs = List.copyOf(needs);
+    }
+
+    public TaskRecord(
+            String runId,
+            String name,
+            String taskId,
+            int seq,
+            String fingerprint,
+            String state,
+            Integer exitCode,
+            String error,
+            String errorKind,
+            Instant startedAt,
+            Instant finishedAt,
+            String logPath,
+            String reusedFrom,
+            Integer attempts,
+            String inputDigest,
+            List<String> needs) {
+        this(
+                runId,
+                name,
+                taskId,
+                seq,
+                fingerprint,
+                state,
+                exitCode,
+                error,
+                errorKind,
+                startedAt,
+                finishedAt,
+                logPath,
+                reusedFrom,
+                attempts,
+                inputDigest,
+                null,
+                null,
+                null,
+                null,
+                null,
+                needs);
     }
 }

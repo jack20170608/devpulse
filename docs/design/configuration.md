@@ -13,7 +13,7 @@
 
 | 配置 | 形式 | 位置 | 读取方 |
 |---|---|---|---|
-| 任务定义 | YAML | 工作区 `.workflow/<id>.yaml` | `PulseConfiguration` |
+| 任务定义 | YAML | 工作区 `.workflow/<id>.yaml` | `WorkflowConfiguration` |
 | Jira 连接（[独立项目](https://github.com/jack20170608/jira-cli)） | HOCON | `--config` / `./.jira/` / `~/.jira/` | Jira CLI |
 | 服务端参数 | HOCON | `./.devpulse/server.conf` / `~/.devpulse/server.conf` / `-c` | `ServerCommand` |
 | 日志 | XML | classpath `logback.xml` | logback |
@@ -65,17 +65,13 @@ name: 构建流水线          # 可选，仅用于展示；缺省等于文件 s
 
 tasks:
   - id: compile
-    kind: bash
-    spec:
-      run: |
-        pnpm install
-        pnpm build
+    shell: |
+      pnpm install
+      pnpm build
 
   - id: test
-    kind: bash
     needs: [compile]
-    spec:
-      run: pnpm test
+    shell: pnpm test
 ```
 
 | 字段 | 必需 | 说明 |
@@ -83,9 +79,9 @@ tasks:
 | `name` | 否 | 展示名；**不参与寻址**，id 永远是文件 stem |
 | `tasks` | 是 | 非空列表 |
 | `tasks[].id` | 是 | 文件内唯一；`^[a-z][a-z0-9_-]*$` |
-| `tasks[].kind` | 是 | 执行器种类；首版只有 `bash`，未知 kind 报错 |
+| `vars`、`tasks[].vars` | 否 | 工作流及任务局部变量 |
 | `tasks[].needs` | 否 | 依赖的任务 id；缺省无依赖 |
-| `tasks[].spec` | 是 | 该 kind 的私有数据 |
+| 动作字段 | 是 | `shell`、`daemon`、`debug`、`assert`、`fail` 五选一，详见[语言规范](workflow-language.md) |
 
 **校验规则**（服务端在提交阶段执行，失败不产生 run 记录）：
 
@@ -97,31 +93,20 @@ tasks:
 
 ### 5. 组合（阶段 2）
 
-复用（"所有流水线先跑 lint"）用任务类型表达，不做全局注册表：
-
-```yaml
-  - id: lint
-    kind: workflow
-    spec:
-      file: lint.yaml      # 相对当前文件解析
-```
-
-路径相对**引用方文件**解析；循环引用在提交阶段检测；被引用文件走同一套校验。
-
-首版**不实现** `kind: workflow`，遇到时明确报"暂不支持"，不静默跳过。
+跨文件复用仍是提案。当前版本不支持嵌套工作流，旧提案中的 `kind: workflow` 和 `spec.file` 会被静态校验拒绝。
 
 ### 6. 命令面
 
 | 命令 | 参数 | 行为 |
 |---|---|---|
-| `devpulse run build` | workflow id | 找 `.workflow/build.yaml` |
-| `devpulse run .workflow/build.yaml` | 路径 | 直接使用该文件 |
-| `devpulse run` | 无 | 列出 `.workflow/` 下可用 workflow，退出码 2 |
-| `devpulse review build` | 同 `run` | 只解析建图、不执行 |
-| `devpulse init build` | workflow id | 生成 `.workflow/build.yaml` 模板 |
+| `devpulse run start build` | workflow id | 按名称提交工作流 |
+| `devpulse run start .workflow/build.yaml` | 路径 | 直接使用该文件 |
+| `devpulse workflow list` | 无 | 列出可用工作流 |
+| `devpulse workflow validate build` | workflow id | 只解析建图、不执行 |
+| `devpulse workflow create build` | workflow id | 生成 `.workflow/build.yaml` 模板 |
 | `devpulse server start -c ./dev.conf` | 配置文件路径 | 使用该配置启动 |
 
-寻址规则：参数含路径分隔符或以 `.yaml` 结尾 → 按路径处理；否则按 id 在 `.workflow/` 下查找。两者都找不到时报错并列出候选。
+按名称自动查找时先查项目 `.workflow/`，再查个人 `~/.devpulse/workflows/`；可用 `--source project` 或 `--source user` 限定来源，也可直接指定文件路径。
 
 `.devpulse.yaml` 不再被读取；`run` 不再有 target 概念。
 
@@ -218,14 +203,14 @@ POST /api/runs
 
 | 位置 | 改动 |
 |---|---|
-| `PulseConfiguration` | 解析单 workflow 文件；顶层校验 |
-| `PulsePlan` | 去掉 target 解析，计划即整个文件 |
+| `WorkflowConfiguration` | 解析单 workflow 文件；顶层校验 |
+| `WorkflowPlan` | 去掉 target 解析，计划即整个文件 |
 | `RunCommand` / `ReviewCommand` | 参数 `[TARGET]` → `[WORKFLOW]`；寻址规则 |
 | `InitCommand` | 生成 `.workflow/<id>.yaml` |
 | `ServerCommand` | 增加 `-c/--config`；端口/目录默认值来自配置 |
 | `DoctorCommand` | 增加"生效配置 + 来源"一节 |
 | `ServerContext` | 直接使用启动时解析的 `AppConfig` |
-| 测试 | `PulseConfigurationTest`、`RunCommandJsonTest`、`ReviewCommandJsonTest`、`RunDetailEndToEndTest` |
+| 测试 | `WorkflowFileTest`、`RunCommandJsonTest`、`ReviewCommandJsonTest`、`RunDetailEndToEndTest` |
 | 文档 | `devpulse-cli/README.md`、`pulse-commands.md`、各 architecture 文档、`product-shape.md`、`CLAUDE.md`、copilot 指令 |
 | 示例与脚本 | `run.sh` 示例、`native.sh` 冒烟用例 |
 
@@ -301,14 +286,28 @@ Inputs are `workflows/` and `.devpulse/server.conf`; `.devpulse/server.json` is 
 
 The file name is the identifier: `.workflow/build.yaml` has id `build`.
 
+```yaml
+name: Build pipeline
+
+tasks:
+  - id: compile
+    shell: |
+      pnpm install
+      pnpm build
+
+  - id: test
+    needs: [compile]
+    shell: pnpm test
+```
+
 | Field | Required | Meaning |
 |---|---|---|
 | `name` | no | display name only; never used for addressing |
 | `tasks` | yes | non-empty list |
 | `tasks[].id` | yes | unique in the file, `^[a-z][a-z0-9_-]*$` |
-| `tasks[].kind` | yes | executor kind; only `bash` at first |
+| `vars`, `tasks[].vars` | no | workflow and task-local variables |
 | `tasks[].needs` | no | dependency ids |
-| `tasks[].spec` | yes | private data for that kind |
+| Action field | yes | exactly one of `shell`, `daemon`, `debug`, `assert`, `fail`; see the [language specification](workflow-language.md) |
 
 Validation runs on the server at submission time, before any run record exists: a single YAML document, unknown top-level fields rejected, duplicate ids, dangling `needs` and cycles reported with location, empty files rejected.
 
@@ -316,29 +315,22 @@ One file is one DAG. Cross-file dependencies do not exist.
 
 ### 5. Composition (phase 2)
 
-Reuse is expressed as a task kind rather than a global registry:
-
-```yaml
-  - id: lint
-    kind: workflow
-    spec:
-      file: lint.yaml      # resolved relative to the referencing file
-```
-
-Paths resolve relative to the referencing file, cycles are detected at submission time, and referenced files follow the same rules. The first version rejects `kind: workflow` explicitly.
+Cross-file reuse remains a proposal. Nested workflows are not supported; validation rejects the old proposal's `kind: workflow` and `spec.file`.
 
 ### 6. Command surface
 
 | Command | Argument | Behaviour |
 |---|---|---|
-| `devpulse run build` | workflow id | finds `.workflow/build.yaml` |
-| `devpulse run .workflow/build.yaml` | path | uses that file |
-| `devpulse run` | none | lists workflows, exits 2 |
-| `devpulse review build` | as `run` | plans without executing |
-| `devpulse init build` | workflow id | writes a template |
+| `devpulse run start build` | workflow id | submits the workflow by name |
+| `devpulse run start .workflow/build.yaml` | path | uses that file |
+| `devpulse workflow list` | none | lists available workflows |
+| `devpulse workflow validate build` | workflow id | plans without executing |
+| `devpulse workflow create build` | workflow id | writes a `.workflow/build.yaml` template |
 | `devpulse server start -c ./dev.conf` | config path | starts with that configuration |
 
-An argument containing a path separator or ending in `.yaml` is a path; otherwise it is an id under `.workflow/`. A miss reports the candidates. `.devpulse.yaml` is no longer read, and `run` loses the target concept.
+Automatic name lookup checks the project's `.workflow/` before the user's `~/.devpulse/workflows/`. Choose `--source project` or `--source user` to restrict lookup, or pass a file path directly.
+
+`.devpulse.yaml` is no longer read, and `run` loses the target concept.
 
 ### 7. Application configuration
 
@@ -414,7 +406,7 @@ Tests keep `logback-test.xml` on the test classpath only.
 
 ### 12. Migration
 
-`PulseConfiguration` parses a single workflow; `PulsePlan` drops target resolution; `RunCommand` and `ReviewCommand` take `[WORKFLOW]`; `InitCommand` writes `.workflow/<id>.yaml`; `ServerCommand` gains `-c/--config`; `DoctorCommand` gains the effective-configuration section; tests and guides follow.
+`WorkflowConfiguration` parses a single workflow; `WorkflowPlan` drops target resolution; `RunCommand` and `ReviewCommand` take `[WORKFLOW]`; `InitCommand` writes `.workflow/<id>.yaml`; `ServerCommand` gains `-c/--config`; `DoctorCommand` gains the effective-configuration section; tests and guides follow.
 
 ### 13. Run record schema change
 

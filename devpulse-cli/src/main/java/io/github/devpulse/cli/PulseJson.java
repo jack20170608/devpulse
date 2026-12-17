@@ -4,7 +4,9 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import io.github.devpulse.execution.PulsePlan;
+import io.github.devpulse.execution.workflow.TaskAction;
+import io.github.devpulse.execution.workflow.WorkflowPlan;
+import io.github.devpulse.review.TaskDetails;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +30,7 @@ final class PulseJson {
             Path file,
             String source,
             int parallelism,
-            PulsePlan plan) {
+            WorkflowPlan plan) {
         var root = base("plan", true);
         root.addProperty("target", target);
         root.addProperty("directory", normalized(directory));
@@ -39,24 +41,29 @@ final class PulseJson {
         var tasks = new JsonArray();
         for (var task : plan.tasks()) {
             var item = new JsonObject();
-            item.addProperty("name", task.name());
-            item.addProperty("command", task.command());
+            item.addProperty("id", task.id());
+            item.addProperty("name", task.name().source());
+            item.addProperty("action", task.action().key());
+            item.addProperty("source", TaskDetails.source(task));
+            if (task.action() instanceof TaskAction.Shell
+                    || task.action() instanceof TaskAction.Daemon)
+                item.addProperty("command", TaskDetails.source(task));
             var needs = new JsonArray();
             task.needs().forEach(needs::add);
             item.add("needs", needs);
-            var daemon = task.daemon();
-            item.addProperty("kind", daemon == null ? "task" : "daemon");
-            if (daemon != null) {
+            item.addProperty(
+                    "kind", task.action() instanceof TaskAction.Daemon ? "daemon" : "task");
+            if (task.action() instanceof TaskAction.Daemon daemon) {
                 var ready = new JsonObject();
-                ready.addProperty("cmd", daemon.readyCommand());
-                var options = plan.daemonOptions().get(task.name());
+                ready.addProperty("cmd", daemon.ready().source());
+                var options = daemon.options();
                 if (options != null) {
                     ready.addProperty("interval", options.checkInterval().toString());
                     ready.addProperty("timeout", options.readyTimeout().toString());
                     ready.addProperty("checkTimeout", options.checkTimeout().toString());
                 }
                 item.add("ready", ready);
-                item.addProperty("stop", daemon.stopCommand());
+                item.addProperty("stop", daemon.stop() == null ? null : daemon.stop().source());
                 item.addProperty("stopTimeout", daemon.stopTimeout().toString());
             }
             tasks.add(item);
@@ -76,6 +83,7 @@ final class PulseJson {
             int succeeded,
             int failed,
             int skipped,
+            int cancelled,
             String daemonOutcome,
             boolean ok) {
         var root = base("run", ok);
@@ -88,6 +96,7 @@ final class PulseJson {
         root.addProperty("succeeded", succeeded);
         root.addProperty("failed", failed);
         root.addProperty("skipped", skipped);
+        root.addProperty("cancelled", cancelled);
         root.addProperty("daemonOutcome", daemonOutcome);
         return GSON.toJson(root);
     }

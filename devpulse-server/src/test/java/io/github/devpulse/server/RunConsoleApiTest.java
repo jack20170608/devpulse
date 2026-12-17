@@ -26,8 +26,7 @@ class RunConsoleApiTest {
                 name: Build
                 tasks:
                   - id: build
-                    spec:
-                      run: "echo hello"
+                    shell: "echo hello"
                 """);
         var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
         try (var running = ServerBootstrap.start(ServerContext.open(settings))) {

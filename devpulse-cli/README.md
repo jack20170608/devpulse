@@ -71,6 +71,8 @@ devpulse run start "$HOME/.devpulse/workflows/morning.yaml" --detach
 
 ### 各命令使用说明
 
+旧 YAML 需手动迁移，见[配置示例](../docs/devpulse-cli/pulse-commands.md#yaml-示例)。先执行 `devpulse workflow validate NAME` 或 `devpulse run start NAME --dry-run`，不会创建运行记录。`run show RUN_ID --format json` 查看动作、跳过原因、尝试次数和循环项。升级前请查看[旧库处理](../devpulse-storage/README.md)。
+
 工作流命令与 YAML 配置见 [Workflow 命令层](../docs/devpulse-cli/pulse-commands.md)。Jira CLI 已独立迁移，详见 [jira-cli 项目](https://github.com/jack20170608/jira-cli)。
 
 [架构设计](../docs/devpulse-cli/architecture.md)
@@ -143,6 +145,8 @@ devpulse run start "$HOME/.devpulse/workflows/morning.yaml" --detach
 `POST /api/runs` accepts a workflow name and source plus a server-local execution directory; `/api/workflows` reads and edits workflow files. See the [user-level workflow directory design](../docs/design/user-workflows.md).
 
 ### Command guides
+
+Migrate older YAML manually using the [configuration example](../docs/devpulse-cli/pulse-commands.md#yaml-example). Check with `devpulse workflow validate NAME` or `devpulse run start NAME --dry-run` without creating a run. Use `run show RUN_ID --format json` to inspect actions, skip reasons, attempts, and loop items. Review [old store handling](../devpulse-storage/README.md) before upgrading.
 
 See the [workflow command layer](../docs/devpulse-cli/pulse-commands.md) for workflow commands and YAML configuration. The Jira CLI has moved to the standalone [jira-cli project](https://github.com/jack20170608/jira-cli).
 

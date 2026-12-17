@@ -21,4 +21,6 @@ public record RunSummary(
         Instant finishedAt,
         int taskCount,
         int succeeded,
-        int failed) {}
+        int failed,
+        int skipped,
+        int cancelled) {}

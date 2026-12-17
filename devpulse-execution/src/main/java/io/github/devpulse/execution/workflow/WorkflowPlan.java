@@ -20,6 +20,7 @@ public final class WorkflowPlan {
     private final List<TaskDefinition> tasks;
     private final VariableScope globals;
     private final Map<String, Set<String>> reads;
+    private final Map<String, String> fingerprints;
 
     private WorkflowPlan(
             WorkflowConfiguration config,
@@ -40,11 +41,18 @@ public final class WorkflowPlan {
             }
         }
         var inputs = new LinkedHashMap<String, Set<String>>();
+        var hashes = new LinkedHashMap<String, String>();
         for (var task : tasks) {
-            var references = new TaskReferences(task, sources.get(task.id()).toConfig(), registers);
+            var source = sources.get(task.id());
+            var references = new TaskReferences(task, source.toConfig(), registers);
             inputs.put(task.id(), references.validate(this));
+            hashes.put(
+                    task.id(),
+                    TaskFingerprints.of(
+                            source, config.vars(), task.vars(), references.variables()));
         }
         reads = Map.copyOf(inputs);
+        fingerprints = java.util.Collections.unmodifiableMap(hashes);
     }
 
     static WorkflowPlan create(WorkflowConfiguration config) {
@@ -74,6 +82,10 @@ public final class WorkflowPlan {
 
     public DagGraph graph() {
         return graph;
+    }
+
+    public Map<String, String> fingerprints() {
+        return fingerprints;
     }
 
     public List<TaskDefinition> tasks() {

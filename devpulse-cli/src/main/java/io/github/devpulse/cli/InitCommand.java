@@ -28,15 +28,11 @@ public final class InitCommand implements Callable<Integer> {
 
             tasks:
               - id: check
-                kind: bash
-                spec:
-                  run: "echo 'devpulse: replace with a workspace check'"
+                shell: "echo 'devpulse: replace with a workspace check'"
 
               - id: build
-                kind: bash
                 needs: [check]
-                spec:
-                  run: "echo 'devpulse: replace with a workspace build'"
+                shell: "echo 'devpulse: replace with a workspace build'"
             """;
 
     @Spec private CommandSpec spec;

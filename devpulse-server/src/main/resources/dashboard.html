@@ -1368,7 +1368,7 @@
     return Math.max(0, Math.round(((Number.isFinite(finished) ? finished : Date.now()) - start) / 1000));
   };
   const taskSub = task => {
-    if (task.state === "SKIPPED") return "skipped";
+    if (task.state === "SKIPPED") return task.skipReason === "DEPENDENCY_FAILED" ? "blocked" : "skipped";
     if (task.state === "PENDING") return "waiting";
     if (task.state === "READY") return "ready";
     const seconds = taskSeconds(task);
@@ -1507,7 +1507,7 @@
         const x2 = to.x, y2 = to.y + DAG.NH / 2;
         const dx = Math.max(28, (x2 - x1) / 2);
         const classes = ["dag-edge"];
-        if (task.state === "SKIPPED") classes.push("blocked");
+        if (task.skipReason === "DEPENDENCY_FAILED") classes.push("blocked");
         if (dagState.byName.get(dep)?.state === "FAILED") classes.push("failed");
         if (dagState.crit.edges.has(dep + ">" + task.name)) classes.push("crit");
         viewport.append(svgNode("path", {
@@ -1525,7 +1525,8 @@
       group.append(svgNode("circle", {class: "ring", cx: DAG.NW - 12, cy: 12, r: 5}));
       group.append(svgNode("circle", {class: "dot", cx: 14, cy: 16, r: 3.5}));
       group.append(svgNode("text", {class: "name", x: 24, y: 20}, task.name.length > 19 ? task.name.slice(0, 18) + "…" : task.name));
-      group.append(svgNode("text", {class: "meta", x: 14, y: 39}, taskSub(task)));
+      group.append(svgNode("title", {}, [task.displayName, task.action, task.outcome, task.skipReason].filter(Boolean).join(" · ")));
+      group.append(svgNode("text", {class: "meta", x: 14, y: 39}, [task.action, taskSub(task)].filter(Boolean).join(" · ")));
       const needs = task.needs || [];
       group.append(svgNode("text", {class: "needs", x: 14, y: 53}, needs.length ? "needs " + needs[0] + (needs.length > 1 ? " +" + (needs.length - 1) : "") : "root"));
       bindTaskSelection(group, task.name);
@@ -1576,7 +1577,7 @@
       const task = dagState?.byName.get(node.dataset.name);
       if (!task) continue;
       const dim = dagFilter === "problems"
-        ? !["FAILED", "SKIPPED", "INTERRUPTED"].includes(task.state)
+        ? !["FAILED", "CANCELLED", "INTERRUPTED"].includes(task.state) && task.skipReason !== "DEPENDENCY_FAILED"
         : dagFilter === "open"
           ? !["RUNNING", "PENDING", "READY"].includes(task.state)
           : false;
@@ -1621,6 +1622,9 @@
       const dd = el("dd", value == null ? "—" : String(value), cls);
       facts.append(dd);
     };
+    if (task.displayName && task.displayName !== task.name) add("Name", task.displayName);
+    if (task.action) add("Action", task.action);
+    if (task.outcome) add("Outcome", task.outcome);
     add("Needs", (task.needs || []).length ? task.needs.join(", ") : "— (root)");
     add("Started", task.startedAt ? shortTime(task.startedAt) : "not started");
     add("Duration", taskSeconds(task) == null ? "—" : formatSeconds(taskSeconds(task)));
@@ -1630,7 +1634,11 @@
     if (outputs.length) add("Outputs", outputs.map(([key, value]) => key + " = " + value).join("; "));
     if (task.error) add("Error", task.error, "dag-error");
     if (task.daemonError) add("Daemon", task.daemonError, "dag-error");
-    if (task.state === "SKIPPED") add("Skipped", "a dependency did not succeed");
+    if (task.skipReason) add("Skipped", task.skipReason);
+    for (const [index, item] of (task.result?.results || []).entries()) {
+      add(`Item ${index + 1}`, `${JSON.stringify(item.item ?? null)} · ${item.outcome} · ${item.attempts} attempts`
+        + (item.skipReason ? ` · ${item.skipReason}` : "") + (item.rc == null ? "" : ` · exit ${item.rc}`));
+    }
   }
 
   function bindTaskSelection(node, name) {
@@ -1699,9 +1707,10 @@
       if (hiddenWorkspaces.delete(run.workspace)) saveWorkspaces();
       openWorkspace(run.workspace, "workflows");
     };
-    const counts = {done: 0, running: 0, failed: 0, skipped: 0, pending: 0};
+    const counts = {done: 0, running: 0, failed: 0, skipped: 0, pending: 0, cancelled: 0};
     for (const task of tasks) {
-      if (task.state === "SUCCESS" || task.state === "CANCELLED" || task.state === "INTERRUPTED") counts.done++;
+      if (task.outcome === "SUCCESS" || task.state === "SUCCESS") counts.done++;
+      else if (task.state === "CANCELLED" || task.state === "INTERRUPTED") counts.cancelled++;
       else if (task.state === "RUNNING") counts.running++;
       else if (task.state === "FAILED") counts.failed++;
       else if (task.state === "SKIPPED") counts.skipped++;
@@ -1719,6 +1728,7 @@
     addStat("Running", counts.running, "active");
     addStat("Failed", counts.failed, "failed");
     addStat("Skipped", counts.skipped, "skipped");
+    if (counts.cancelled) addStat("Cancelled / interrupted", counts.cancelled, "skipped");
     addStat("Pending", counts.pending, "pending");
     const crit = el("span", null, "dag-stat dag-crit-stat");
     crit.append(el("span", "Critical path"), el("strong", formatSeconds(dagState.crit.seconds)));
@@ -1794,7 +1804,7 @@
     const failCell = el("div", null, "dag-insight");
     failCell.append(el("h4", "Failure"));
     const failed = tasks.find(task => task.state === "FAILED" || task.state === "INTERRUPTED");
-    const skipped = tasks.filter(task => task.state === "SKIPPED");
+    const skipped = tasks.filter(task => task.skipReason === "DEPENDENCY_FAILED");
     if (failed) {
       const title = el("div", null, "dag-fail-title");
       title.append(el("strong", failed.name), el("span", [failed.exitCode != null ? "exit " + failed.exitCode : "failed", formatSeconds(taskSeconds(failed))].join(" · "), "dag-muted"));
@@ -1808,8 +1818,11 @@
 
     const slotsCell = el("div", null, "dag-insight");
     const running = tasks.filter(task => task.state === "RUNNING").length;
-    const pending = tasks.filter(task => ["PENDING", "READY"].includes(task.state));
-    const ready = pending.filter(task => (task.needs || []).every(name => byName.get(name)?.state === "SUCCESS"));
+    const pending = tasks.filter(task => task.state === "PENDING");
+    const ready = pending.filter(task => (task.needs || []).every(name => {
+      const dep = byName.get(name);
+      return dep?.outcome === "SUCCESS" || (dep?.skipped && dep.skipReason !== "DEPENDENCY_FAILED");
+    }));
     slotsCell.append(el("h4", "Slots and waiting"));
     slotsCell.append(el("p", `${running} running · ${run.parallelism ?? "?"} slots`, "dag-fail-title"));
     slotsCell.append(el("p", `${ready.length} ready · ${Math.max(0, pending.length - ready.length)} blocked · ${pending.length} pending`, "dag-muted"));
@@ -2912,7 +2925,7 @@
     for (const task of tasks) {
       const {x, y} = nodes.get(task.name);
       const node = svgNode("g", {class: "dag-node", transform: `translate(${x},${y})`});
-      node.append(svgNode("title", {}, task.name),
+      node.append(svgNode("title", {}, `${task.name} · ${task.displayName} · ${task.action}`),
         svgNode("rect", {class: "box", width: DAG.NW, height: DAG.NH, rx: 8}),
         svgNode("text", {x: DAG.NW / 2, y: DAG.NH / 2, "text-anchor": "middle", "dominant-baseline": "central"},
           task.name.length > 20 ? task.name.slice(0, 19) + "…" : task.name));

@@ -25,8 +25,7 @@ class RunCancellationTest {
                 name: Build
                 tasks:
                   - id: build
-                    spec:
-                      run: "echo started; while :; do :; done"
+                    shell: "echo started; while :; do :; done"
                 """);
         var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
         try (var running = ServerBootstrap.start(ServerContext.open(settings))) {
@@ -61,7 +60,11 @@ class RunCancellationTest {
                 Thread.sleep(100);
                 state = request(client, base + "/api/runs/" + id, null).body();
             } while (state.contains("\"state\":\"RUNNING\"") && System.nanoTime() < deadline);
-            assertThat(state).contains("\"state\":\"CANCELLED\"");
+            assertThat(state)
+                    .contains(
+                            "\"state\":\"CANCELLED\"",
+                            "\"outcome\":\"CANCELLED\"",
+                            "\"attempts\":1");
             HttpResponse<String> completion;
             do {
                 completion = request(client, base + "/api/runs/" + id + "/completion", null);

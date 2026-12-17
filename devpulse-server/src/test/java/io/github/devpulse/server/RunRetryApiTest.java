@@ -26,17 +26,20 @@ class RunRetryApiTest {
                 """
                 tasks:
                   - id: prepare
+                    register: prep
                     outputs: [version]
-                    spec:
-                      run: |
+                    failed_when: result.rc != 7
+                    shell: |
                         echo invoked >> invocations
                         echo 'version=1.2.3' >> "$DEVPULSE_OUTPUT"
+                        printf ready
+                        exit 7
                   - id: publish
                     needs: [prepare]
-                    env:
-                      VERSION: ${needs.prepare.outputs.version}
-                    spec:
-                      run: 'test -f allow && printf "%s" "$VERSION" > published'
+                    when: prep.rc == 7 and prep.stdout == 'ready'
+                    environment:
+                      VERSION: "{{ prep.outputs.version }}"
+                    shell: 'test -f allow && printf "%s" "$VERSION" > published'
                 """);
         var settings = AppConfig.embedded(workspace.resolve("server.json"), workspace);
         var context = ServerContext.open(settings);
@@ -79,6 +82,17 @@ class RunRetryApiTest {
                     .containsExactly("invoked");
             assertThat(context.store().run(child).orElseThrow().parentRunId()).isEqualTo(parent);
             assertThat(context.store().tasks(child).getFirst().reusedFrom()).isEqualTo(parent);
+            assertThat(context.store().tasks(child).getFirst().exitCode()).isEqualTo(7);
+            var task =
+                    Json.parse(request(client, base + "/" + child, null).body())
+                            .get("snapshot")
+                            .get("tasks")
+                            .get(0);
+            assertThat(task.get("action").asText()).isEqualTo("shell");
+            assertThat(task.get("outcome").asText()).isEqualTo("SUCCESS");
+            assertThat(task.get("failed").asBoolean()).isFalse();
+            assertThat(task.get("skipped").asBoolean()).isFalse();
+            assertThat(task.get("result").get("stdout").asText()).isEqualTo("ready");
         }
     }
 

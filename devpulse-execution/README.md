@@ -8,21 +8,23 @@
 
 Pulse 的执行内核：把 `.workflow/<id>.yaml` 变成可执行计划，并把一次执行完整记录下来。
 
-它不注册命令，也不做终端渲染。`pulse` CLI 与将来的 `devpulse-server` 共用这一层，这样"执行一次运行"只有一个实现。
+它不注册命令，也不做终端渲染。CLI 静态校验与服务端执行共用解析和规划；实际运行由服务端发起。
 
 ### 内容
 
 | 类型 | 职责 |
 |------|------|
-| `PulseConfiguration` / `YamlConfiguration` | 读取并校验 YAML，转换为 Typesafe Config |
-| `PulsePlan` | 解析目标、依赖闭包与图校验 |
+| `WorkflowConfiguration` / `YamlConfiguration` | 读取并校验 YAML，转换为 Typesafe Config |
+| `WorkflowPlan` | 校验任务图和祖先注册结果的可见性 |
+| `TaskRuntime` / `RunRecorder` | 在单节点内执行条件、循环和重试，记录真实结果与跳过原因 |
 | `TaskFingerprints` | 计算逐节点执行指纹 |
 | `RetryPlan` | 依据父运行与指纹计算重跑/复用集合 |
-| `RunService` | 执行一次运行：绑定 Bash 适配器、记录历史、写入复用索引 |
+| `RunService` | 执行一次运行：绑定动作、记录历史、写入复用索引 |
 
 ### 使用
 
 ```java
+var plan = WorkflowConfiguration.load(directory, file).plan();
 var outcome =
         RunService.execute(shell, directory, target, workflowRef, plan, concurrency,
                 console, id -> {}, runsDirectory, store, RunService.Reuse.NONE);
@@ -42,21 +44,23 @@ var outcome =
 
 The Pulse execution kernel: it turns `.workflow/<id>.yaml` into an executable plan and records a run completely.
 
-It registers no commands and renders nothing. The `pulse` CLI and the future `devpulse-server` share this layer, so "run once" has a single implementation.
+It registers no commands and renders nothing. CLI validation and server execution share parsing and planning; the server starts actual runs.
 
 ### Contents
 
 | Type | Responsibility |
 |------|----------------|
-| `PulseConfiguration` / `YamlConfiguration` | Read and validate YAML, converting it to Typesafe Config |
-| `PulsePlan` | Resolve the target, the dependency closure, and graph validation |
+| `WorkflowConfiguration` / `YamlConfiguration` | Read and validate YAML, converting it to Typesafe Config |
+| `WorkflowPlan` | Validate the graph and visibility of ancestor registers |
+| `TaskRuntime` / `RunRecorder` | Handle conditions, loops, and retries inside a node and record actual outcomes and skip reasons |
 | `TaskFingerprints` | Compute per-node execution fingerprints |
 | `RetryPlan` | Decide what to rerun or reuse from a parent run and its fingerprints |
-| `RunService` | Execute one run: bind the Bash adapter, record history, publish the reuse index |
+| `RunService` | Execute one run: bind actions, record history, publish the reuse index |
 
 ### Usage
 
 ```java
+var plan = WorkflowConfiguration.load(directory, file).plan();
 var outcome =
         RunService.execute(shell, directory, target, workflowRef, plan, concurrency,
                 console, id -> {}, runsDirectory, store, RunService.Reuse.NONE);

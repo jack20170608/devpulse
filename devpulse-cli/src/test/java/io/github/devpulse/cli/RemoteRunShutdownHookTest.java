@@ -21,8 +21,7 @@ class RemoteRunShutdownHookTest {
                 """
                 tasks:
                   - id: build
-                    spec:
-                      run: "echo started; while :; do :; done"
+                    shell: "echo started; while :; do :; done"
                 """);
         var context =
                 ServerContext.open(AppConfig.embedded(directory.resolve("server.json"), directory));

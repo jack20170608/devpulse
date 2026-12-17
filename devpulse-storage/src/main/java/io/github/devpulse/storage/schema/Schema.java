@@ -45,8 +45,9 @@ public final class Schema {
             if (jdbi.withHandle(Schema::isCurrent)) {
                 return;
             }
-        } catch (JdbiException ignored) {
-            // No readable schema_version yet: the full migration below creates it.
+        } catch (JdbiException | IllegalStateException exception) {
+            throw new IOException(
+                    "Cannot open the run store: " + exception.getMessage(), exception);
         }
         try {
             jdbi.useTransaction(handle -> {
@@ -156,7 +157,19 @@ public final class Schema {
                                         + "WHERE TABLE_NAME = 'SCHEMA_VERSION'")
                         .mapTo(Integer.class)
                         .one();
-        return present > 0 && currentVersion(handle) == VERSION;
+        if (present == 0 || currentVersion(handle) != VERSION) return false;
+        var columns =
+                handle.createQuery(
+                                "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = CURRENT_SCHEMA "
+                                        + "AND TABLE_NAME = 'TASK' AND COLUMN_NAME IN "
+                                        + "('ACTION', 'DISPLAY_NAME', 'OUTCOME', 'SKIP_REASON', 'RESULT_JSON')")
+                        .mapTo(Integer.class)
+                        .one();
+        if (columns != 5) {
+            throw new IllegalStateException(
+                    "Incompatible V1 task layout. Back up the store and rebuild it manually.");
+        }
+        return true;
     }
 
     public static int currentVersion(Jdbi jdbi) throws IOException {

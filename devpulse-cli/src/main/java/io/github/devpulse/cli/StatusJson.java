@@ -113,6 +113,18 @@ final class StatusJson {
         item.addProperty("name", task.name());
         item.addProperty("id", task.id());
         item.addProperty("state", task.state().name());
+        if (task.action() != null) {
+            item.addProperty("action", task.action());
+            item.addProperty("displayName", task.displayName());
+            item.addProperty("attempts", task.attempts());
+        }
+        if (task.outcome() != null) {
+            item.addProperty("outcome", task.outcome().name());
+            item.addProperty("failed", task.failed());
+            item.addProperty("skipped", task.skipped());
+            if (task.skipped()) item.addProperty("skipReason", task.skipReason().name());
+            if (task.result() != null) item.add("result", GSON.toJsonTree(task.result()));
+        }
         var needs = new JsonArray();
         task.needs().forEach(needs::add);
         item.add("needs", needs);

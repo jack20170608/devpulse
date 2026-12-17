@@ -7,6 +7,16 @@ import java.util.List;
 import java.util.Map;
 
 public sealed interface TaskAction {
+    default String key() {
+        return switch (this) {
+            case Shell ignored -> "shell";
+            case Daemon ignored -> "daemon";
+            case Debug ignored -> "debug";
+            case Assert ignored -> "assert";
+            case Fail ignored -> "fail";
+        };
+    }
+
     record Shell(
             Template script,
             Map<String, Template> environment,

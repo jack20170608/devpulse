@@ -6,7 +6,7 @@ import dev.tamboui.style.Style;
 import dev.tamboui.text.CharWidth;
 import dev.tamboui.text.GraphemeClusters;
 import dev.tamboui.widget.Widget;
-import io.github.devpulse.execution.PulsePlan;
+import io.github.devpulse.execution.workflow.WorkflowPlan;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,7 +43,7 @@ final class DagWidget implements Widget {
     private int viewportHeight;
     private boolean centerPending = true;
 
-    DagWidget(PulsePlan plan) {
+    DagWidget(WorkflowPlan plan) {
         var rows = new HashMap<Integer, Integer>();
         for (var task : plan.tasks()) {
             var depth =
@@ -55,7 +55,7 @@ final class DagWidget implements Widget {
             rows.put(depth, row + 1);
             var node =
                     new Node(
-                            task.name(),
+                            task.id(),
                             nodes.size() + 1,
                             depth,
                             depth * (NODE_WIDTH + COLUMN_GAP),

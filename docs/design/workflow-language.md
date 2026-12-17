@@ -276,14 +276,14 @@ tasks:
   - `TaskOutcome`/`TaskResult`：最小结果模型。
   - `RunRecorder`：写入 run history，记录处理后的 outcome。
 - `devpulse-storage`：修改 V1 基线，不升级旧库，由用户手动重建，不自动删除。复用 attempts，记录 outcome、跳过原因和结构化 results，从 outcome 派生 failed、skipped。
-- `devpulse-server`：`RunSnapshot`/`RunSummary` 返回 outcome、failed、skipped、attempts；日志接口不变。
-- `devpulse-cli`：`run`/`review` 使用新 parser；旧 `id/kind/spec` 明确报错。
+- `devpulse-server`：`GET /api/runs/{id}` 的 `snapshot.tasks[]` 返回 `action`、`outcome`、`failed`、`skipped`、`attempts` 和 `skipReason`；完成统计单独计取消。日志接口不变。
+- `devpulse-cli`：`workflow validate` 和 `run start` 共用解析器；保留 `id`，拒绝 `kind`、`spec`、`env`、`retry`。
 - Web 看板：DAG 节点显示 outcome；无需 block 展开、handler 阶段或 changed 标记。
 - MCP（后续）：返回 outcome/attempts 字段，不泄漏 Ansible 术语。
 
 #### 5.1 task id 与历史
 
-- 顶层任务 id 保持不变；没有 block/嵌套层级。
+- 预览时 CLI 的 `id` 是 YAML 任务标识，`name` 是展示模板。历史中 `name` 对应 YAML 的 `id`，`displayName` 是模板，`id` 是日志用的运行内标识。`needs`、`run logs` 都使用 YAML 任务标识。
 - loop item 结果保存在任务结果的 `results` 中，不单独创建任务记录。
 - 日志按任务保存；每个 attempt 和 item 的日志追加到任务日志，或按明确分隔符标注。
 - 每次尝试的 stdout、stderr 各保留最多 64 KiB 的完整 UTF-8 前缀并分别标记截断；完整内容写日志。历史保留最终结果（含实际 rc、输出与已处理的各项结果）；缺少下游所需结果时重跑，不伪造 rc。
@@ -637,14 +637,14 @@ Only a small expression language is supported:
   - `TaskOutcome`/`TaskResult`: minimal result model.
   - `RunRecorder`: writes processed outcomes to run history.
 - `devpulse-storage`: edit the V1 baseline. Users manually rebuild old stores; do not upgrade or automatically delete them. Reuse attempts, record outcome, skip reason and structured results, and derive failed and skipped from outcome.
-- `devpulse-server`: `RunSnapshot`/`RunSummary` return outcome, failed, skipped, attempts; log endpoints unchanged.
-- `devpulse-cli`: `run`/`review` use the new parser; old `id/kind/spec` errors clearly.
+- `devpulse-server`: `snapshot.tasks[]` in `GET /api/runs/{id}` reports `action`, `outcome`, `failed`, `skipped`, `attempts`, and `skipReason`. Completion counts cancellations separately. Log endpoints are unchanged.
+- `devpulse-cli`: `workflow validate` and `run start` share a parser. Keep `id`; reject `kind`, `spec`, `env`, and `retry`.
 - Web dashboard: DAG nodes show outcome; no block expansion, handler stage, or changed marker.
 - MCP (later): return outcome/attempts fields; no Ansible terminology leaks.
 
 #### 5.1 Task ids and history
 
-- Top-level task ids stay unchanged; no block/nested levels.
+- CLI previews use `id` for the YAML task identifier and `name` for the display template. In history, `name` is the YAML `id`, `displayName` is the template, and `id` is the per-run log identifier. Both `needs` and `run logs` use the YAML task identifier.
 - Loop item results live in the task result `results`; no separate task records.
 - Logs stay per task; each attempt/item appends to the task log, or is marked with an explicit separator.
 - Capture up to 64 KiB of complete UTF-8 prefixes for stdout and stderr separately per attempt, with individual truncation flags. Keep full logs. Retain final results including actual rc, outputs and processed items in history; rerun if downstream data is missing rather than fabricating rc.

@@ -519,6 +519,11 @@ public final class JdbiRunStore implements RunStore, WorkflowStore {
                 task.reusedFrom(),
                 task.attempts(),
                 task.inputDigest(),
+                task.action(),
+                task.displayName(),
+                task.outcome(),
+                task.skipReason(),
+                task.resultJson(),
                 needs);
     }
 

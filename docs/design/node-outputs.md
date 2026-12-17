@@ -1,12 +1,16 @@
 # 节点输出、引用与任务级重试 / Node outputs, references, and task-level retry
 
-**状态 / Status**：已实施 / Implemented
-
 [项目首页](../../readme.MD) | [中文](#中文) | [English](#english)
 
 ## 中文
 
-本文是[产品提案与实施计划](workbench-proposal.md)阶段 1 的详细设计。第 13 节记录了产品负责人的裁决。
+### 现行契约
+
+生产者用 `outputs: [version]` 声明键，用 `register: prep` 发布结果，再由脚本向 `$DEVPULSE_OUTPUT` 追加 `version=1.2.3`。消费者必须通过 `needs` 直接或间接依赖生产者，用 `environment: {VERSION: "{{ prep.outputs.version }}"}` 传值，在脚本中引用 `"$VERSION"`。模板不做 Bash 转义，不要把外部值直接插进 `shell`。
+
+每次尝试使用独立的输出文件。`retries` 含第一次尝试，`delay` 仅用于两次尝试之间，`timeout` 仅约束单次 shell。重复执行的副作用应由脚本保证幂等。循环的每项有独立的 `outputs`，见 `result.results`；完整示例和限制见[命令指南](../devpulse-cli/pulse-commands.md)与[工作流语言](workflow-language.md)。
+
+以下第 1–14 节是阶段 1 的历史设计，不是现行语法；`${needs.…}`、`env`、`retry` 和 `spec` 已移除。
 
 ### 1. 范围
 
@@ -190,7 +194,13 @@ tasks:
 
 ## English
 
-This is the detailed design for phase 1 of the [product proposal and implementation plan](workbench-proposal.md). Section 13 records the product owner's decisions.
+### Current contract
+
+Declare `outputs: [version]` and `register: prep` on the producer, then append `version=1.2.3` to `$DEVPULSE_OUTPUT`. Consumers must depend on the producer directly or transitively via `needs`. Pass the value with `environment: {VERSION: "{{ prep.outputs.version }}"}` and quote `"$VERSION"` in the script. Templates do not escape Bash syntax; never interpolate external values directly into `shell`.
+
+Each attempt gets a separate output file. `retries` includes the initial attempt, `delay` applies only between attempts, and `timeout` bounds one shell attempt. Make repeated side effects idempotent. Each loop item has its own `outputs` under `result.results`. See the [command guide](../devpulse-cli/pulse-commands.md) and [workflow language](workflow-language.md) for examples and limits.
+
+Sections 1–14 preserve the phase 1 design, not the current syntax. `${needs.…}`, `env`, `retry`, and `spec` have been removed.
 
 ### 1. Scope
 

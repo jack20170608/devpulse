@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
-import io.github.devpulse.bash.TaskInput;
-import io.github.devpulse.core.dag.TaskOptions;
+import io.github.devpulse.execution.workflow.TaskAction;
+import io.github.devpulse.execution.workflow.WorkflowConfiguration;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,18 +20,18 @@ import org.junit.jupiter.params.provider.MethodSource;
 /** Guards outputs, env inputs, retry and timeout: what parses, what is rejected, what reruns. */
 class TaskFieldsTest {
     private static final String SCAN =
-            "tasks:\n  - id: scan\n    outputs: [scan_id]\n    spec:\n      run: 'true'\n";
+            "tasks:\n  - id: scan\n    register: scan\n    outputs: [scan_id]\n    shell: 'true'\n";
 
     @TempDir Path directory;
 
-    private PulseConfiguration load(String yaml) throws IOException {
+    private WorkflowConfiguration load(String yaml) throws IOException {
         var file = Files.createDirectories(directory.resolve(".workflow")).resolve("flow.yaml");
         Files.writeString(file, yaml);
-        return PulseConfiguration.load(directory, file);
+        return WorkflowConfiguration.load(directory, file);
     }
 
     private static String use(String... fields) {
-        return SCAN + "  - id: use\n" + String.join("", fields) + "    spec:\n      run: 'true'\n";
+        return SCAN + "  - id: use\n" + String.join("", fields) + "    shell: 'true'\n";
     }
 
     @Test
@@ -40,23 +40,28 @@ class TaskFieldsTest {
                 load(
                         use(
                                 "    needs: [scan]\n",
-                                "    env:\n",
-                                "      SCAN_ID: ${needs.scan.outputs.scan_id}\n",
+                                "    environment:\n",
+                                "      SCAN_ID: '{{ scan.outputs.scan_id }}'\n",
                                 "      LEVEL: high\n",
                                 "      COUNT: 3\n",
-                                "    retry:\n      attempts: 3\n      delay: 2s\n",
+                                "    retries: 3\n    delay: 2s\n",
                                 "    timeout: 5m\n"));
         configuration.plan();
         var scan = configuration.tasks().get(0);
         var use = configuration.tasks().get(1);
-        assertThat(scan.outputs()).containsExactly("scan_id");
-        assertThat(scan.options()).isEqualTo(TaskOptions.DEFAULT);
-        assertThat(use.inputs())
-                .containsEntry("SCAN_ID", new TaskInput.OutputRef("scan", "scan_id"))
-                .containsEntry("LEVEL", new TaskInput.Literal("high"))
-                .containsEntry("COUNT", new TaskInput.Literal("3"));
-        assertThat(use.options())
-                .isEqualTo(new TaskOptions(3, Duration.ofSeconds(2), Duration.ofMinutes(5)));
+        var producer = (TaskAction.Shell) scan.action();
+        assertThat(producer.outputs()).containsExactly("scan_id");
+        assertThat(scan.retries()).isOne();
+        assertThat(scan.delay()).isEqualTo(Duration.ZERO);
+        assertThat(producer.timeout()).isNull();
+        var shell = (TaskAction.Shell) use.action();
+        assertThat(shell.environment().get("SCAN_ID").references())
+                .containsExactly("scan.outputs.scan_id");
+        assertThat(shell.environment().get("LEVEL").source()).isEqualTo("high");
+        assertThat(shell.environment().get("COUNT").source()).isEqualTo("3");
+        assertThat(use.retries()).isEqualTo(3);
+        assertThat(use.delay()).isEqualTo(Duration.ofSeconds(2));
+        assertThat(shell.timeout()).isEqualTo(Duration.ofMinutes(5));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -68,61 +73,69 @@ class TaskFieldsTest {
     static Stream<Arguments> invalid() {
         var needs = "    needs: [scan]\n";
         return Stream.of(
-                arguments("output key pattern", use("    outputs: [Bad]\n"), "Must match"),
+                arguments(
+                        "output key pattern", use("    outputs: [Bad]\n"), "unique names matching"),
                 arguments(
                         "output key too long",
                         use("    outputs: [" + "a".repeat(65) + "]\n"),
-                        "At most 64"),
-                arguments("duplicate output", use("    outputs: [a, a]\n"), "Duplicate output: a"),
-                arguments("reserved variable", use("    env:\n      DEVPULSE_X: 1\n"), "Reserved"),
-                arguments("variable name", use("    env:\n      1X: a\n"), "Variable name"),
-                arguments("structured value", use("    env:\n      X: [a]\n"), "scalar"),
+                        "output key too long"),
+                arguments(
+                        "duplicate output", use("    outputs: [a, a]\n"), "unique names matching"),
+                arguments(
+                        "reserved variable",
+                        use("    environment:\n      DEVPULSE_X: 1\n"),
+                        "reserved environment name"),
+                arguments(
+                        "variable name",
+                        use("    environment:\n      1X: a\n"),
+                        "Invalid or reserved environment name"),
+                arguments("structured value", use("    environment:\n      X: [a]\n"), "scalar"),
                 arguments(
                         "interpolation",
-                        use(needs, "    env:\n      X: id-${needs.scan.outputs.scan_id}\n"),
-                        "whole-value reference"),
+                        use(needs, "    environment:\n      X: id-${needs.scan.outputs.scan_id}\n"),
+                        "legacy needs reference"),
                 arguments(
                         "run parameter",
-                        use("    env:\n      X: ${params.branch}\n"),
+                        use("    environment:\n      X: ${params.branch}\n"),
                         "not supported yet"),
                 arguments(
                         "reference outside needs",
-                        use("    env:\n      X: ${needs.scan.outputs.scan_id}\n"),
-                        "scan is not listed in needs"),
+                        use("    environment:\n      X: '{{ scan.outputs.scan_id }}'\n"),
+                        "Register scan must come from an ancestor via needs"),
                 arguments(
                         "undeclared output",
-                        use(needs, "    env:\n      X: ${needs.scan.outputs.other}\n"),
-                        "scan does not declare output other"),
-                arguments("attempts range", use("    retry:\n      attempts: 11\n"), "1 to 10"),
-                arguments(
-                        "fractional attempts", use("    retry:\n      attempts: 1.5\n"), "integer"),
+                        use(needs, "    environment:\n      X: '{{ scan.outputs.other }}'\n"),
+                        "Undeclared output: scan.outputs.other"),
+                arguments("attempts range", use("    retries: 11\n"), "1 to 10"),
+                arguments("fractional attempts", use("    retries: 1.5\n"), "integer"),
                 arguments(
                         "unknown retry field",
                         use("    retry:\n      times: 2\n"),
-                        "Unknown field"),
+                        "Legacy field retry"),
                 arguments("zero timeout", use("    timeout: 0s\n"), "positive duration"),
                 arguments(
                         "outputs on a daemon",
                         SCAN
-                                + "  - id: db\n    outputs: [port]\n    spec:\n      run: 'x'\n"
+                                + "  - id: db\n    outputs: [port]\n    daemon:\n      run: 'x'\n"
                                 + "      ready:\n        cmd: 'true'\n",
-                        "Daemon tasks do not support this field."));
+                        "Unknown field: outputs"));
     }
 
     @Test
-    void fingerprintFollowsOutputsAndInputsButNotRetry() throws IOException {
+    void fingerprintFollowsOutputsInputsAndExecutionPolicy() throws IOException {
         var needs = "    needs: [scan]\n";
         var plain = fingerprint(use(needs));
-        assertThat(fingerprint(use(needs, "    retry:\n      attempts: 3\n    timeout: 1m\n")))
-                .isEqualTo(plain);
+        assertThat(fingerprint(use(needs, "    retries: 3\n"))).isNotEqualTo(plain);
+        assertThat(fingerprint(use(needs, "    timeout: 1m\n"))).isNotEqualTo(plain);
+        assertThat(fingerprint(use(needs, "    name: Display\n"))).isEqualTo(plain);
         assertThat(fingerprint(use(needs, "    outputs: [a]\n"))).isNotEqualTo(plain);
-        var literal = fingerprint(use(needs, "    env:\n      X: a\n"));
+        var literal = fingerprint(use(needs, "    environment:\n      X: a\n"));
         assertThat(literal).isNotEqualTo(plain);
-        assertThat(fingerprint(use(needs, "    env:\n      X: b\n"))).isNotEqualTo(literal);
+        assertThat(fingerprint(use(needs, "    environment:\n      X: b\n"))).isNotEqualTo(literal);
     }
 
     private String fingerprint(String yaml) throws IOException {
         var configuration = load(yaml);
-        return TaskFingerprints.of(configuration.tasks(), configuration.daemonOptions()).get("use");
+        return configuration.plan().fingerprints().get("use");
     }
 }

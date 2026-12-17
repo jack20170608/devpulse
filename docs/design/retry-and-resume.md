@@ -1,8 +1,6 @@
 # Retry 与恢复设计 / Retry and resume design
 
-**状态 / Status**：提案，未实现 / Proposal, not implemented
-
-[工作区首页](../../readme.MD)
+[中文](#中文) | [English](#english)
 
 ## 中文
 
@@ -11,6 +9,9 @@
 实际重试创建新运行，保留父运行关系和复用节点的输出；日志不会复制。父运行仍在运行，
 或仍有未停止的长驻进程时，不允许实际重试。Bash 路径变更时不复用节点。
 复用不校验外部文件或环境，也不恢复构建产物；不确定时用 `--from-scratch`。
+
+指纹包含动作、`needs`、引用到的有效变量、模板、条件、循环、工作目录、输出和执行策略。只改展示名、无关变量或并发数不会使节点失效。指纹变化、未成功、长驻任务或缺少完整结果都会使节点及后继重跑。复用重新发布原注册结果，包括真实 `rc`、有界输出流、截断标记、尝试次数及循环项；不会将 `failed_when` 接受的非零退出改写成零。`retries` 是同一次运行内的尝试，与新建运行的 `run retry` 不同；两者都要求脚本能安全重复执行。
+
 下文记录原设计提案，旧命令、存储格式和 daemon 接管计划不是当前接口。
 参见[现行命令](../devpulse-cli/pulse-commands.md)与[服务端接口](../../devpulse-server/README.md)。
 
@@ -172,7 +173,11 @@ fingerprints and previous states to decide what to rerun or reuse. A real retry 
 records its parent, and saves reused outputs without copying logs. Real retries are refused while the
 parent or its daemons are still running. A change to the Bash path prevents reuse.
 Reuse does not check external files or environment changes or restore build artifacts; use
-`--from-scratch` when uncertain. The original proposal below is historical; its old command,
+`--from-scratch` when uncertain.
+
+Fingerprints cover the action, `needs`, effective referenced variables, templates, conditions, loops, working directory, outputs, and execution policy. Display names, unrelated variables, and concurrency alone do not invalidate nodes. Changes, unsuccessful nodes, daemons, or incomplete results force the node and descendants to rerun. Reuse republishes the original register, including actual `rc`, bounded streams, truncation flags, attempts, and loop items. A nonzero exit accepted by `failed_when` stays nonzero. Unlike `run retry`, `retries` operates within a run; scripts must be safe to repeat in either case.
+
+The original proposal below is historical; its old command,
 storage format, and daemon adoption plan are not the current interface.
 See the [current commands](../devpulse-cli/pulse-commands.md) and [server API](../../devpulse-server/README.md).
 

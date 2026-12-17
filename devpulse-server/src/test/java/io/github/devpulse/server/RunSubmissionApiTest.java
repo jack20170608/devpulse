@@ -76,8 +76,7 @@ class RunSubmissionApiTest {
                 name: Build
                 tasks:
                   - id: build
-                    spec:
-                      run: "while :; do :; done"
+                    shell: "while :; do :; done"
                 """);
         return workflow;
     }

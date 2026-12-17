@@ -8,7 +8,7 @@
 
 ### 范围与入口
 
-`devpulse-plugin/bash` 是 Bash 执行插件：`BashShell` 负责定位并运行 Bash，`BashTaskAdapter` 把 Bash 配置绑定成 DAG 任务与长驻进程，`DaemonManager` 管理进程生命周期与手动停止，`EnvironmentGatherer` 采集本机环境事实，`TaskHistory` 是它与运行记录层之间的接口。调度本身来自 [`devpulse-core`](../../devpulse-core/README.md) 的 `io.github.devpulse.core.dag`，本模块只依赖它，不维护第二套调度器，也不读取 Pulse YAML、不注册 CLI 命令。
+`devpulse-plugin/bash` 是 Bash 执行插件：`BashShell` 负责定位并运行 Bash，`BashExecutor` 执行单次脚本，`BashTaskAdapter` 绑定长驻进程，`DaemonManager` 管理进程生命周期与手动停止，`EnvironmentGatherer` 采集本机环境事实，`TaskHistory` 是它与运行记录层之间的接口。调度本身来自 [`devpulse-core`](../../devpulse-core/README.md) 的 `io.github.devpulse.core.dag`，本模块只依赖它，不维护第二套调度器，也不读取 Pulse YAML、不注册 CLI 命令。
 
 
 ### 环境事实采集
@@ -196,7 +196,7 @@ Daemon 健康变化事件通过 `Event.daemon()` 提供独立观测，同时附�
 - [ ] 条件分支 / 跳过条件：定义条件求值及汇聚节点触发规则。
 - [ ] 动态增加节点：定义运行中图修改、增量校验与调度一致性。
 - [ ] 子工作流：定义嵌套结果、取消传播与共享并发预算。
-- [ ] Bash 批任务重试与超时配置：区分业务与基础设施故障，确认进程清理后才重试。
+- [x] Bash 批任务重试与超时配置：区分业务与基础设施故障，确认进程清理后才重试。
 - [ ] Daemon 显式重启与实例更替：下游旧句柄、重连、重试预算和副作用规则；不默认自动重启或清理。
 - [ ] 资源预算与其他 Adapter：独立限制长驻资源和检测并发，接入其他配置或执行方式，保持核心仅依赖 JDK。
 
@@ -204,70 +204,9 @@ Daemon 健康变化事件通过 `Event.daemon()` 提供独立观测，同时附�
 
 **唯一图规划模块**：`DagGraph` 保存不可变的类型化节点身份与依赖，统一负责依赖校验、环检测、拓扑排序和目标依赖闭包。`DagWorkflow` 将任务实现绑定到图，仍是唯一的可执行工作流。直接使用 `DagWorkflow.builder()` 时自动构建图；需要先审阅、创建运行记录再绑定执行环境时，使用 `DagGraph.builder()` 和 `DagWorkflow.builder(graph)`，绑定过程不重复规划。`DagWorkflow.select` 支持按类型化目标选取工作流及其全部依赖。
 
-**执行方式与生命周期分离**：`BashTaskDefinition` 明确表示 Bash 脚本，不是通用语言任务定义；`daemon` 为 `null` 时是普通任务，否则使用就绪与健康监测。JVM 内任务继续通过 `DagTask<T>` / `DagDaemon<T>` 注册，不将函数塞进脚本描述。当前 YAML 的 `type: task|daemon` 只表示生命周期，`cmd` 均由 Bash 解释，包括 `python check.py` 或 `java -jar app.jar`。尚不提供 `runner` 或语言枚举；将来需要直接启动外部程序时再引入参数列表形式的 Process Adapter，并用独立 `runner` 表达执行方式。
+普通任务由 `BashExecutor.execute` 接收已经渲染好的 `Request` 和 `TaskLog`，每次调用只运行一次。调用方负责指定独立的输出文件、工作目录、环境和超时，并按 `BashResult` 的实际退出码及输出判断是否重试。不要将 `TaskOptions` 的重试叠加到 YAML 的 `retries` 上。
 
-```java
-import io.github.devpulse.core.dag.DagWorkflow;
-import io.github.devpulse.core.dag.TaskKey;
-import io.github.devpulse.bash.BashShell;
-import io.github.devpulse.bash.BashTaskAdapter;
-import java.io.PrintWriter;
-import java.nio.file.Path;
-import java.util.List;
-
-var directory = Path.of(".").toAbsolutePath().normalize();
-var shell = BashShell.discover(null);
-var out = new PrintWriter(System.out);
-var adapter = new BashTaskAdapter(shell, directory, out);
-var number = TaskKey.of("number", Integer.class);
-var build = TaskKey.of("build", Integer.class);
-var summary = TaskKey.of("summary", String.class);
-var workflow = DagWorkflow.builder()
-        .task(number, context -> 42)
-        .task(build, List.of(number), adapter.task("echo build"))
-        .task(summary, List.of(number, build),
-                context -> "Answer: " + context.result(number)
-                        + ", exit code: " + context.result(build))
-        .build();
-var result = workflow.select(List.of(summary)).newRun(4).execute();
-```
-
-`BashTaskAdapter.task(command)` 返回 `DagTask<Integer>`，`daemon(command, configuration)` 返回 `DagDaemon<ProcessHandle>`；节点名称、依赖、重试、超时和 Daemon 监测选项由 DAG 管理。Adapter 不要求运行历史：批任务仅输出到给定控制台，Daemon 的日志与手动停止元数据保存在 `.devpulse\daemons\<id>`，由调用方管理资源，工作流结束不删除这些文件或停止进程。
-
-`BashTaskDefinition.Daemon(readyCommand, stopCommand, stopTimeout)` 只保存 Bash 就绪命令与手动停止配置，不保存监测时限。监测策略只通过 `DagWorkflow.Builder.daemon` 的 `DaemonOptions` 指定；省略时使用 DAG 默认值。启动时的 `TaskContext.daemonOptions()` 提供实际策略，普通任务调用该方法会报错。实例元数据记录这份策略，手动查询不另设默认时限。
-
-每次 Daemon 启动有独立实例 ID 与尝试编号，即使就绪超时后重试，也保留旧实例身份及其脚本，不覆盖或自动停止。`DaemonManager.instances(runDirectory, taskId)` 查询全部实例；`stop(runDirectory, taskId)` 手动停止全部实例，三参数 `stop(runDirectory, taskId, instanceId)` 只停止指定实例。录制型与非录制型 Adapter 都按任务归组实例，共享该任务的追加日志。
-
-Pulse 的 `PulsePlan` 只装配配置并提供选定图的任务展示信息，不维护图算法；`PlanningException` 的配置定位与 `TaskDetails` 的终端说明也属于 Pulse。原 core 中的 `TaskPlan` 和 `WorkflowDefinition` 已移除，`BashTaskDefinition` 保留为 Bash 配置 DTO，不是第二套可执行图模型。
-
-**运行记录与展示**：`WorkflowRun` 接收已装配的 `DagWorkflow`，仅消费 `DagRun` 事件、保存历史并返回汇总结果，不转换 Bash 定义、管理进程或输出 Pulse 终端文案。Daemon 通过工作流的显式生命周期识别，而不是根据结果类型推断；Bash Adapter 明确记录进程退出码，Java 任务返回整数不会被当作退出码。阻塞式 `execute()` 只能调用一次。`cancel()` 直接请求 DAG 取消；Adapter 响应中断并尽力回收批任务及可见后代，不停止 Daemon。调用方管理历史 Writer 与 JVM 退出钩子；Pulse 展示汇总并将成功映射为 `0`，其他结果为 `1`，协调线程中断为 `130`。任务实现可通过 `TaskContext.failRun` 报告全局基础设施故障；普通业务失败仍只影响后继。
-
-`RunHistory` 使用版本 `1` HOCON，分别记录 Daemon 就绪节点结果与健康变化。Bash 配置暂不提供批任务重试或超时，但直接嵌入的 Bash 任务可使用 DAG 的 `TaskOptions`，显式重试追加任务日志。Daemon 就绪和检测使用 DAG 时限。历史模块依赖 Typesafe Config，不读取任务 YAML、不依赖 picocli 或 TUI，也不提供任意 Java 结果的通用序列化或恢复。带 Bash 历史的嵌入示例：
-
-批任务日志读取响应中断，Bash 退出后读取剩余可用输出，不等待后代持有的管道 EOF；保留 UTF-8、CR/LF 分行和无末尾换行的输出。Windows/Git Bash 的部分后代可能不在 Java 可见进程树中，取消仅尽力回收可见进程，不能保证所有后代已退出。
-
-```java
-import io.github.devpulse.core.dag.DagGraph;
-import io.github.devpulse.bash.RunHistory;
-import io.github.devpulse.bash.WorkflowRun;
-
-var check = TaskKey.of("check", Integer.class);
-var graph = DagGraph.builder()
-        .node(check, List.of())
-        .node(build, List.of(check))
-        .build();
-try (var history = new RunHistory(directory).begin("dev", graph, 4)) {
-    var recorded = new BashTaskAdapter(shell, directory, out, history);
-    var recordedWorkflow = DagWorkflow.builder(graph)
-            .task(check, recorded.task("echo check"))
-            .task(build, recorded.task("echo build"))
-            .build();
-    var run = new WorkflowRun(recordedWorkflow, history, 4);
-    var recordedResult = run.execute();
-}
-```
-
-以上片段按顺序在同一方法内使用。调用方负责历史 Writer 的关闭与退出钩子，以及 Daemon 的手动停止；CLI 配置与命令见 [Pulse 使用说明](../docs/devpulse-cli/pulse-commands.md)。
+长驻进程使用 `BashTaskAdapter.daemon` 和 `DaemonManager`，启动需要运行记录。嵌入完整工作流时，从 [RunService](../../devpulse-execution/README.md) 进入，避免自行实现注册变量和结果持久化。
 
 ## English
 
@@ -275,7 +214,7 @@ try (var history = new RunHistory(directory).begin("dev", graph, 4)) {
 
 ### Scope and entry points
 
-`devpulse-plugin/bash` is the Bash execution plugin: `BashShell` locates and runs Bash, `BashTaskAdapter` binds Bash definitions to DAG tasks and daemons, `DaemonManager` owns process lifecycle and manual stopping, `EnvironmentGatherer` collects local environment facts, and `TaskHistory` is the seam to the run-record layer. Scheduling itself comes from `io.github.devpulse.core.dag` in [`devpulse-core`](../../devpulse-core/README.md); this module only depends on it, keeps no second scheduler, reads no Pulse YAML, and registers no CLI commands.
+`devpulse-plugin/bash` is the Bash execution plugin: `BashShell` locates and runs Bash, `BashExecutor` runs a single script attempt, `BashTaskAdapter` binds daemons, `DaemonManager` owns process lifecycle and manual stopping, `EnvironmentGatherer` collects local environment facts, and `TaskHistory` is the seam to the run-record layer. Scheduling itself comes from `io.github.devpulse.core.dag` in [`devpulse-core`](../../devpulse-core/README.md); this module only depends on it, keeps no second scheduler, reads no Pulse YAML, and registers no CLI commands.
 
 
 ### Environment fact collection
@@ -463,7 +402,7 @@ Daemon health-transition events expose observations through `Event.daemon()` alo
 - [ ] Conditional branches / skip predicates: define condition evaluation and join trigger rules.
 - [ ] Dynamic node insertion: define runtime graph mutation, incremental validation, and scheduling consistency.
 - [ ] Subworkflows: define nested results, cancellation propagation, and shared concurrency budgets.
-- [ ] Bash batch retry/timeout configuration: distinguish business and infrastructure failures and confirm process cleanup before retrying.
+- [x] Bash batch retry/timeout configuration: distinguish business and infrastructure failures and confirm process cleanup before retrying.
 - [ ] Explicit daemon restart and instance replacement: stale downstream handles, reconnection, retry budgets, and side effects; no default restart or cleanup.
 - [ ] Resource budgets and other Adapters: independently limit long-lived resources and check concurrency, add other configuration/execution formats, and keep the core JDK-only.
 
@@ -471,67 +410,6 @@ Daemon health-transition events expose observations through `Event.daemon()` alo
 
 **Single graph planning module**: `DagGraph` stores immutable typed node identities and dependencies, owning dependency validation, cycle detection, topological ordering, and target dependency closure. `DagWorkflow` binds execution actions to the graph and remains the only executable workflow. `DagWorkflow.builder()` builds the graph automatically. To review a graph and create history before binding an execution environment, use `DagGraph.builder()` and `DagWorkflow.builder(graph)` without repeating planning. `DagWorkflow.select` selects typed targets with all their dependencies.
 
-**Execution mode and lifecycle are separate**: `BashTaskDefinition` describes a Bash script, not a general language-specific task. A `null` `daemon` denotes an ordinary task; otherwise readiness/health monitoring applies. In-JVM tasks still register through `DagTask<T>` / `DagDaemon<T>` rather than storing functions in script definitions. Current YAML `type: task|daemon` describes lifecycle only; Bash interprets every `cmd`, including `python check.py` and `java -jar app.jar`. No `runner` or language enum is currently exposed. Introduce an argument-list Process Adapter only when direct external execution is needed, with a separate `runner` for execution mode.
+For batches, `BashExecutor.execute` receives a rendered `Request` and `TaskLog` and runs exactly one attempt. The caller supplies a separate output file, working directory, environment, and timeout, then decides whether to retry using the actual exit code and outputs in `BashResult`. Never stack `TaskOptions` retries on top of YAML `retries`.
 
-```java
-import io.github.devpulse.core.dag.DagWorkflow;
-import io.github.devpulse.core.dag.TaskKey;
-import io.github.devpulse.bash.BashShell;
-import io.github.devpulse.bash.BashTaskAdapter;
-import java.io.PrintWriter;
-import java.nio.file.Path;
-import java.util.List;
-
-var directory = Path.of(".").toAbsolutePath().normalize();
-var shell = BashShell.discover(null);
-var out = new PrintWriter(System.out);
-var adapter = new BashTaskAdapter(shell, directory, out);
-var number = TaskKey.of("number", Integer.class);
-var build = TaskKey.of("build", Integer.class);
-var summary = TaskKey.of("summary", String.class);
-var workflow = DagWorkflow.builder()
-        .task(number, context -> 42)
-        .task(build, List.of(number), adapter.task("echo build"))
-        .task(summary, List.of(number, build),
-                context -> "Answer: " + context.result(number)
-                        + ", exit code: " + context.result(build))
-        .build();
-var result = workflow.select(List.of(summary)).newRun(4).execute();
-```
-
-`BashTaskAdapter.task(command)` returns `DagTask<Integer>`; `daemon(command, configuration)` returns `DagDaemon<ProcessHandle>`. DAG owns node names, dependencies, retries, timeouts, and daemon monitoring options. History is optional: batches only print to the supplied console, while daemon logs and manual-stop metadata live under `.devpulse\daemons\<id>`. Callers manage resources; workflow completion neither removes these files nor stops processes.
-
-`BashTaskDefinition.Daemon(readyCommand, stopCommand, stopTimeout)` stores only the Bash readiness command and manual-stop configuration, not monitoring limits. Set monitoring policy only through `DaemonOptions` on `DagWorkflow.Builder.daemon`; omission uses DAG defaults. During startup, `TaskContext.daemonOptions()` exposes the actual policy and throws for ordinary tasks. Instance metadata records that policy, so manual queries do not invent different default limits.
-
-Every daemon startup has an independent instance ID and attempt number. Retries after readiness timeouts retain earlier identities and scripts without overwriting or automatically stopping them. `DaemonManager.instances(runDirectory, taskId)` queries every instance; `stop(runDirectory, taskId)` manually stops all instances, while `stop(runDirectory, taskId, instanceId)` targets one. Recording and non-recording Adapters both group instances by task and share that task's append-only log.
-
-Pulse's `PulsePlan` only assembles configuration and exposes selected-task presentation metadata, with no graph algorithms. Configuration locations in `PlanningException` and terminal formatting in `TaskDetails` also belong to Pulse. Former core `TaskPlan` and `WorkflowDefinition` are removed. `BashTaskDefinition` remains a Bash configuration DTO, not a second executable graph model.
-
-**History and presentation**: `WorkflowRun` accepts an assembled `DagWorkflow`, consuming `DagRun` events, persisting history, and returning summary results without converting Bash definitions, managing processes, or printing Pulse-specific text. It recognizes daemons through explicit lifecycle, not result types. The Bash Adapter explicitly records process exit codes; integer Java results are not exit codes. Blocking `execute()` is single-use. `cancel()` directly requests DAG cancellation; the Adapter responds to interruption and attempts batch/visible-descendant cleanup without stopping daemons. Callers own history Writers and JVM shutdown hooks. Pulse prints summaries and maps success to `0`, other results to `1`, and coordinator interruption to `130`. Task implementations may report global infrastructure faults through `TaskContext.failRun`; ordinary business failures still affect descendants only.
-
-`RunHistory` uses version `1` HOCON, separating daemon readiness outcomes from health transitions. Bash configuration does not yet expose batch retries/timeouts, but embedded Bash tasks can use DAG `TaskOptions`, with explicit retries appending task logs. Daemon startup and checks use DAG limits. History uses Typesafe Config without reading task YAML or depending on picocli or the TUI; it does not provide general Java result serialization or recovery. Embedded Bash history example:
-
-Batch log readers respond to interruption and drain available output after Bash exits without waiting for descendants to close the pipe. UTF-8, CR/LF line splitting, and trailing output without a newline are preserved. Some Windows/Git Bash descendants may be absent from Java's process tree; cancellation attempts visible-process cleanup but cannot guarantee that every descendant exits.
-
-```java
-import io.github.devpulse.core.dag.DagGraph;
-import io.github.devpulse.bash.RunHistory;
-import io.github.devpulse.bash.WorkflowRun;
-
-var check = TaskKey.of("check", Integer.class);
-var graph = DagGraph.builder()
-        .node(check, List.of())
-        .node(build, List.of(check))
-        .build();
-try (var history = new RunHistory(directory).begin("dev", graph, 4)) {
-    var recorded = new BashTaskAdapter(shell, directory, out, history);
-    var recordedWorkflow = DagWorkflow.builder(graph)
-            .task(check, recorded.task("echo check"))
-            .task(build, recorded.task("echo build"))
-            .build();
-    var run = new WorkflowRun(recordedWorkflow, history, 4);
-    var recordedResult = run.execute();
-}
-```
-
-Use the snippets in order inside the same method. Callers own the history Writer, shutdown hooks, and manual daemon stopping. See the [Pulse guide](../docs/devpulse-cli/pulse-commands.md) for CLI configuration and commands.
+Daemons use `BashTaskAdapter.daemon` and `DaemonManager` and require a recorded run. For complete workflows use [RunService](../../devpulse-execution/README.md) rather than implementing register handling and persistence yourself.

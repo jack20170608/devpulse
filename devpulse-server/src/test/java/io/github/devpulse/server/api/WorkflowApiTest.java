@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class WorkflowApiTest {
-    private static final String CONTENT = "tasks:\n  - id: check\n    spec:\n      run: 'true'\n";
+    private static final String CONTENT = "tasks:\n  - id: check\n    shell: 'true'\n";
     @TempDir Path directory;
 
     @Test

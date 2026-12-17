@@ -1,8 +1,8 @@
 package io.github.devpulse.cli;
 
 import com.typesafe.config.ConfigException;
-import io.github.devpulse.execution.PulseConfiguration;
-import io.github.devpulse.execution.PulsePlan;
+import io.github.devpulse.execution.workflow.WorkflowConfiguration;
+import io.github.devpulse.execution.workflow.WorkflowPlan;
 import io.github.devpulse.review.ReviewTui;
 import io.github.devpulse.review.TaskDetails;
 import java.io.IOException;
@@ -70,11 +70,11 @@ public final class ReviewCommand implements Callable<Integer> {
                     "--jobs must be a positive integer.",
                     null);
         }
-        PulseConfiguration config;
+        WorkflowConfiguration config;
         try {
             var directory = command.workspace();
             var workflowFile = WorkflowFiles.resolve(directory, source, workflow);
-            config = PulseConfiguration.load(directory, workflowFile);
+            config = WorkflowConfiguration.load(directory, workflowFile);
         } catch (ConfigException | IOException | InvalidPathException exception) {
             return CommandOutput.fail(
                     json,
@@ -86,7 +86,7 @@ public final class ReviewCommand implements Callable<Integer> {
                     exception.getMessage(),
                     exception);
         }
-        PulsePlan plan;
+        WorkflowPlan plan;
         try {
             plan = config.plan();
         } catch (ConfigException.BadValue exception) {
@@ -97,16 +97,6 @@ public final class ReviewCommand implements Callable<Integer> {
                     "workflow validate",
                     ExitCodes.CONFIG_GRAPH,
                     "CONFIG_GRAPH",
-                    exception.getMessage(),
-                    exception);
-        } catch (IOException exception) {
-            return CommandOutput.fail(
-                    json,
-                    out,
-                    err,
-                    "workflow validate",
-                    ExitCodes.TARGET_INVALID,
-                    "TARGET_INVALID",
                     exception.getMessage(),
                     exception);
         }
@@ -157,16 +147,22 @@ public final class ReviewCommand implements Callable<Integer> {
                                 : task.needs().stream()
                                         .map(name -> "[" + name + "]")
                                         .collect(Collectors.joining(", "));
-                out.println("  [" + task.name() + "] <- " + dependencies);
+                out.println("  [" + task.id() + "] <- " + dependencies);
             }
             out.println();
             out.println("Topological order and commands " + "(not a fixed execution schedule):");
             var index = 1;
             for (var task : plan.tasks()) {
-                out.println(index++ + ". [" + task.name() + "]");
-                out.println(task.command());
-                TaskDetails.daemonDetails(task, plan.daemonOptions().get(task.name()))
-                        .forEach(out::println);
+                out.println(
+                        index++
+                                + ". ["
+                                + task.id()
+                                + "] "
+                                + task.name().source()
+                                + " / "
+                                + task.action().key());
+                out.println(TaskDetails.source(task));
+                TaskDetails.daemonDetails(task).forEach(out::println);
                 out.println();
             }
             out.println(

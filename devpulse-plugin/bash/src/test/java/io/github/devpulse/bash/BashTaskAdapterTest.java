@@ -16,6 +16,24 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 public class BashTaskAdapterTest {
+    private static io.github.devpulse.core.dag.DagTask<BashResult> bind(
+            BashExecutor executor, Path directory, TaskHistory history, BashTaskDefinition task) {
+        return context -> {
+            try (var log =
+                    history == null ? TaskLog.discard() : history.openLog(task.name(), false)) {
+                return executor.execute(
+                        new BashExecutor.Request(
+                                task.name(),
+                                task.command(),
+                                directory,
+                                java.util.Map.of(),
+                                Duration.ofSeconds(10),
+                                directory.resolve("outputs"),
+                                List.of()),
+                        log);
+            }
+        };
+    }
 
     @Test
     void writesTranscriptAndEventsToSeparateFiles(@TempDir Path directory) throws Exception {
@@ -26,12 +44,15 @@ public class BashTaskAdapterTest {
         var options = new TaskOptions(1, Duration.ZERO, Duration.ofSeconds(10));
 
         try (var out = new PrintWriter(output)) {
-            var adapter = new BashTaskAdapter(bash, directory, out, history);
+            var executor = new BashExecutor(bash, out);
             var workflow =
                     DagWorkflow.builder()
                             .task(
                                     key,
-                                    adapter.task(
+                                    bind(
+                                            executor,
+                                            directory,
+                                            history,
                                             new BashTaskDefinition(
                                                     "build", "printf 'hello\\n'", List.of())),
                                     options)
@@ -55,12 +76,15 @@ public class BashTaskAdapterTest {
         var options = new TaskOptions(1, Duration.ZERO, Duration.ofSeconds(10));
 
         try (var out = new PrintWriter(output)) {
-            var adapter = new BashTaskAdapter(bash, directory, out);
+            var executor = new BashExecutor(bash, out);
             var workflow =
                     DagWorkflow.builder()
                             .task(
                                     key,
-                                    adapter.task(
+                                    bind(
+                                            executor,
+                                            directory,
+                                            null,
                                             new BashTaskDefinition(
                                                     "execute",
                                                     """

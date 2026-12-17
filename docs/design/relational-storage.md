@@ -10,6 +10,8 @@
 
 本节记录落地后的实际情况，正文保留原始设计以便对照。
 
+当前 V1 基线在 `task` 增加 `action`、`display_name`、`outcome`、`skip_reason` 和 `result_json`。`state` 表示生命周期，`exit_code` 是实际退出码，`attempts` 汇总各项尝试次数。详情恢复有界流和循环结果，列表不加载结果正文；删除任务同时删除这些数据。旧版 V1 库需先备份再手动重建。
+
 | 项 | 提案 | 实现 |
 |---|---|---|
 | 访问层 | JDBC 直写 | **JDBI**：通用 `BaseDao<T, K>` + 领域 `RunDao` / `TaskDao`；子表与 upsert 仍为显式 SQL |
@@ -17,7 +19,7 @@
 | 清单 | `plan.conf` | 保持 `plan.conf`（不可变输入，不是状态） |
 | 库位置 | 未指定 | `.devpulse/state.mv.db` |
 | schema | 4 张领域表 | 另加 `task_id`（日志/daemon 目录定位）、`executor_started_at`（中断恢复判定）；补三处外键 |
-| `daemon_instance` | 在范围内 | **已建**（`VERSION 2`）：元数据全部入库，磁盘只剩 `-ready.sh` / `-stop.sh` 脚本 |
+| `daemon_instance` | 在范围内 | **已建**（`VERSION 1`）：元数据全部入库，磁盘只剩 `-ready.sh` / `-stop.sh` 脚本 |
 | 指纹写入 | — | 新增 `updateTaskState()`：只写执行状态，避免不知道指纹的调用方把它抹掉 |
 | 体积 | 预估 +2.5 MB | 实测 pulse jar **3.3 MB → 8.1 MB**（含 JDBI、commons-lang3、slf4j） |
 
@@ -83,7 +85,7 @@ run(id PK, workspace_id FK, target, workflow_id, workflow_path,
 
 task(run_id FK, name, task_id, seq, fingerprint, state, exit_code,
      error, error_kind, started_at, finished_at, log_path, reused_from,
-     attempts, input_digest,
+     attempts, input_digest, action, display_name, outcome, skip_reason, result_json,
      PRIMARY KEY (run_id, name), UNIQUE (run_id, task_id))
 
 task_output(run_id, name FK, output_key, output_value,
@@ -194,6 +196,8 @@ WHERE name = ? AND fingerprint = ? AND finished_at IS NOT NULL
 
 This section records what was actually built; the body keeps the original design for comparison.
 
+The current V1 baseline adds `action`, `display_name`, `outcome`, `skip_reason`, and `result_json` to `task`. `state` tracks lifecycle, `exit_code` is the real process exit, and `attempts` sums item attempts. Details restore bounded streams and loop results; lists omit result bodies. Deleting the task removes these fields with it. Back up and manually rebuild older V1 stores.
+
 | Item | Proposal | Implementation |
 |---|---|---|
 | Access layer | Direct JDBC | **JDBI**: generic `BaseDao<T, K>` plus `RunDao` / `TaskDao`; child tables and upserts stay explicit SQL |
@@ -201,7 +205,7 @@ This section records what was actually built; the body keeps the original design
 | Manifest | `plan.conf` | Kept as `plan.conf` (immutable input, not state) |
 | Database location | Unspecified | `.devpulse/state.mv.db` |
 | Schema | Four domain tables | Adds `task_id` (locating logs and daemon directories) and `executor_started_at` (interruption recovery); three foreign keys added |
-| `daemon_instance` | In scope | **Created** (`VERSION 2`): all metadata is in the database; only the `-ready.sh` / `-stop.sh` scripts remain on disk |
+| `daemon_instance` | In scope | **Created** (`VERSION 1`): all metadata is in the database; only the `-ready.sh` / `-stop.sh` scripts remain on disk |
 | Fingerprint writes | — | New `updateTaskState()` writes only execution state, so a caller that does not know the fingerprint cannot erase it |
 | Size | Estimated +2.5 MB | Measured pulse jar **3.3 MB → 8.1 MB** (JDBI, commons-lang3, slf4j) |
 
@@ -267,7 +271,7 @@ run(id PK, workspace_id FK, target, workflow_id, workflow_path,
 
 task(run_id FK, name, task_id, seq, fingerprint, state, exit_code,
      error, error_kind, started_at, finished_at, log_path, reused_from,
-     attempts, input_digest,
+     attempts, input_digest, action, display_name, outcome, skip_reason, result_json,
      PRIMARY KEY (run_id, name), UNIQUE (run_id, task_id))
 
 task_output(run_id, name FK, output_key, output_value,

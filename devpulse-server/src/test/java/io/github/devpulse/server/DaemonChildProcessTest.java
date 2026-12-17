@@ -27,7 +27,7 @@ class DaemonChildProcessTest {
                 name: daemon
                 tasks:
                   - id: service
-                    spec:
+                    daemon:
                       run: >-
                         sleep 60 & child=$!;
                         if ps -W >/dev/null 2>&1; then

@@ -23,6 +23,8 @@
 
 ### 运行看板（开发中）
 
+`GET /api/runs/{id}` 的任务详情区分生命周期 `state` 与语言 `outcome`，包含动作、展示名、`failed`、`skipped`、`skipReason`、`attempts` 和 `result.results` 循环项。主动跳过不计为失败或成功，也不进入 Problems；`DEPENDENCY_FAILED` 表示依赖阻断。每个顶层任务只有一个图节点。旧库处理见[存储说明](../devpulse-storage/README.md)。
+
 通过启动时打印的 token URL 打开本地看板，可查看服务端提交的最近 100 次运行、
 任务状态和日志尾部；运行页面每两秒刷新。看板可以启动工作流，但不提供停止按钮。
 日志单次最多返回末尾 64 KiB。
@@ -258,6 +260,8 @@ It registers no CLI command; `devpulse server run|status|stop` come from the uni
 `GET /api/health` and `GET /api/doctor`. There are no accounts: a browser exchanges the per-boot token from the server log for an HttpOnly `devpulse_session` cookie, while the CLI sends `X-Devpulse-Client`. The server binds port 18080 by default, validates the `Host` header against the loopback names and port, and records pid, port, boot id, version and start time in `~/.devpulse/server.json`, which `devpulse server status` reads.
 
 ### Run dashboard (in progress)
+
+Task details in `GET /api/runs/{id}` distinguish lifecycle `state` from language `outcome` and include action, display name, `failed`, `skipped`, `skipReason`, `attempts`, and loop items in `result.results`. Intentional skips count as neither successes nor failures and are excluded from Problems. `DEPENDENCY_FAILED` indicates blocking. Each top-level task has one graph node. See [storage instructions](../devpulse-storage/README.md) for older databases.
 
 Open the token URL printed at startup to view the latest 100 server-submitted runs, task
 states, and log tails. The Runs page refreshes every two seconds. The dashboard can

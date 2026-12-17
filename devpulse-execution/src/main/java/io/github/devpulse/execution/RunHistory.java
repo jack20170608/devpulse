@@ -1,5 +1,6 @@
 package io.github.devpulse.execution;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.typesafe.config.Config;
 import com.typesafe.config.ConfigException;
 import com.typesafe.config.ConfigFactory;
@@ -18,6 +19,8 @@ import io.github.devpulse.bash.TaskHistory;
 import io.github.devpulse.bash.TaskLog;
 import io.github.devpulse.core.dag.DagDaemon;
 import io.github.devpulse.core.dag.DagGraph;
+import io.github.devpulse.execution.workflow.TaskOutcome;
+import io.github.devpulse.execution.workflow.TaskResult;
 import io.github.devpulse.storage.RunStore;
 import io.github.devpulse.storage.model.DaemonRecord;
 import io.github.devpulse.storage.model.RunRecord;
@@ -47,10 +50,13 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import tools.jackson.databind.json.JsonMapper;
 
 public final class RunHistory {
     /** Immutable run inputs, written once at start; execution state lives in the run database. */
     private static final String PLAN_FILE = "plan.conf";
+
+    private static final JsonMapper RESULTS = JsonMapper.builder().build();
 
     public enum State {
         PENDING,
@@ -77,7 +83,97 @@ public final class RunHistory {
             Instant daemonCheckedAt,
             int attempts,
             String inputDigest,
-            Map<String, String> outputs) {
+            Map<String, String> outputs,
+            String action,
+            String displayName,
+            TaskResult result,
+            TaskOutcome outcome,
+            TaskResult.SkipReason skipReason) {
+        private TaskState(
+                String id,
+                String name,
+                List<String> needs,
+                State state,
+                Instant startedAt,
+                Instant finishedAt,
+                Integer exitCode,
+                String error,
+                DagDaemon.Health daemonHealth,
+                String daemonError,
+                Instant daemonCheckedAt,
+                int attempts,
+                String inputDigest,
+                Map<String, String> outputs,
+                String action,
+                String displayName,
+                TaskResult result) {
+            this(
+                    id,
+                    name,
+                    needs,
+                    state,
+                    startedAt,
+                    finishedAt,
+                    exitCode,
+                    error,
+                    daemonHealth,
+                    daemonError,
+                    daemonCheckedAt,
+                    attempts,
+                    inputDigest,
+                    outputs,
+                    action,
+                    displayName,
+                    result,
+                    result == null ? null : result.outcome(),
+                    result == null ? null : result.skipReason());
+        }
+
+        public TaskState(
+                String id,
+                String name,
+                List<String> needs,
+                State state,
+                Instant startedAt,
+                Instant finishedAt,
+                Integer exitCode,
+                String error,
+                DagDaemon.Health daemonHealth,
+                String daemonError,
+                Instant daemonCheckedAt,
+                int attempts,
+                String inputDigest,
+                Map<String, String> outputs) {
+            this(
+                    id,
+                    name,
+                    needs,
+                    state,
+                    startedAt,
+                    finishedAt,
+                    exitCode,
+                    error,
+                    daemonHealth,
+                    daemonError,
+                    daemonCheckedAt,
+                    attempts,
+                    inputDigest,
+                    outputs,
+                    null,
+                    null,
+                    null);
+        }
+
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+        public boolean failed() {
+            return outcome() == TaskOutcome.FAILED;
+        }
+
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+        public boolean skipped() {
+            return outcome() == TaskOutcome.SKIPPED;
+        }
+
         public TaskState {
             needs = List.copyOf(needs);
             outputs =
@@ -110,10 +206,14 @@ public final class RunHistory {
                     daemonCheckedAt,
                     attempts,
                     inputDigest,
-                    outputs);
+                    outputs,
+                    action,
+                    displayName,
+                    this.result);
         }
 
-        private TaskState produced(int count, Map<String, String> values) {
+        private TaskState produced(
+                int count, Map<String, String> values, TaskResult languageResult) {
             return new TaskState(
                     id,
                     name,
@@ -128,7 +228,10 @@ public final class RunHistory {
                     daemonCheckedAt,
                     count,
                     inputDigest,
-                    values);
+                    values,
+                    action,
+                    displayName,
+                    languageResult);
         }
 
         private TaskState withInputDigest(String digest) {
@@ -146,7 +249,10 @@ public final class RunHistory {
                     daemonCheckedAt,
                     attempts,
                     digest,
-                    outputs);
+                    outputs,
+                    action,
+                    displayName,
+                    result);
         }
     }
 
@@ -235,24 +341,29 @@ public final class RunHistory {
             var owner = ProcessHandle.current();
             var tasks =
                     graph.topologicalOrder().stream()
-                            .map(key ->
-                                    new TaskState(
-                                            UUID.randomUUID().toString(),
-                                            key.id(),
-                                            graph.node(key).needs().stream()
-                                                    .map(dependency -> dependency.id())
-                                                    .toList(),
-                                            State.PENDING,
-                                            null,
-                                            null,
-                                            null,
-                                            null,
-                                            null,
-                                            null,
-                                            null,
-                                            0,
-                                            null,
-                                            Map.of()))
+                            .map(key -> {
+                                var node = manifest == null ? null : manifest.nodes().get(key.id());
+                                return new TaskState(
+                                        UUID.randomUUID().toString(),
+                                        key.id(),
+                                        graph.node(key).needs().stream()
+                                                .map(dependency -> dependency.id())
+                                                .toList(),
+                                        State.PENDING,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        0,
+                                        null,
+                                        Map.of(),
+                                        node == null ? null : node.action(),
+                                        node == null ? null : node.displayName(),
+                                        null);
+                            })
                             .toList();
             var snapshot =
                     new Snapshot(
@@ -347,7 +458,13 @@ public final class RunHistory {
                 nodes.put(
                         name,
                         new PlanManifest.Node(
-                                name, item.getString("fingerprint"), item.getStringList("needs")));
+                                name,
+                                item.getString("fingerprint"),
+                                item.getStringList("needs"),
+                                item.hasPath("action") ? item.getString("action") : null,
+                                item.hasPath("displayName")
+                                        ? item.getString("displayName")
+                                        : null));
             }
             return new PlanManifest(
                     config.getString("target"),
@@ -509,6 +626,11 @@ public final class RunHistory {
                             reused.contains(task.name()) ? manifest.parentRunId() : null,
                             task.attempts() == 0 ? null : task.attempts(),
                             task.inputDigest(),
+                            task.action(),
+                            task.displayName(),
+                            null,
+                            null,
+                            null,
                             task.needs()));
         }
         return result;
@@ -530,8 +652,13 @@ public final class RunHistory {
                 task.finishedAt(),
                 task.logPath(),
                 null,
-                task.attempts() == 0 ? null : task.attempts(),
+                task.result() == null && task.attempts() == 0 ? null : task.attempts(),
                 task.inputDigest(),
+                task.action(),
+                task.displayName(),
+                task.outcome() == null ? null : task.outcome().name(),
+                task.skipReason() == null ? null : task.skipReason().name(),
+                task.result() == null ? null : RESULTS.writeValueAsString(task.result()),
                 task.needs());
     }
 
@@ -546,26 +673,28 @@ public final class RunHistory {
 
     private Snapshot read(String id) throws IOException {
         var run = store().run(id).orElseThrow(() -> new IOException("Run not found: " + id));
-        return snapshotOf(run, store().tasks(id), store().daemons(id), store().outputs(id));
+        return snapshotOf(run, store().tasks(id), store().daemons(id), store().outputs(id), true);
     }
 
     /** A snapshot for a list view: daemon health and task outputs are left out to keep it cheap. */
     private Snapshot snapshotOf(RunRecord run, List<TaskRecord> tasks) {
-        return snapshotOf(run, tasks, Map.of(), Map.of());
+        return snapshotOf(run, tasks, Map.of(), Map.of(), false);
     }
 
     private Snapshot snapshotOf(
             RunRecord run,
             List<TaskRecord> tasks,
             Map<String, List<DaemonRecord>> daemons,
-            Map<String, Map<String, String>> outputs) {
+            Map<String, Map<String, String>> outputs,
+            boolean detail) {
         var states = new ArrayList<TaskState>(tasks.size());
         for (var task : tasks) {
             states.add(
                     taskState(
                             task,
                             daemons.getOrDefault(task.taskId(), List.of()),
-                            outputs.getOrDefault(task.name(), Map.of())));
+                            outputs.getOrDefault(task.name(), Map.of()),
+                            detail));
         }
         return new Snapshot(
                 run.id(),
@@ -581,7 +710,10 @@ public final class RunHistory {
     }
 
     private static TaskState taskState(
-            TaskRecord task, List<DaemonRecord> instances, Map<String, String> outputs) {
+            TaskRecord task,
+            List<DaemonRecord> instances,
+            Map<String, String> outputs,
+            boolean detail) {
         var latest = instances.isEmpty() ? null : instances.getLast();
         return new TaskState(
                 task.taskId(),
@@ -599,7 +731,33 @@ public final class RunHistory {
                 latest == null ? null : latest.checkedAt(),
                 task.attempts() == null ? 0 : task.attempts(),
                 task.inputDigest(),
-                outputs);
+                outputs,
+                task.action(),
+                task.displayName(),
+                detail ? decodeResult(task) : null,
+                task.outcome() == null ? null : TaskOutcome.valueOf(task.outcome()),
+                task.skipReason() == null
+                        ? null
+                        : TaskResult.SkipReason.valueOf(task.skipReason()));
+    }
+
+    private static TaskResult decodeResult(TaskRecord task) {
+        if (task.resultJson() == null) return null;
+        try {
+            var result = RESULTS.readValue(task.resultJson(), TaskResult.class);
+            return result != null
+                            && result.outcome().name().equals(task.outcome())
+                            && Objects.equals(task.exitCode(), result.rc())
+                            && Objects.equals(task.attempts(), result.attempts())
+                            && Objects.equals(
+                                    task.skipReason(),
+                                    result.skipReason() == null ? null : result.skipReason().name())
+                    ? result
+                    : null;
+        } catch (tools.jackson.core.JacksonException invalid) {
+            // Incomplete snapshots are not eligible for retry reuse.
+            return null;
+        }
     }
 
     private static Snapshot finish(Snapshot snapshot, State result) {
@@ -666,6 +824,8 @@ public final class RunHistory {
             item.put("name", node.name());
             item.put("fingerprint", node.fingerprint());
             item.put("needs", node.needs());
+            put(item, "action", node.action());
+            put(item, "displayName", node.displayName());
             nodes.add(item);
         }
         data.put("nodes", nodes);
@@ -825,7 +985,10 @@ public final class RunHistory {
                             task.daemonCheckedAt(),
                             task.attempts(),
                             task.inputDigest(),
-                            task.outputs()));
+                            task.outputs(),
+                            task.action(),
+                            task.displayName(),
+                            task.result()));
             saveTask(name);
         }
 
@@ -875,7 +1038,10 @@ public final class RunHistory {
                                 task.daemonCheckedAt(),
                                 task.attempts(),
                                 task.inputDigest(),
-                                task.outputs()));
+                                task.outputs(),
+                                task.action(),
+                                task.displayName(),
+                                task.result()));
                 saveTask(name);
             }
         }
@@ -900,8 +1066,24 @@ public final class RunHistory {
                 int attempts,
                 Map<String, String> outputs)
                 throws IOException {
+            completed(name, state, exitCode, error, time, attempts, outputs, null);
+        }
+
+        synchronized void completed(
+                String name,
+                State state,
+                Integer exitCode,
+                String error,
+                Instant time,
+                int attempts,
+                Map<String, String> outputs,
+                TaskResult result)
+                throws IOException {
             if (snapshot.state() == State.RUNNING) {
-                update(task(name).finish(state, time, exitCode, error).produced(attempts, outputs));
+                update(
+                        task(name)
+                                .finish(state, time, exitCode, error)
+                                .produced(attempts, outputs, result));
                 if (!outputs.isEmpty()) {
                     store.recordOutputs(snapshot.id(), name, outputs);
                 }
@@ -944,7 +1126,10 @@ public final class RunHistory {
                                 time,
                                 task.attempts(),
                                 task.inputDigest(),
-                                task.outputs()));
+                                task.outputs(),
+                                task.action(),
+                                task.displayName(),
+                                task.result()));
                 saveTask(name);
                 store.recordDaemonHealth(snapshot.id(), task.id(), health.name(), error, time);
             }

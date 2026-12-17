@@ -24,8 +24,7 @@ class RunDashboardTest {
                 tasks:
                   - id: build
                     outputs: [build_id]
-                    spec:
-                      run: |
+                    shell: |
                         echo dashboard-test
                         echo "build_id=7" >> "$DEVPULSE_OUTPUT"
                         sleep 3

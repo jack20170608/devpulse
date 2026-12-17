@@ -64,7 +64,7 @@ class ServerAdministrationTest {
     void refusesToStopActiveRunsAndClosesAdmissionWhenIdle() throws Exception {
         Files.writeString(
                 directory.resolve("run.yaml"),
-                "name: Build\ntasks:\n  - id: build\n    spec:\n      run: 'while :; do :; done'\n");
+                "name: Build\ntasks:\n  - id: build\n    shell: 'while :; do :; done'\n");
         var context =
                 ServerContext.open(AppConfig.embedded(directory.resolve("state.json"), directory));
         try (var running = ServerBootstrap.start(context)) {

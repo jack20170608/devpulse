@@ -1,10 +1,10 @@
 package io.github.devpulse.cli;
 
 import com.typesafe.config.ConfigException;
-import io.github.devpulse.execution.PulseConfiguration;
-import io.github.devpulse.execution.PulsePlan;
 import io.github.devpulse.execution.RunHistory;
 import io.github.devpulse.execution.WorkflowRun;
+import io.github.devpulse.execution.workflow.WorkflowConfiguration;
+import io.github.devpulse.execution.workflow.WorkflowPlan;
 import io.github.devpulse.review.TaskDetails;
 import io.github.devpulse.server.config.RunConfig;
 import java.io.IOException;
@@ -103,10 +103,10 @@ public final class RunStartCommand implements Callable<Integer> {
         }
 
         Path workflowFile;
-        PulseConfiguration config;
+        WorkflowConfiguration config;
         try {
             workflowFile = WorkflowFiles.resolve(directory, source, workflow);
-            config = PulseConfiguration.load(directory, workflowFile);
+            config = WorkflowConfiguration.load(directory, workflowFile);
         } catch (ConfigException | IOException exception) {
             return fail(
                     json,
@@ -118,7 +118,7 @@ public final class RunStartCommand implements Callable<Integer> {
                     exception);
         }
 
-        PulsePlan plan;
+        WorkflowPlan plan;
         try {
             plan = config.plan();
         } catch (ConfigException.BadValue exception) {
@@ -128,15 +128,6 @@ public final class RunStartCommand implements Callable<Integer> {
                     err,
                     ExitCodes.CONFIG_GRAPH,
                     "CONFIG_GRAPH",
-                    exception.getMessage(),
-                    exception);
-        } catch (IOException exception) {
-            return fail(
-                    json,
-                    out,
-                    err,
-                    ExitCodes.TARGET_INVALID,
-                    "TARGET_INVALID",
                     exception.getMessage(),
                     exception);
         }
@@ -168,10 +159,10 @@ public final class RunStartCommand implements Callable<Integer> {
                                 + WorkflowFiles.source(config.directory(), workflowFile)
                                 + ")");
                 for (var task : plan.tasks()) {
-                    out.println("[" + task.name() + "] needs: " + task.needs());
-                    out.println(task.command());
-                    TaskDetails.daemonDetails(task, plan.daemonOptions().get(task.name()))
-                            .forEach(out::println);
+                    out.println("[" + task.id() + "] needs: " + task.needs());
+                    out.println(task.name().source() + " / " + task.action().key());
+                    out.println(TaskDetails.source(task));
+                    TaskDetails.daemonDetails(task).forEach(out::println);
                 }
             }
             out.flush();
@@ -182,7 +173,7 @@ public final class RunStartCommand implements Callable<Integer> {
     }
 
     private int runRemote(
-            PulseConfiguration config,
+            WorkflowConfiguration config,
             Path workflowFile,
             boolean json,
             PrintWriter out,
@@ -255,6 +246,7 @@ public final class RunStartCommand implements Callable<Integer> {
                                 result.succeeded(),
                                 result.failed(),
                                 result.skipped(),
+                                result.cancelled(),
                                 result.daemons().name(),
                                 ok));
             } else {
@@ -265,7 +257,9 @@ public final class RunStartCommand implements Callable<Integer> {
                                 + result.failed()
                                 + " failed, "
                                 + result.skipped()
-                                + " skipped.");
+                                + " skipped, "
+                                + result.cancelled()
+                                + " cancelled.");
             }
             out.flush();
             return exitCodeFor(result);

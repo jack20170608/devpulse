@@ -40,6 +40,7 @@ public final class TaskDao extends BaseDaoJdbiImpl<TaskRecord, TaskKey> {
                                     + "error = :error, error_kind = :errorKind, "
                                     + "started_at = :startedAt, finished_at = :finishedAt, "
                                     + "log_path = :logPath, "
+                                    + "outcome = :outcome, skip_reason = :skipReason, result_json = :resultJson, "
                                     + "attempts = :attempts, input_digest = :inputDigest "
                                     + "WHERE run_id = :runId AND name = :name");
             Bindings.text(update, "runId", task.runId());
@@ -53,6 +54,9 @@ public final class TaskDao extends BaseDaoJdbiImpl<TaskRecord, TaskKey> {
             Bindings.text(update, "logPath", task.logPath());
             Bindings.number(update, "attempts", task.attempts());
             Bindings.text(update, "inputDigest", task.inputDigest());
+            Bindings.text(update, "outcome", task.outcome());
+            Bindings.text(update, "skipReason", task.skipReason());
+            Bindings.text(update, "resultJson", task.resultJson());
             update.execute();
         });
     }
@@ -68,7 +72,8 @@ public final class TaskDao extends BaseDaoJdbiImpl<TaskRecord, TaskKey> {
     /** Every task of several runs, ordered so each run reads back in its recorded order. */
     public List<TaskRecord> listByRuns(List<String> runIds) {
         return find(
-                "SELECT * FROM task WHERE run_id IN (<runIds>) ORDER BY run_id, seq, name",
+                "SELECT * EXCEPT (result_json), NULL AS result_json FROM task "
+                        + "WHERE run_id IN (<runIds>) ORDER BY run_id, seq, name",
                 Map.of(),
                 Map.of("runIds", runIds));
     }
@@ -95,6 +100,11 @@ public final class TaskDao extends BaseDaoJdbiImpl<TaskRecord, TaskKey> {
                 result.getString("reused_from"),
                 Bindings.integer(result, "attempts"),
                 result.getString("input_digest"),
+                result.getString("action"),
+                result.getString("display_name"),
+                result.getString("outcome"),
+                result.getString("skip_reason"),
+                result.getString("result_json"),
                 List.of());
     }
 }

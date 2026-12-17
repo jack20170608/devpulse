@@ -1,8 +1,8 @@
 package io.github.devpulse.server.api;
 
 import com.typesafe.config.ConfigException;
-import io.github.devpulse.execution.PulseConfiguration;
 import io.github.devpulse.execution.WorkflowFiles;
+import io.github.devpulse.execution.workflow.WorkflowConfiguration;
 import io.github.devpulse.server.http.ApiException;
 import io.github.devpulse.storage.jdbi.ContentHash;
 import io.muserver.rest.Description;
@@ -123,7 +123,7 @@ public final class WorkflowResource {
                         current == null ? null : ContentHash.sha256(current),
                         tag);
             }
-            PulseConfiguration.load(root, file, body.content()).plan();
+            WorkflowConfiguration.load(root, file, body.content()).plan();
             Files.createDirectories(file.getParent());
             if (!exists) {
                 Files.writeString(
@@ -172,7 +172,9 @@ public final class WorkflowResource {
                     .forEach(file ->
                             output.add(
                                     new WorkflowDto.Summary(
-                                            PulseConfiguration.id(file), source, file.toString())));
+                                            WorkflowConfiguration.id(file),
+                                            source,
+                                            file.toString())));
         } catch (IOException exception) {
             throw new ApiException(500, "INFRASTRUCTURE", exception.getMessage());
         }
@@ -184,7 +186,7 @@ public final class WorkflowResource {
             var content = Files.readString(file, StandardCharsets.UTF_8);
             var detail =
                     new WorkflowDto.Detail(
-                            PulseConfiguration.id(file),
+                            WorkflowConfiguration.id(file),
                             WorkflowFiles.source(root, file),
                             file.toString(),
                             ContentHash.sha256(content),
@@ -205,8 +207,13 @@ public final class WorkflowResource {
             java.nio.file.Path root, java.nio.file.Path file, String content) {
         try {
             var tasks =
-                    PulseConfiguration.load(root, file, content).plan().tasks().stream()
-                            .map(task -> new WorkflowDto.Task(task.name(), task.needs()))
+                    WorkflowConfiguration.load(root, file, content).plan().tasks().stream()
+                            .map(task ->
+                                    new WorkflowDto.Task(
+                                            task.id(),
+                                            task.name().source(),
+                                            task.action().key(),
+                                            task.needs()))
                             .toList();
             return new WorkflowDto.Preview(tasks, null);
         } catch (ConfigException | IOException | IllegalArgumentException exception) {

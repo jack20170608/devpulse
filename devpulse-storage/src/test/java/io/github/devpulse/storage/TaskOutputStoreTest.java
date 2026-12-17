@@ -72,6 +72,11 @@ class TaskOutputStoreTest {
                 reusedFrom,
                 attempts,
                 digest,
+                "shell",
+                "Build",
+                null,
+                null,
+                null,
                 List.of());
     }
 
@@ -97,6 +102,40 @@ class TaskOutputStoreTest {
         assertThat(use).get().extracting(TaskRecord::attempts).isEqualTo(3);
         assertThat(use).get().extracting(TaskRecord::inputDigest).isEqualTo("digest-a");
         assertThat(use).get().extracting(TaskRecord::reusedFrom).isEqualTo("parent");
+    }
+
+    @Test
+    void readsStructuredResultsWithTheGraph() throws IOException {
+        var json = "{\"results\":[],\"stdout\":\"" + "a".repeat(65536) + "\"}";
+        store.updateTaskState(
+                new TaskRecord(
+                        "r1",
+                        "scan",
+                        "scan-id",
+                        0,
+                        "fp",
+                        "SKIPPED",
+                        null,
+                        null,
+                        null,
+                        BASE,
+                        BASE,
+                        "log",
+                        null,
+                        0,
+                        null,
+                        "shell",
+                        "Build",
+                        "SKIPPED",
+                        "EMPTY_LOOP",
+                        json,
+                        List.of()));
+        var task = store.tasks("r1").getFirst();
+        assertThat(task.action()).isEqualTo("shell");
+        assertThat(task.displayName()).isEqualTo("Build");
+        assertThat(task.outcome()).isEqualTo("SKIPPED");
+        assertThat(task.skipReason()).isEqualTo("EMPTY_LOOP");
+        assertThat(task.resultJson()).isEqualTo(json);
     }
 
     @Test

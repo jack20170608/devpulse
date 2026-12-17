@@ -65,6 +65,7 @@ public final class BashExecutor {
                         request.outputFile().toAbsolutePath().toString().replace('\\', '/'));
         Files.write(request.outputFile(), new byte[0]);
         if (Thread.interrupted()) throw new InterruptedException();
+        event(request.name(), log, "Started.");
         var process = builder.start();
         var io = Executors.newVirtualThreadPerTaskExecutor();
         try {
@@ -94,6 +95,7 @@ public final class BashExecutor {
                 // An early exit may close stdin before all script bytes are written.
                 if (!(failure.getCause() instanceof IOException)) throw failure;
             }
+            event(request.name(), log, "Finished with exit code " + rc + ".");
             Map<String, String> outputs =
                     discardFailedOutputs && rc != 0
                             ? Map.of()
@@ -114,6 +116,12 @@ public final class BashExecutor {
                 io.close();
             }
         }
+    }
+
+    private void event(String name, TaskLog log, String message) throws IOException {
+        log.event("INFO", message);
+        console.println("[" + name + "] " + message);
+        console.flush();
     }
 
     private Capture drain(Request request, TaskLog log, Process process, InputStream stream)

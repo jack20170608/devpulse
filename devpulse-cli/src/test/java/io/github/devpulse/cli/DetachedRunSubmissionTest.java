@@ -28,8 +28,7 @@ class DetachedRunSubmissionTest {
                 name: Build
                 tasks:
                   - id: build
-                    spec:
-                      run: "echo submitted"
+                    shell: "echo submitted"
                 """);
         var settings = AppConfig.embedded(directory.resolve("server.json"), directory);
         try (var running = ServerBootstrap.start(ServerContext.open(settings))) {

@@ -39,9 +39,11 @@ final class JdbiRunQueries implements RunQueries {
                 """
                 SELECT r.id, r.target, r.state, r.started_at, r.finished_at,
                        COUNT(t.name) AS task_count,
-                       COALESCE(SUM(CASE WHEN t.state = 'SUCCESS' THEN 1 ELSE 0 END), 0)
+                       COALESCE(SUM(CASE WHEN COALESCE(t.outcome, t.state) = 'SUCCESS' THEN 1 ELSE 0 END), 0)
                            AS succeeded,
-                       COALESCE(SUM(CASE WHEN t.state IN (%s) THEN 1 ELSE 0 END), 0) AS failed
+                       COALESCE(SUM(CASE WHEN COALESCE(t.outcome, t.state) IN (%s) THEN 1 ELSE 0 END), 0) AS failed,
+                       COUNT(CASE WHEN COALESCE(t.outcome, t.state) = 'SKIPPED' THEN 1 END) AS skipped,
+                       COUNT(CASE WHEN COALESCE(t.outcome, t.state) = 'CANCELLED' THEN 1 END) AS cancelled
                   FROM run r
                   LEFT JOIN task t ON t.run_id = r.id
                 %s
@@ -87,7 +89,9 @@ final class JdbiRunQueries implements RunQueries {
                 instant(result, "finished_at"),
                 result.getInt("task_count"),
                 result.getInt("succeeded"),
-                result.getInt("failed"));
+                result.getInt("failed"),
+                result.getInt("skipped"),
+                result.getInt("cancelled"));
     }
 
     private static Instant instant(ResultSet result, String column) throws SQLException {

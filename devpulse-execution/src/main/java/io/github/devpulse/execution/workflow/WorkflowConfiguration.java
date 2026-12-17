@@ -53,9 +53,7 @@ public record WorkflowConfiguration(
         var source = YamlConfiguration.load(path, content);
         var fields = new Fields(source.root(), "workflow");
         fields.only(Set.of("name", "vars", "tasks"));
-        var filename = leaf.toString();
-        var dot = filename.lastIndexOf('.');
-        var id = dot > 0 ? filename.substring(0, dot) : filename;
+        var id = id(path);
         var name = fields.has("name") ? fields.string("name") : id;
         var tasks = new ArrayList<TaskDefinition>();
         var ids = new HashSet<String>();
@@ -76,6 +74,12 @@ public record WorkflowConfiguration(
 
     public WorkflowPlan plan() {
         return WorkflowPlan.create(this);
+    }
+
+    public static String id(Path file) {
+        var filename = file.getFileName().toString();
+        var dot = filename.lastIndexOf('.');
+        return dot > 0 ? filename.substring(0, dot) : filename;
     }
 
     record Fields(ConfigObject values, String path) {

@@ -1,11 +1,11 @@
 package io.github.devpulse.execution;
 
-import io.github.devpulse.bash.BashResult;
-import io.github.devpulse.bash.BashTaskAdapter;
 import io.github.devpulse.core.dag.DagDaemon;
 import io.github.devpulse.core.dag.DagRun;
 import io.github.devpulse.core.dag.DagWorkflow;
 import io.github.devpulse.core.dag.TaskKey;
+import io.github.devpulse.execution.workflow.TaskOutcome;
+import io.github.devpulse.execution.workflow.TaskRuntime;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Map;
@@ -27,7 +27,17 @@ public final class WorkflowRun {
             int succeeded,
             int failed,
             int skipped,
-            DaemonOutcome daemons) {}
+            DaemonOutcome daemons,
+            int cancelled) {
+        public Result(
+                RunHistory.State state,
+                int succeeded,
+                int failed,
+                int skipped,
+                DaemonOutcome daemons) {
+            this(state, succeeded, failed, skipped, daemons, 0);
+        }
+    }
 
     /**
      * Classify daemon health for exit-code purposes.
@@ -72,13 +82,13 @@ public final class WorkflowRun {
     }
 
     private final RunHistory.Writer history;
-    private final DagWorkflow workflow;
+    private final RunRecorder recorder;
     private final DagRun run;
 
-    public WorkflowRun(DagWorkflow workflow, RunHistory.Writer history, int jobs) {
+    WorkflowRun(DagWorkflow workflow, RunHistory.Writer history, int jobs, TaskRuntime runtime) {
         this.history = Objects.requireNonNull(history, "history");
-        this.workflow = Objects.requireNonNull(workflow, "workflow");
-        run = workflow.newRun(jobs, this::onEvent);
+        recorder = new RunRecorder(workflow, history, runtime);
+        run = workflow.newRun(jobs, recorder);
     }
 
     public Result execute() throws IOException, InterruptedException {
@@ -88,21 +98,21 @@ public final class WorkflowRun {
             history.ended(state);
             var succeeded = 0;
             var failed = 0;
-            for (var entry : result.tasks().entrySet()) {
-                var node = entry.getValue();
-                var health = result.daemons().get(entry.getKey());
-                if (node.state() == DagRun.NodeState.SUCCESS
-                        && (health == null || health.health() == DagDaemon.Health.READY)) {
-                    succeeded++;
-                } else if (node.state() == DagRun.NodeState.FAILED
-                        || node.state() == DagRun.NodeState.TIMED_OUT
-                        || node.state() == DagRun.NodeState.SUCCESS && health != null) {
-                    failed++;
-                }
+            var skipped = 0;
+            var cancelled = 0;
+            for (var task : history.snapshot().tasks()) {
+                if (task.outcome() == TaskOutcome.SUCCESS) succeeded++;
+                else if (task.failed()) failed++;
+                else if (task.skipped()) skipped++;
+                else if (task.outcome() == TaskOutcome.CANCELLED) cancelled++;
             }
-            var skipped = result.tasks().size() - succeeded - failed;
             return new Result(
-                    state, succeeded, failed, skipped, outcome(result.tasks(), result.daemons()));
+                    state,
+                    succeeded,
+                    failed,
+                    skipped,
+                    outcome(result.tasks(), result.daemons()),
+                    cancelled);
         } catch (InterruptedException exception) {
             finishFailure(RunHistory.State.CANCELLED, exception);
             throw exception;
@@ -128,74 +138,18 @@ public final class WorkflowRun {
         run.cancel();
     }
 
-    private void onEvent(DagRun.Event event) {
-        if (event.task() == null) {
-            return;
-        }
-        try {
-            if (event.daemon() != null) {
-                history.daemonChecked(
-                        event.task().id(),
-                        event.daemon().health(),
-                        message(event.daemon().error()),
-                        event.daemon().checkedAt());
-            } else if (event.result().state() == DagRun.NodeState.RUNNING) {
-                history.started(event.task().id());
-            } else if (event.result().state().isTerminal()) {
-                persist(event.task(), event.result());
-            }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
-    }
-
-    private void persist(TaskKey<?> key, DagRun.NodeResult result) throws IOException {
-        var state =
-                switch (result.state()) {
-                    case SUCCESS ->
-                            workflow.isDaemon(key)
-                                    ? RunHistory.State.READY
-                                    : RunHistory.State.SUCCESS;
-                    case FAILED, TIMED_OUT -> RunHistory.State.FAILED;
-                    case SKIPPED -> RunHistory.State.SKIPPED;
-                    case CANCELLED -> RunHistory.State.CANCELLED;
-                    default -> RunHistory.State.INTERRUPTED;
-                };
-        Integer code = null;
-        if (result.error() instanceof BashTaskAdapter.ExitFailure failure) {
-            code = failure.exitCode();
-        }
-        history.completed(
-                key.id(),
-                state,
-                code,
-                message(result.error()),
-                state == RunHistory.State.READY ? null : result.finishedAt(),
-                result.attempts(),
-                result.value() instanceof BashResult bash ? bash.outputs() : Map.of());
-    }
-
     private void finishFailure(RunHistory.State state, Throwable failure) {
         var snapshot = run.snapshot();
         try {
             for (var entry : snapshot.tasks().entrySet()) {
-                persist(entry.getKey(), entry.getValue());
+                recorder.persist(entry.getKey(), entry.getValue());
             }
             for (var entry : snapshot.daemons().entrySet()) {
-                var health = entry.getValue();
-                history.daemonChecked(
-                        entry.getKey().id(),
-                        health.health(),
-                        message(health.error()),
-                        health.checkedAt());
+                recorder.health(entry.getKey(), entry.getValue());
             }
             history.ended(state);
         } catch (IOException exception) {
             failure.addSuppressed(exception);
         }
-    }
-
-    private static String message(Throwable error) {
-        return error == null ? null : error.toString();
     }
 }

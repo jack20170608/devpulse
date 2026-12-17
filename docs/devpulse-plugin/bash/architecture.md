@@ -13,7 +13,8 @@
 | 类 | 职责 |
 |----|------|
 | `BashShell` | 定位并校验 Bash，提供一次性执行、脚本文件执行与探测 |
-| `BashTaskAdapter` | 把 `BashTaskDefinition` 绑定成 `DagTask<Integer>` / `DagDaemon<ProcessHandle>` |
+| `BashExecutor` | 执行一次已渲染的 shell，分流采集、有界返回并保留完整日志 |
+| `BashTaskAdapter` | 绑定 `DagDaemon<ProcessHandle>`，不解析工作流引用 |
 | `DaemonManager` | 长驻进程的启动、就绪、健康观测与手动停止 |
 | `EnvironmentGatherer` | 采集 OS、架构、Java、Bash、工具位置与项目标志 |
 | `TaskHistory` | 执行器写运行记录的最小接口（依赖倒置的接缝） |
@@ -54,7 +55,8 @@
 | Class | Role |
 |-------|------|
 | `BashShell` | Locates and validates Bash, runs one-shot commands, writes script files, probes the host |
-| `BashTaskAdapter` | Binds `BashTaskDefinition` to `DagTask<Integer>` / `DagDaemon<ProcessHandle>` |
+| `BashExecutor` | Executes one rendered shell attempt, returning bounded, separate streams and retaining full logs |
+| `BashTaskAdapter` | Binds `DagDaemon<ProcessHandle>` without parsing workflow references |
 | `DaemonManager` | Starts daemons, tracks readiness and health, and stops them on request |
 | `EnvironmentGatherer` | Collects OS, architecture, Java, Bash, tool locations, and project markers |
 | `TaskHistory` | The minimal run-record interface the executor writes through |

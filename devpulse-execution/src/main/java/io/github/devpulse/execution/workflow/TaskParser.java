@@ -129,6 +129,9 @@ final class TaskParser {
                             key,
                             "Use {{ registerName.outputs.key }} instead of a legacy needs reference.");
                 }
+                if (value.toString().contains("${params.")) {
+                    throw env.invalid(key, "Run parameters are not supported yet.");
+                }
                 environment.put(key, template(env, key, value.toString()));
             }
         }

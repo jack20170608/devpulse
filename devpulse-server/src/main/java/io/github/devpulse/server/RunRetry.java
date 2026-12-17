@@ -1,12 +1,14 @@
 package io.github.devpulse.server;
 
-import io.github.devpulse.bash.BashResult;
 import io.github.devpulse.execution.PlanManifest;
-import io.github.devpulse.execution.PulsePlan;
 import io.github.devpulse.execution.RetryPlan;
 import io.github.devpulse.execution.RunHistory;
 import io.github.devpulse.execution.RunService;
-import io.github.devpulse.execution.TaskFingerprints;
+import io.github.devpulse.execution.workflow.TaskAction;
+import io.github.devpulse.execution.workflow.TaskDefinition;
+import io.github.devpulse.execution.workflow.TaskOutcome;
+import io.github.devpulse.execution.workflow.TaskResult;
+import io.github.devpulse.execution.workflow.WorkflowPlan;
 import io.github.devpulse.server.http.ApiException;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -28,7 +30,7 @@ final class RunRetry {
     static RetryPlan plan(
             RunHistory.Snapshot parent,
             PlanManifest manifest,
-            PulsePlan current,
+            WorkflowPlan current,
             Path bash,
             boolean fromScratch) {
         var tasks = new LinkedHashMap<String, RunHistory.TaskState>();
@@ -37,34 +39,62 @@ final class RunRetry {
         var needs = new LinkedHashMap<String, List<String>>();
         var daemons = new LinkedHashSet<String>();
         for (var task : current.tasks()) {
-            needs.put(task.name(), task.needs());
-            if (task.daemon() != null) {
-                daemons.add(task.name());
+            needs.put(task.id(), task.needs());
+            if (task.action() instanceof TaskAction.Daemon) {
+                daemons.add(task.id());
             }
-            var previous = tasks.get(task.name());
+            var previous = tasks.get(task.id());
             if (previous != null) {
                 states.put(
-                        task.name(),
-                        previous.outputs().keySet().containsAll(task.outputs())
-                                ? previous.state()
-                                : RunHistory.State.INTERRUPTED);
+                        task.id(),
+                        previous.state() == RunHistory.State.SUCCESS && !complete(task, previous)
+                                ? RunHistory.State.INTERRUPTED
+                                : previous.state());
             }
         }
         return RetryPlan.compute(
                 manifest,
                 states,
-                TaskFingerprints.of(current.tasks(), current.daemonOptions()),
+                current.fingerprints(),
                 needs,
                 daemons,
                 fromScratch || !bash.toString().equals(manifest.bash()));
     }
 
+    private static boolean complete(TaskDefinition task, RunHistory.TaskState previous) {
+        var result = previous.result();
+        if (result == null
+                || result.outcome() != TaskOutcome.SUCCESS
+                || !task.action().key().equals(previous.action())
+                || !previous.outputs().equals(result.outputs())) return false;
+        if (task.loop() == null) return completeItem(task, result);
+        if (result.results().isEmpty()
+                || result.attempts() == 0
+                || result.results().stream()
+                        .anyMatch(item -> !item.skipped() && !completeItem(task, item)))
+            return false;
+        if (task.loop() instanceof TaskDefinition.Loop.Literal loop
+                && !loop.values().equals(result.results().stream().map(TaskResult::item).toList()))
+            return false;
+        return TaskResult.aggregate(result.results()).equals(result);
+    }
+
+    private static boolean completeItem(TaskDefinition task, TaskResult result) {
+        return result.outcome() == TaskOutcome.SUCCESS
+                && result.attempts() > 0
+                && result.stdout() != null
+                && result.stderr() != null
+                && (!(task.action() instanceof TaskAction.Shell shell)
+                        || result.rc() != null
+                                && result.outputs().keySet().containsAll(shell.outputs()));
+    }
+
     static RunService.Reuse results(RunHistory.Snapshot parent, RetryPlan decision) {
         var names = new LinkedHashSet<>(decision.reuse());
-        var reused = new LinkedHashMap<String, BashResult>();
+        var reused = new LinkedHashMap<String, TaskResult>();
         for (var task : parent.tasks()) {
             if (names.contains(task.name())) {
-                reused.put(task.name(), new BashResult(0, task.outputs()));
+                reused.put(task.name(), task.result());
             }
         }
         return new RunService.Reuse(parent.id(), reused);

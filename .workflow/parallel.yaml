@@ -2,22 +2,16 @@ name: parallel
 
 tasks:
   - id: alpha
-    kind: bash
-    spec:
-      run: |
-        sleep 0.2
-        echo "alpha done"
+    shell: |
+      sleep 0.2
+      echo "alpha done"
 
   - id: beta
-    kind: bash
-    spec:
-      run: |
-        sleep 0.2
-        echo "beta done"
+    shell: |
+      sleep 0.2
+      echo "beta done"
 
   - id: join
-    kind: bash
     needs: [alpha, beta]
-    spec:
-      run: |
-        echo "both branches finished"
+    shell: |
+      echo "both branches finished"

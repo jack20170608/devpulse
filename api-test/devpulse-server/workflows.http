@@ -30,7 +30,7 @@ If-None-Match: *
 Content-Type: application/json
 
 {
-  "content": "tasks:\n  - id: build\n    spec:\n      run: 'echo hello'\n"
+  "content": "tasks:\n  - id: build\n    shell: 'echo hello'\n"
 }
 
 > {%
@@ -50,7 +50,7 @@ If-Match: {{etag}}
 Content-Type: application/json
 
 {
-  "content": "tasks:\n  - id: build\n    spec:\n      run: 'echo hello again'\n"
+  "content": "tasks:\n  - id: build\n    shell: 'echo hello again'\n"
 }
 
 > {%
@@ -69,7 +69,7 @@ X-Devpulse-Client: {{client}}
 Content-Type: application/json
 
 {
-  "content": "tasks:\n  - id: build\n    spec:\n      run: 'echo hello'\n"
+  "content": "tasks:\n  - id: build\n    shell: 'echo hello'\n"
 }
 
 > {%

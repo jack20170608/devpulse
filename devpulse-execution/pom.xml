@@ -14,6 +14,10 @@
     <name>devpulse execution library</name>
     <dependencies>
         <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.github.devpulse</groupId>
             <artifactId>devpulse-core</artifactId>
             <version>${project.version}</version>

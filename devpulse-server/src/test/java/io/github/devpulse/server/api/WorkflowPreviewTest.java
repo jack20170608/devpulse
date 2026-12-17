@@ -23,9 +23,10 @@ class WorkflowPreviewTest {
                 tasks:
                   - id: test
                     needs: [compile]
-                    spec: {run: 'true'}
+                    shell: 'true'
                   - id: compile
-                    spec: {run: 'true'}
+                    name: Compile sources
+                    debug: compile
                 """);
         var invalid = "tasks: [\n";
         Files.writeString(definitions.resolve("broken.yaml"), invalid);
@@ -44,6 +45,8 @@ class WorkflowPreviewTest {
             var tasks = Json.parse(preview.body()).get("preview").get("tasks");
             assertThat(tasks.size()).isEqualTo(2);
             assertThat(tasks.get(0).get("name").asText()).isEqualTo("compile");
+            assertThat(tasks.get(0).get("displayName").asText()).isEqualTo("Compile sources");
+            assertThat(tasks.get(0).get("action").asText()).isEqualTo("debug");
             assertThat(tasks.get(1).get("needs").get(0).asText()).isEqualTo("compile");
 
             var broken = WorkflowApiTest.get(base + "/broken" + scope + "&preview=true");

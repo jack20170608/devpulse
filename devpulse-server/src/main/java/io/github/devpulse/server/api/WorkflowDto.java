@@ -11,7 +11,7 @@ public final class WorkflowDto {
 
     public record ListEnvelope(String view, String workspace, List<Summary> workflows) {}
 
-    public record Task(String name, List<String> needs) {}
+    public record Task(String name, String displayName, String action, List<String> needs) {}
 
     public record Preview(List<Task> tasks, String error) {}
 

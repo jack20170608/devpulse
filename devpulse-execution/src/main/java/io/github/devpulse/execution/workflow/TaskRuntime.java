@@ -16,7 +16,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeoutException;
 
 /** The execution policy of one run. Core sees a single invocation per node. */
@@ -42,6 +44,18 @@ public final class TaskRuntime {
     private final Path directory;
     private final PrintWriter console;
     private final TaskHistory history;
+    private final Map<String, TaskResult> interrupted = new ConcurrentHashMap<>();
+
+    public TaskResult interrupted(String id) {
+        return interrupted.get(id);
+    }
+
+    public TaskResult reuse(String id, TaskResult result) {
+        if (result.outcome() != TaskOutcome.SUCCESS)
+            throw new IllegalArgumentException("Cannot reuse " + id);
+        registers.publish(id, result);
+        return result;
+    }
 
     public TaskRuntime(
             RegisterStore registers,
@@ -77,6 +91,14 @@ public final class TaskRuntime {
                                         scope.forItem(items, index),
                                         items.get(index),
                                         index + 1));
+                    } catch (InterruptedException failure) {
+                        results.add(
+                                interrupted.getOrDefault(
+                                        task.id(),
+                                        TaskResult.attempt(
+                                                TaskOutcome.CANCELLED, null, 0, items.get(index))));
+                        interrupted.put(task.id(), TaskResult.aggregate(results));
+                        throw failure;
                     } catch (Failure failure) {
                         results.add(failure.result());
                         throw new Failure(
@@ -130,9 +152,7 @@ public final class TaskRuntime {
                 context.checkCancelled();
                 var result = attempt.result();
                 boolean done =
-                        task.until() == null
-                                ? !result.failed()
-                                : task.until().test(scope.forAttempt(result));
+                        task.until() == null ? !result.failed() : test(task.until(), scope, result);
                 if (done || count == task.retries()) {
                     if (done && !result.failed()) return result;
                     String message =
@@ -146,11 +166,25 @@ public final class TaskRuntime {
                     Thread.sleep(task.delay());
                 }
             }
+        } catch (InterruptedException error) {
+            interrupted.put(
+                    task.id(), TaskResult.attempt(TaskOutcome.CANCELLED, null, count, item));
+            throw error;
         } catch (IllegalArgumentException | TaskOutputs.Invalid error) {
             throw new Failure(
                     error.getMessage(),
                     TaskResult.attempt(TaskOutcome.FAILED, null, count, item),
                     error);
+        }
+    }
+
+    private static boolean test(
+            ExpressionEngine.Condition condition, VariableScope scope, TaskResult result)
+            throws Failure {
+        try {
+            return condition.test(scope.forAttempt(result));
+        } catch (IllegalArgumentException error) {
+            throw new Failure(error.getMessage(), result.classified(true), error);
         }
     }
 
@@ -161,7 +195,11 @@ public final class TaskRuntime {
             int index,
             int count,
             TaskLog log)
-            throws IOException, InterruptedException, TimeoutException, TaskOutputs.Invalid {
+            throws IOException,
+                    InterruptedException,
+                    TimeoutException,
+                    TaskOutputs.Invalid,
+                    Failure {
         return switch (task.action()) {
             case TaskAction.Shell shell -> shell(task.id(), shell, scope, item, index, count, log);
             case TaskAction.Debug debug -> {
@@ -205,9 +243,15 @@ public final class TaskRuntime {
             int index,
             int count,
             TaskLog log)
-            throws IOException, InterruptedException, TimeoutException, TaskOutputs.Invalid {
+            throws IOException,
+                    InterruptedException,
+                    TimeoutException,
+                    TaskOutputs.Invalid,
+                    Failure {
         var env = new LinkedHashMap<String, String>();
         shell.environment().forEach((key, template) -> env.put(key, template.text(scope)));
+        if (history != null && !env.isEmpty())
+            history.inputDigest(id, BashTaskAdapter.inputDigest(env));
         Path cwd = directory;
         if (shell.chdir() != null) {
             var relative = Path.of(shell.chdir().text(scope));
@@ -247,7 +291,7 @@ public final class TaskRuntime {
                             List.of(),
                             null);
             if (shell.failedWhen() != null) {
-                result = result.classified(shell.failedWhen().test(scope.forAttempt(result)));
+                result = result.classified(test(shell.failedWhen(), scope, result));
             }
             var error =
                     shell.failedWhen() == null

@@ -23,7 +23,7 @@ class DaemonCommandTest {
                 """
                 tasks:
                   - id: service
-                    spec:
+                    daemon:
                       run: "while :; do sleep 1; done"
                       ready:
                         cmd: "true"

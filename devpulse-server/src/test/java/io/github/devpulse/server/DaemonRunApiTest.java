@@ -29,7 +29,7 @@ class DaemonRunApiTest {
                 name: daemon
                 tasks:
                   - id: service
-                    spec:
+                    daemon:
                       run: "while test ! -f stopped-marker; do :; done"
                       ready:
                         cmd: "test -f marker"

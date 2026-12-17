@@ -37,7 +37,7 @@ class GroupedRunCommandTest {
         var folder = Files.createDirectory(directory.resolve(".workflow"));
         Files.writeString(
                 folder.resolve("dev.yaml"),
-                "tasks:\n  - id: build\n    spec:\n      run: 'while :; do sleep 1; done'\n");
+                "tasks:\n  - id: build\n    shell: 'while :; do sleep 1; done'\n");
         var context = context(directory);
         try (var server = ServerBootstrap.start(context)) {
             var start =
@@ -61,8 +61,7 @@ class GroupedRunCommandTest {
     void previewsAndStartsRetryByIdWithoutAWorkspace(@TempDir Path directory) throws Exception {
         var folder = Files.createDirectory(directory.resolve(".workflow"));
         Files.writeString(
-                folder.resolve("dev.yaml"),
-                "tasks:\n  - id: build\n    spec:\n      run: 'test -f allow'\n");
+                folder.resolve("dev.yaml"), "tasks:\n  - id: build\n    shell: 'test -f allow'\n");
         var context = context(directory);
         try (var server = ServerBootstrap.start(context)) {
             var port = server.port();

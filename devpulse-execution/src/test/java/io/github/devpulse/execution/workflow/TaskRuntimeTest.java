@@ -126,6 +126,7 @@ class TaskRuntimeTest {
         assertThat(failure(run, "explicit").attempts()).isOne();
         assertThat(failure(run, "assertion").attempts()).isEqualTo(2);
         assertThat(failure(run, "expression").attempts()).isOne();
+        assertThat(failure(run, "expression").rc()).isZero();
         assertThat(failure(run, "syntax").attempts()).isZero();
         assertThat(run.task(WorkflowPlan.key("syntax")).error()).hasMessageContaining("flow.yaml");
         assertThat(failure(run, "expired").rc()).isNull();

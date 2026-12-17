@@ -12,6 +12,7 @@ final class TaskReferences {
     private final Config source;
     private final Map<String, TaskDefinition> registers;
     private final Set<String> reads = new LinkedHashSet<>();
+    private final Set<String> variables = new LinkedHashSet<>();
     private Set<String> ancestors;
 
     TaskReferences(TaskDefinition task, Config source, Map<String, TaskDefinition> registers) {
@@ -35,6 +36,7 @@ final class TaskReferences {
                         .forEach((key, template) -> check(plan, "environment." + key, template));
                 check(plan, "failed_when", shell.failedWhen());
             }
+
             case TaskAction.Daemon daemon -> {
                 check(plan, "daemon.run", daemon.run());
                 check(plan, "daemon.ready.cmd", daemon.ready());
@@ -48,6 +50,10 @@ final class TaskReferences {
             }
         }
         return Set.copyOf(reads);
+    }
+
+    Set<String> variables() {
+        return Set.copyOf(variables);
     }
 
     private void check(WorkflowPlan plan, String field, Template template) {
@@ -69,7 +75,10 @@ final class TaskReferences {
             throw invalid(field, "result is only available in until and failed_when.");
         }
         var producer = registers.get(name);
-        if (producer == null) return;
+        if (producer == null) {
+            if (!field.equals("name")) variables.add(name);
+            return;
+        }
         if (ancestors == null) ancestors = plan.ancestors(task.id());
         if (!ancestors.contains(producer.id())) {
             throw invalid(field, "Register " + name + " must come from an ancestor via needs.");

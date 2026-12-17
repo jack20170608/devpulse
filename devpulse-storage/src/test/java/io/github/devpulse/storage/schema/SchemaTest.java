@@ -104,6 +104,17 @@ class SchemaTest {
     }
 
     @Test
+    void refusesOlderV1WithoutRebuildingIt() throws IOException {
+        var jdbi = Jdbi.create("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
+        Schema.migrate(jdbi);
+        jdbi.useHandle(handle -> handle.execute("ALTER TABLE task DROP COLUMN result_json"));
+        assertThatThrownBy(() -> Schema.migrate(jdbi))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("rebuild it manually");
+        assertThatThrownBy(() -> Schema.migrate(jdbi)).hasMessageContaining("Incompatible V1");
+    }
+
+    @Test
     void refusesAStoreWrittenByANewerBuild() throws IOException {
         var jdbi = Jdbi.create("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
         Schema.migrate(jdbi);

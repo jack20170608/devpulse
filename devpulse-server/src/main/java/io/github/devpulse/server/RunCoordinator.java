@@ -4,12 +4,12 @@ import com.typesafe.config.ConfigException;
 import io.github.devpulse.bash.BashShell;
 import io.github.devpulse.bash.DaemonManager;
 import io.github.devpulse.execution.PlanManifest;
-import io.github.devpulse.execution.PulseConfiguration;
 import io.github.devpulse.execution.RetryPlan;
 import io.github.devpulse.execution.RunHistory;
 import io.github.devpulse.execution.RunService;
 import io.github.devpulse.execution.WorkflowFiles;
 import io.github.devpulse.execution.WorkflowRun;
+import io.github.devpulse.execution.workflow.WorkflowConfiguration;
 import io.github.devpulse.server.api.RunResource;
 import io.github.devpulse.server.config.AppConfig;
 import io.github.devpulse.server.config.RunConfig;
@@ -56,8 +56,8 @@ public final class RunCoordinator implements AutoCloseable {
     private record PreparedRun(
             Path root,
             Path file,
-            PulseConfiguration config,
-            io.github.devpulse.execution.PulsePlan plan,
+            WorkflowConfiguration config,
+            io.github.devpulse.execution.workflow.WorkflowPlan plan,
             String hash,
             BashShell shell,
             int jobs) {}
@@ -277,8 +277,8 @@ public final class RunCoordinator implements AutoCloseable {
         }
         Path root;
         Path file;
-        PulseConfiguration config;
-        io.github.devpulse.execution.PulsePlan plan;
+        WorkflowConfiguration config;
+        io.github.devpulse.execution.workflow.WorkflowPlan plan;
         String hash;
         BashShell shell;
         try {
@@ -289,7 +289,7 @@ public final class RunCoordinator implements AutoCloseable {
             file =
                     WorkflowFiles.resolve(
                             root, request.workflow().source(), request.workflow().name());
-            config = PulseConfiguration.load(root, file);
+            config = WorkflowConfiguration.load(root, file);
             plan = config.plan();
             hash = ContentHash.sha256(config.content());
         } catch (ConfigException exception) {

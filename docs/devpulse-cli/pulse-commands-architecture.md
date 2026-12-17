@@ -11,8 +11,8 @@
 - `devpulse-cli` 负责命令、参数和终端展示。`workflow` 操作 YAML 定义；`run` 与 `daemon`
   通过 HTTP 操作运行及进程；`server` 管理服务生命周期、配置和诊断。
 - `devpulse-execution` 使用 SnakeYAML Engine 的 YAML 1.2 Core Schema 解析单个映射文档，
-  将值转换成带位置的 Typesafe Config 值。`PulsePlan` 绑定任务定义与依赖；
-  `WorkflowRun` 记录调度事件，不直接管理进程。
+  将值转换成带位置的 Typesafe Config 值。`WorkflowPlan` 绑定任务定义与依赖；
+  `TaskRuntime` 执行动作，`RunRecorder` 记录调度事件，`WorkflowRun` 汇总语言结果。
 - `devpulse-core` 提供 JDK-only 的 `DagGraph`、`DagWorkflow` 和 `DagRun`。
   `devpulse-plugin/bash` 负责进程、节点输出、日志及 daemon 就绪、探测和停止。
 - `devpulse-server` 解析权威工作流、固定运行快照并维护中央数据库和运行目录。
@@ -23,7 +23,7 @@
 每个文件定义一个 DAG；`tasks` 是节点列表，`needs` 是依赖边。YAML 解析拒绝重复键、
 非字符串键、未知字段、锚点和别名。图校验拒绝未知依赖与环；拓扑顺序不是固定执行批次。
 
-实际执行通过非交互 Bash，不隐式开启 `errexit` 或 `pipefail`。进程以本机服务用户的权限执行，
+`shell` 和 `daemon` 通过非交互 Bash 执行，不隐式开启 `errexit` 或 `pipefail`。进程以本机服务用户的权限执行，
 不提供沙箱。普通失败影响依赖分支；长驻节点达到就绪后释放启动名额，失效时影响其后继。
 进程身份及启动脚本由服务端保存，工作流完成不隐式停止已启动的长驻进程。
 
@@ -41,8 +41,8 @@
   definitions, `run` and `daemon` access runs and processes over HTTP, and `server` manages server
   lifecycle, configuration, and diagnostics.
 - `devpulse-execution` parses a single mapping using SnakeYAML Engine's YAML 1.2 Core Schema and
-  converts values to Typesafe Config with source locations. `PulsePlan` binds task definitions and
-  dependencies; `WorkflowRun` records scheduling events without directly managing processes.
+  converts values to Typesafe Config with source locations. `WorkflowPlan` binds task definitions and
+  dependencies. `TaskRuntime` runs actions, `RunRecorder` records scheduler events, and `WorkflowRun` summarizes language outcomes.
 - `devpulse-core` provides the JDK-only `DagGraph`, `DagWorkflow`, and `DagRun`.
   `devpulse-plugin/bash` owns processes, node outputs, logs, and daemon readiness, probes, and stops.
 - `devpulse-server` resolves the authoritative workflow, freezes a run snapshot, and maintains
@@ -55,7 +55,7 @@ Each file defines one DAG: `tasks` is the node list and `needs` names dependency
 rejects duplicate or non-string keys, unknown fields, anchors, and aliases. Graph validation rejects
 unknown dependencies and cycles; topological order is not a fixed sequence of execution batches.
 
-Execution uses non-interactive Bash without enabling `errexit` or `pipefail`. Processes use the
+`shell` and `daemon` use non-interactive Bash without enabling `errexit` or `pipefail`. Processes use the
 local server user's permissions and are not sandboxed. Batch failures affect dependent branches.
 Daemons release their startup slots once ready and affect their dependents if they lose readiness.
 The server stores process identity and scripts; completion does not implicitly stop running daemons.
