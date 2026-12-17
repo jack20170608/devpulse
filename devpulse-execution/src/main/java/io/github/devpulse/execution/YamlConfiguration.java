@@ -33,7 +33,7 @@ import org.snakeyaml.engine.v2.resolver.CoreScalarResolver;
 import org.snakeyaml.engine.v2.resolver.ScalarResolver;
 import org.snakeyaml.engine.v2.schema.CoreSchema;
 
-final class YamlConfiguration {
+public final class YamlConfiguration {
     private static final int SIZE_LIMIT = 1024 * 1024;
     private static final CoreSchema SCHEMA =
             new CoreSchema() {
@@ -46,14 +46,14 @@ final class YamlConfiguration {
 
     private YamlConfiguration() {}
 
-    static String read(Path file) throws IOException {
+    public static String read(Path file) throws IOException {
         if (Files.size(file) > SIZE_LIMIT) {
             throw new IOException(file + ": YAML must not exceed 1 MiB.");
         }
         return Files.readString(file, StandardCharsets.UTF_8);
     }
 
-    static Config load(Path file, String source) throws IOException {
+    public static Config load(Path file, String source) throws IOException {
         if (source.getBytes(StandardCharsets.UTF_8).length > SIZE_LIMIT) {
             throw new IOException(file + ": YAML must not exceed 1 MiB.");
         }

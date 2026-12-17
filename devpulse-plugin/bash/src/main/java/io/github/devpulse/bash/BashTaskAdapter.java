@@ -4,8 +4,6 @@ import io.github.devpulse.core.dag.DagDaemon;
 import io.github.devpulse.core.dag.DagTask;
 import io.github.devpulse.core.dag.TaskContext;
 import io.github.devpulse.core.dag.TaskKey;
-import java.io.BufferedWriter;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
@@ -19,8 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executors;
 
 public final class BashTaskAdapter {
     public static final class ExitFailure extends Exception {
@@ -36,22 +32,18 @@ public final class BashTaskAdapter {
         }
     }
 
-    /** The environment variable naming the file a task appends its {@code key=value} outputs to. */
-    public static final String OUTPUT_VARIABLE = "DEVPULSE_OUTPUT";
-
-    private final BashShell bash;
+    private final BashExecutor executor;
     private final Path directory;
     private final PrintWriter out;
     private final TaskHistory history;
     private final DaemonManager daemons;
-    private final Object cleanupGate = new Object();
 
     public BashTaskAdapter(BashShell bash, Path directory, PrintWriter out) {
         this(bash, directory, out, null);
     }
 
     public BashTaskAdapter(BashShell bash, Path directory, PrintWriter out, TaskHistory history) {
-        this.bash = Objects.requireNonNull(bash, "bash");
+        executor = new BashExecutor(Objects.requireNonNull(bash, "bash"), out);
         this.directory =
                 Objects.requireNonNull(directory, "directory").toAbsolutePath().normalize();
         this.out = Objects.requireNonNull(out, "out");
@@ -108,15 +100,27 @@ public final class BashTaskAdapter {
                             : history.openLog(name, context.attempt() > 1)) {
                 context.checkCancelled();
                 outputFile = outputFile(name, context.attempt());
-                var builder = bash.script(directory).redirectErrorStream(true);
-                builder.environment().putAll(environment);
-                builder.environment()
-                        .put(OUTPUT_VARIABLE, outputFile.toString().replace('\\', '/'));
-                var process = builder.start();
                 event(taskLog, name, "INFO", "Started.");
-                var code = waitFor(name, command, context, process, taskLog);
                 try {
-                    return new BashResult(code, TaskOutputs.read(outputFile, definition.outputs()));
+                    var request =
+                            new BashExecutor.Request(
+                                    name,
+                                    command,
+                                    directory,
+                                    environment,
+                                    null,
+                                    outputFile,
+                                    definition.outputs());
+                    var result = executor.execute(request, taskLog, true);
+                    int code = result.exitCode();
+                    if (history != null) history.processExited(name, code);
+                    event(
+                            taskLog,
+                            name,
+                            code == 0 ? "INFO" : "ERROR",
+                            "Finished with exit code " + code + ".");
+                    if (code != 0) throw new ExitFailure(code);
+                    return result;
                 } catch (TaskOutputs.Invalid exception) {
                     event(taskLog, name, "ERROR", exception.getMessage());
                     throw exception;
@@ -124,12 +128,6 @@ public final class BashTaskAdapter {
             }
         } catch (IOException exception) {
             context.failRun(exception);
-            throw exception;
-        } catch (ExecutionException exception) {
-            context.failRun(exception.getCause());
-            if (exception.getCause() instanceof Error fatal) {
-                throw fatal;
-            }
             throw exception;
         } finally {
             if (history == null && outputFile != null) {
@@ -184,59 +182,7 @@ public final class BashTaskAdapter {
             return Files.createTempFile("devpulse-output-", ".env");
         }
         var outputs = Files.createDirectories(history.directory().resolve("outputs"));
-        var file = outputs.resolve(history.taskId(name) + "." + attempt + ".env");
-        Files.write(file, new byte[0]);
-        return file;
-    }
-
-    private int waitFor(
-            String name, String command, TaskContext context, Process process, TaskLog taskLog)
-            throws IOException, InterruptedException, ExecutionException, ExitFailure {
-        var transcript = taskLog.transcript();
-        var io = Executors.newVirtualThreadPerTaskExecutor();
-        try {
-            var output =
-                    io.submit(() -> {
-                        readOutput(name, context, process, transcript);
-                        return null;
-                    });
-            var input =
-                    io.submit(() -> {
-                        try (var stream = process.getOutputStream()) {
-                            stream.write(command.getBytes(StandardCharsets.UTF_8));
-                            stream.write('\n');
-                        }
-                        return null;
-                    });
-            var code = process.waitFor();
-            output.get();
-            if (history != null) {
-                history.processExited(name, code);
-            }
-            if (code == 0) {
-                try {
-                    input.get();
-                } catch (ExecutionException exception) {
-                    // A successful early exit may close stdin before all input is written.
-                    if (!(exception.getCause() instanceof IOException)) {
-                        throw exception;
-                    }
-                }
-            }
-            var level = code == 0 ? "INFO" : "ERROR";
-            event(taskLog, name, level, "Finished with exit code " + code + ".");
-            if (code != 0) {
-                throw new ExitFailure(code);
-            }
-            return code;
-        } finally {
-            try {
-                terminate(process.toHandle());
-            } finally {
-                io.shutdownNow();
-                io.close();
-            }
-        }
+        return outputs.resolve(history.taskId(name) + "." + attempt + ".env");
     }
 
     private DagDaemon.Handle<ProcessHandle> start(BashTaskDefinition task, TaskContext context)
@@ -271,71 +217,6 @@ public final class BashTaskAdapter {
         } catch (IOException exception) {
             context.failRun(exception);
             throw exception;
-        }
-    }
-
-    private void readOutput(
-            String name, TaskContext context, Process process, BufferedWriter transcript)
-            throws IOException, InterruptedException {
-        try (var stream = process.getInputStream();
-                var line = new ByteArrayOutputStream()) {
-            var buffer = new byte[8192];
-            var previousCarriageReturn = false;
-            while (true) {
-                if (Thread.interrupted()) {
-                    throw new InterruptedException("Log reader interrupted.");
-                }
-                var available = stream.available();
-                if (available == 0) {
-                    // Descendants may retain the pipe after Bash exits; never wait for their EOF.
-                    if (!process.isAlive()) {
-                        if (stream.available() == 0) {
-                            break;
-                        }
-                        continue;
-                    }
-                    Thread.sleep(10);
-                    continue;
-                }
-                var count = stream.read(buffer, 0, Math.min(available, buffer.length));
-                if (count < 0) {
-                    break;
-                }
-                for (var index = 0; index < count; index++) {
-                    if (previousCarriageReturn && buffer[index] == '\n') {
-                        previousCarriageReturn = false;
-                        continue;
-                    }
-                    previousCarriageReturn = buffer[index] == '\r';
-                    if (buffer[index] == '\n' || previousCarriageReturn) {
-                        writeLine(name, transcript, line);
-                    } else {
-                        line.write(buffer[index]);
-                    }
-                }
-            }
-            if (line.size() > 0) {
-                writeLine(name, transcript, line);
-            }
-        } catch (IOException exception) {
-            context.failRun(exception);
-            throw exception;
-        }
-    }
-
-    private void writeLine(String task, BufferedWriter transcript, ByteArrayOutputStream bytes)
-            throws IOException {
-        var line = bytes.toString(StandardCharsets.UTF_8);
-        bytes.reset();
-        transcript.write(line);
-        transcript.write('\n');
-        transcript.flush();
-        console(task, line);
-    }
-
-    private void terminate(ProcessHandle process) throws IOException {
-        synchronized (cleanupGate) {
-            ProcessTree.terminate(process, bash, directory);
         }
     }
 

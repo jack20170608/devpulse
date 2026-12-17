@@ -3,6 +3,12 @@ package io.github.devpulse.execution;
 import io.github.devpulse.bash.BashResult;
 import io.github.devpulse.bash.BashShell;
 import io.github.devpulse.bash.BashTaskAdapter;
+import io.github.devpulse.bash.TaskHistory;
+import io.github.devpulse.core.dag.DagRun;
+import io.github.devpulse.core.dag.DagWorkflow;
+import io.github.devpulse.execution.workflow.TaskAction;
+import io.github.devpulse.execution.workflow.TaskRuntime;
+import io.github.devpulse.execution.workflow.WorkflowPlan;
 import io.github.devpulse.storage.RunStore;
 import io.github.devpulse.storage.model.TaskResult;
 import java.io.IOException;
@@ -39,6 +45,28 @@ public final class RunService {
     }
 
     private RunService() {}
+
+    /** Bind a fresh runtime for each run, never for the lifetime of a reusable plan. */
+    public static DagRun newRun(
+            WorkflowPlan plan,
+            BashShell bash,
+            Path directory,
+            PrintWriter console,
+            TaskHistory history,
+            int jobs,
+            DagRun.Listener listener) {
+        var runtime = new TaskRuntime(plan.newRegisters(), bash, directory, console, history);
+        var workflow = DagWorkflow.builder(plan.graph());
+        for (var task : plan.tasks()) {
+            var key = WorkflowPlan.key(task.id());
+            if (task.action() instanceof TaskAction.Daemon daemon) {
+                workflow.daemon(key, runtime.daemon(task, daemon), daemon.options());
+            } else {
+                workflow.task(key, context -> runtime.execute(task, context));
+            }
+        }
+        return workflow.build().newRun(jobs, listener);
+    }
 
     /**
      * Run the plan to completion.

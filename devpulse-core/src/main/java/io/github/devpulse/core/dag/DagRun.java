@@ -386,6 +386,13 @@ public final class DagRun {
                 if (isNodeCancelled(key)) {
                     result = cancelled(result, cancellationCause(key));
                 }
+                if (result.state() == NodeState.SUCCESS
+                        && outcome.daemon() == null
+                        && workflow.isDaemon(key)) {
+                    synchronized (gate) {
+                        daemonResults.remove(key);
+                    }
+                }
                 update(key, result);
                 if (result.state() == NodeState.SUCCESS && outcome.daemon() != null) {
                     handles.put(key, outcome.daemon());
@@ -631,6 +638,13 @@ public final class DagRun {
                                                         .cast(batch.task().execute(context)),
                                                 null);
                                 case DagWorkflow.Daemon<?> daemon -> {
+                                    var completed = daemon.task().completeWithoutStarting(context);
+                                    if (completed.isPresent()) {
+                                        yield new Started(
+                                                node.key().resultType().cast(completed.get()),
+                                                null);
+                                    }
+                                    context.checkCancelled();
                                     var handle =
                                             Objects.requireNonNull(
                                                     daemon.task().start(context), "daemon handle");

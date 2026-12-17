@@ -162,10 +162,17 @@ tasks:
 
 约束：
 
-- `retries` 是总尝试次数（`retries: 3` 最多运行 3 次）；只有 `until` 为真才提前结束。
+- `retries` 是总尝试次数（1–10，缺省 1）。没有 `until` 时成功即停；有 `until` 时见 4.2。
 - `delay` 只发生两次尝试之间；最后一次后不 delay。
 - 没有 `changed_when`、`notify`、`ignore_errors`、`loop_control`、`tags`。
-- `daemon` 不接受 `environment`/`outputs`/`retries`/`timeout`（沿用现有 daemon 限制）；daemon 不允许放在 `loop` 中。
+- `id`、`name`、`vars`、`needs`、`when`、`register` 适用于所有动作。其余字段按下表限制：
+
+| 字段 | shell | daemon | debug / assert / fail |
+|---|---|---|---|
+| `loop`、`retries`、`delay`、`until` | 是 | 否 | 是 |
+| `environment`、`args.chdir`、`outputs`、`timeout`、`failed_when` | 是 | 否 | 否 |
+
+例如 `debug: ok` 可以配 `retries: 2`，不能配 `timeout: 2s`。`when: false` 合法，`failed_when: false`（含字符串形式）非法。旧任务的 `id` 保留，`kind`、`spec`、`env`、`retry` 不再接受。
 
 ### 3. 变量与表达式
 
@@ -182,6 +189,7 @@ tasks:
 
 - 任务只能引用其 **祖先任务**（通过 `needs` 传递闭包可达）的 register 变量；非祖先引用是 plan 期/运行期错误。
 - workflow 内 register 名字唯一；并行分支写同名 register 是校验错误。
+- `vars` 顶层键和 register 名匹配 `[A-Za-z_][A-Za-z0-9_]*`；保留 `item`、`loop`、`result`、`true`、`false`、`null`、`and`、`or`、`not`。声明的 register 名不能在非祖先位置退回到同名静态变量。
 - 不存在 `set_fact`、全局事实或隐式变量。
 - 模板只支持 `{{ var.path }}`：不带过滤器、算术、函数或方法调用。
 - `when`/`until`/`failed_when` 是裸表达式，不需要 `{{ }}`。
@@ -194,11 +202,12 @@ tasks:
 - 变量路径：`result.rc`、`prep.stdout`、`item`。
 - 比较：`==`、`!=`、`<`、`<=`、`>`、`>=`。
 - 布尔：`and`、`or`、`not`、括号。
-- `failed_when`/`until` 里的 `result` 指当前尝试结果；`failed_when` 也可以引用任务自己的 register 名吗？为避免歧义，**只使用 `result`**。
+- `failed_when`/`until` 里的 `result` 指当前尝试结果；不能引用任务自己的 register 名。
 - 不支持 Jinja 宏、`{% %}`、过滤器、函数调用、管道、任意方法调用。
 - 未定义变量、类型错误、语法错误是任务 `FAILED`，不是 `when=false`；不能忽略。
 - `name`/`environment`/`shell`/`args`/`loop` 可以包含 `{{ var.path }}`；`$VAR` 保持由 Bash 原样解释。
 - 表达式实现不引入模板引擎依赖：实现一个小型递归下降解析器即可。
+- 优先级从高到低为括号/值、比较、`not`、`and`、`or`；布尔运算短路，不做隐式类型转换。整值模板保留类型，混合文本只插入非空标量。配置结构错误在加载时报告，图与引用错误在规划时报告，求值错误不会转为跳过。
 
 ### 4. 语义
 
@@ -215,8 +224,15 @@ tasks:
 - `when` 对每个 item 单独求值；SKIPPED 的 item 不运行命令。
 - 每个 item 最多尝试 `retries` 次；每次尝试后先求 `failed_when`，再求 `until`。
 - 无 `failed_when` 时，默认失败是 Bash 非 0 退出码、超时或执行器异常。
-- `failed_when` 为单个表达式，覆盖默认失败判断；为真表示失败。
-- `until` 为真提前结束该 item；否则耗尽 `retries` 后按失败判断结束。
+- `failed_when` 仅覆盖 shell 正常退出后的失败判断，不能覆盖超时、取消、启动、输出契约或表达式错误。先计算失败，再用处理后的 `result` 判断 `until`。
+
+| 条件 | 处理 |
+|---|---|
+| 无 `until` | 成功即停；可重试失败在剩余次数内继续 |
+| `until` 为真 | 立即结束，保留本次成功或失败 |
+| `until` 为假 | 有剩余次数则继续，耗尽则失败，即使最后一次退出码为 0 |
+| 取消、表达式或基础设施错误 | 立即终止，不重试 |
+
 - 未忽略的 item 失败会停止剩余 item 并将整个任务记为 `FAILED`；不存在继续剩余 item 的开关。
 - `register` 的 loop 结果是：
 
@@ -225,10 +241,11 @@ tasks:
   results: [每个 item 的结果],
   failed: 任一 item 失败,
   skipped: 全部 item 跳过,
-  attempts: 每个 item 的尝试次数
+  attempts: 各 item 实际尝试次数之和，单项次数见 results 中的 attempts
 }
 ```
 
+- 跳过项计 0 次。`skipReason` 区分条件为假、空列表、全部项跳过与依赖失败；仅依赖失败阻断下游。
 - 没有 `register` 时，当前尝试结果用 `result` 访问。
 - 表达式错误一律 FAILED，不能被 `failed_when` 或任何开关吞掉。
 - `timeout` 是每次尝试超时；取消传播到运行中的 Bash；取消不执行后续任务。
@@ -243,6 +260,7 @@ tasks:
 #### 4.4 daemon
 
 - daemon 可出现在任意任务位置，不允许在 `loop` 中。
+- `when` 为假时不启动进程、不登记健康状态，仍释放下游。绑定通过 `DagDaemon.completeWithoutStarting` 返回完成值，不伪造 READY。
 - 沿用现有 daemon 生命周期：ready 后释放启动槽；不会自动停止；用户用 `stop`。
 - daemon 的 `outputs`/`environment`/`retries`/`timeout` 不支持（与现有实现一致）。
 
@@ -257,7 +275,7 @@ tasks:
   - `TaskRuntime`：变量、`when`、`loop`、`retries`/`until`/`failed_when`、`register`、结果。
   - `TaskOutcome`/`TaskResult`：最小结果模型。
   - `RunRecorder`：写入 run history，记录处理后的 outcome。
-- `devpulse-storage`：task 记录增加 outcome、failed、skipped、attempts；loop 结果可存结构化 results。按当前“baseline 可直接改”的策略处理 schema（若已有有价值数据则加迁移）。
+- `devpulse-storage`：修改 V1 基线，不升级旧库，由用户手动重建，不自动删除。复用 attempts，记录 outcome、跳过原因和结构化 results，从 outcome 派生 failed、skipped。
 - `devpulse-server`：`RunSnapshot`/`RunSummary` 返回 outcome、failed、skipped、attempts；日志接口不变。
 - `devpulse-cli`：`run`/`review` 使用新 parser；旧 `id/kind/spec` 明确报错。
 - Web 看板：DAG 节点显示 outcome；无需 block 展开、handler 阶段或 changed 标记。
@@ -268,6 +286,7 @@ tasks:
 - 顶层任务 id 保持不变；没有 block/嵌套层级。
 - loop item 结果保存在任务结果的 `results` 中，不单独创建任务记录。
 - 日志按任务保存；每个 attempt 和 item 的日志追加到任务日志，或按明确分隔符标注。
+- 每次尝试的 stdout、stderr 各保留最多 64 KiB 的完整 UTF-8 前缀并分别标记截断；完整内容写日志。历史保留最终结果（含实际 rc、输出与已处理的各项结果）；缺少下游所需结果时重跑，不伪造 rc。
 
 ### 6. 实施阶段
 
@@ -290,7 +309,7 @@ tasks:
 
 - `command`、`args.creates/removes`、`no_log`、`roles`、`meta`。
 
-### 7. 非目标与开放问题
+### 7. 非目标与实施决策
 
 非目标：
 
@@ -299,12 +318,7 @@ tasks:
 - 旧的 `id`/`kind`/`spec` schema 和自动迁移。
 - handlers/notify、ignore_errors、set_fact、block/rescue/always、changed_when。
 
-实现前仍需确定：
-
-1. 存储 schema：直接改 baseline 还是加迁移（取决于是否已有有价值数据）。
-2. loop 失败是否应立即停止剩余 item（本文默认是）。
-3. daemon 是否允许出现在 loop 中（本文禁止）。
-4. 表达式是否允许 `not`/括号和比较的全部组合（建议支持）。
+阶段 0 的决策见 2.2、3、4 和 5。进度见[实施计划](workflow-language-implementation-plan.md)。
 
 ### 8. 示例（完整）
 
@@ -509,10 +523,17 @@ Common fields:
 
 Constraints:
 
-- `retries` is the total attempt count (`retries: 3` runs at most 3 times); only a true `until` can end early.
+- `retries` is the total attempt count (1–10, default 1). Without `until`, stop on success; with `until`, see 4.2.
 - `delay` only happens between attempts, never after the last one.
 - No `changed_when`, `notify`, `ignore_errors`, `loop_control`, or `tags`.
-- `daemon` does not accept `environment`/`outputs`/`retries`/`timeout` (existing daemon limits); daemons are not allowed inside `loop`.
+- All actions accept `id`, `name`, `vars`, `needs`, `when`, and `register`. Other fields follow this matrix:
+
+| Fields | shell | daemon | debug / assert / fail |
+|---|---|---|---|
+| `loop`, `retries`, `delay`, `until` | Yes | No | Yes |
+| `environment`, `args.chdir`, `outputs`, `timeout`, `failed_when` | Yes | No | No |
+
+For example, `debug: ok` accepts `retries: 2` but not `timeout: 2s`. `when: false` is valid; `failed_when: false` (including the string form) is not. Keep task `id`, but reject legacy `kind`, `spec`, `env`, and `retry`.
 
 ### 3. Variables and expressions
 
@@ -529,6 +550,7 @@ Rules:
 
 - A task may reference register variables produced by its **ancestor tasks** (reachable through `needs`); non-ancestor references are plan-time/runtime errors.
 - Register names are unique in the workflow; parallel branches writing the same register name are validation errors.
+- Top-level `vars` keys and register names match `[A-Za-z_][A-Za-z0-9_]*`. Reserve `item`, `loop`, `result`, `true`, `false`, `null`, `and`, `or`, and `not`. A non-ancestor register reference cannot fall back to a static variable of the same name.
 - There is no `set_fact`, global fact, or implicit variable.
 - Templates support only `{{ var.path }}`: no filters, arithmetic, functions, or method calls.
 - `when`/`until`/`failed_when` are bare expressions, not wrapped in `{{ }}`.
@@ -541,11 +563,12 @@ Only a small expression language is supported:
 - Variable paths: `result.rc`, `prep.stdout`, `item`.
 - Comparisons: `==`, `!=`, `<`, `<=`, `>`, `>=`.
 - Booleans: `and`, `or`, `not`, parentheses.
-- In `failed_when`/`until`, `result` means the current attempt result; `failed_when` must not reference its own register name (avoid ambiguity) — use `result`.
+- In `failed_when`/`until`, `result` means the current attempt result; neither may reference the task's own register name.
 - No Jinja macros, `{% %}`, filters, function calls, pipes, or arbitrary method calls.
 - Undefined variables, type errors, and syntax errors make the task `FAILED`, not `when=false`; they cannot be ignored.
 - `name`/`environment`/`shell`/`args`/`loop` may contain `{{ var.path }}`; `$VAR` remains interpreted by Bash.
 - No template-engine dependency: implement a small recursive-descent parser.
+- Precedence from highest to lowest is parentheses/values, comparisons, `not`, `and`, `or`. Boolean operators short-circuit without implicit conversion. Whole-value templates preserve types; mixed text accepts only non-null scalars. Report structural errors at load time and graph/reference errors at planning time. Evaluation errors never become skips.
 
 ### 4. Semantics
 
@@ -562,8 +585,15 @@ Only a small expression language is supported:
 - `when` is evaluated per item; SKIPPED items do not run the command.
 - Each item attempts at most `retries` times; after each attempt evaluate `failed_when`, then `until`.
 - Without `failed_when`, default failure is a non-zero Bash exit code, timeout, or executor exception.
-- `failed_when` is one expression overriding default failure; true means failure.
-- A true `until` ends the item early; otherwise after `retries` are exhausted, evaluate failure.
+- `failed_when` overrides only normal shell exit classification, never timeouts, cancellation, startup, output contract, or expression errors. Evaluate failure first, then evaluate `until` against the processed `result`.
+
+| Condition | Behavior |
+|---|---|
+| No `until` | Stop on success; retry eligible failures while attempts remain |
+| `until` true | Stop and keep the current success or failure |
+| `until` false | Retry if possible; exhaustion fails even if the last exit code was 0 |
+| Cancellation, expression or infrastructure error | Stop immediately without retry |
+
 - An unignored item failure stops remaining items and marks the task `FAILED`; there is no switch to continue remaining items.
 - A loop's registered result is:
 
@@ -572,10 +602,11 @@ Only a small expression language is supported:
   results: [result per item],
   failed: any item failed,
   skipped: all items skipped,
-  attempts: attempt count per item
+  attempts: sum of actual attempts; individual counts are in results
 }
 ```
 
+- Skipped items count as zero attempts. `skipReason` distinguishes a false condition, empty list, all skipped items, and dependency failure; only the latter blocks dependents.
 - Without `register`, the current attempt result is available as `result`.
 - Expression errors are always FAILED and cannot be swallowed by `failed_when` or any switch.
 - `timeout` is per attempt; cancellation propagates to running Bash; cancellation skips later tasks.
@@ -590,6 +621,7 @@ Only a small expression language is supported:
 #### 4.4 Daemons
 
 - Daemons may appear at any task position, never inside `loop`.
+- A false `when` starts no process, records no health, and releases dependents. The binding returns a value through `DagDaemon.completeWithoutStarting` without faking READY.
 - Existing daemon lifecycle: readiness releases the startup slot; never auto-stopped; users run `stop`.
 - Daemons do not support `outputs`/`environment`/`retries`/`timeout` (existing behavior).
 
@@ -604,7 +636,7 @@ Only a small expression language is supported:
   - `TaskRuntime`: variables, `when`, `loop`, `retries`/`until`/`failed_when`, `register`, results.
   - `TaskOutcome`/`TaskResult`: minimal result model.
   - `RunRecorder`: writes processed outcomes to run history.
-- `devpulse-storage`: task records gain outcome, failed, skipped, attempts; loop results may be stored as structured results. Follow the current baseline-can-be-edited policy (add a migration if existing data matters).
+- `devpulse-storage`: edit the V1 baseline. Users manually rebuild old stores; do not upgrade or automatically delete them. Reuse attempts, record outcome, skip reason and structured results, and derive failed and skipped from outcome.
 - `devpulse-server`: `RunSnapshot`/`RunSummary` return outcome, failed, skipped, attempts; log endpoints unchanged.
 - `devpulse-cli`: `run`/`review` use the new parser; old `id/kind/spec` errors clearly.
 - Web dashboard: DAG nodes show outcome; no block expansion, handler stage, or changed marker.
@@ -615,6 +647,7 @@ Only a small expression language is supported:
 - Top-level task ids stay unchanged; no block/nested levels.
 - Loop item results live in the task result `results`; no separate task records.
 - Logs stay per task; each attempt/item appends to the task log, or is marked with an explicit separator.
+- Capture up to 64 KiB of complete UTF-8 prefixes for stdout and stderr separately per attempt, with individual truncation flags. Keep full logs. Retain final results including actual rc, outputs and processed items in history; rerun if downstream data is missing rather than fabricating rc.
 
 ### 6. Phases
 
@@ -637,7 +670,7 @@ Only a small expression language is supported:
 
 - `command`, `args.creates/removes`, `no_log`, roles, `meta`.
 
-### 7. Non-goals and open questions
+### 7. Non-goals and implementation decisions
 
 Non-goals:
 
@@ -646,12 +679,7 @@ Non-goals:
 - The old `id`/`kind`/`spec` schema and automatic migration.
 - handlers/notify, ignore_errors, set_fact, block/rescue/always, changed_when.
 
-Before implementation, still decide:
-
-1. Storage schema: edit the baseline directly or add a migration (depends on valuable existing data).
-2. Whether a loop failure stops remaining items immediately (default here: yes).
-3. Whether daemons are allowed in loop (default here: no).
-4. Whether expressions allow the full combination of `not`/parentheses/comparisons (recommended: yes).
+See 2.2, 3, 4, and 5 for phase 0 decisions. Track progress in the [implementation plan](workflow-language-implementation-plan.md).
 
 ### 8. Full example
 

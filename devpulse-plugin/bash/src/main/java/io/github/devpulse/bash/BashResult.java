@@ -4,8 +4,18 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** What a finished Bash task hands to its dependents: the exit code and its declared outputs. */
-public record BashResult(int exitCode, Map<String, String> outputs) {
+/** A normal process exit, before any workflow-specific failure policy is applied. */
+public record BashResult(
+        int exitCode,
+        Map<String, String> outputs,
+        String stdout,
+        String stderr,
+        boolean stdoutTruncated,
+        boolean stderrTruncated) {
+    public BashResult(int exitCode, Map<String, String> outputs) {
+        this(exitCode, outputs, "", "", false, false);
+    }
+
     public BashResult {
         outputs = Collections.unmodifiableMap(new LinkedHashMap<>(outputs));
     }
