@@ -77,11 +77,13 @@ tasks:
 | 字段 | 必需 | 说明 |
 |---|---|---|
 | `name` | 否 | 展示名；**不参与寻址**，id 永远是文件 stem |
-| `tasks` | 是 | 非空列表 |
+| `tasks` | 是 | 非空列表；可含静态 `include_tasks` 指令 |
+| `roles` | 否 | 顶层静态角色，加载 `roles/<name>/` |
 | `tasks[].id` | 是 | 文件内唯一；`^[a-z][a-z0-9_-]*$` |
 | `vars`、`tasks[].vars` | 否 | 工作流及任务局部变量 |
 | `tasks[].needs` | 否 | 依赖的任务 id；缺省无依赖 |
-| 动作字段 | 是 | `shell`、`daemon`、`debug`、`assert`、`fail` 五选一，详见[语言规范](workflow-language.md) |
+| `tasks[].tags`、`no_log`、`loop_control` | 否 | 标签选择、隐藏输出、循环展示/索引/等待 |
+| 动作字段 | 是 | `shell`、`command`、`daemon`、`debug`、`assert`、`fail`、`meta` 选一，详见[语言规范](workflow-language.md) |
 
 **校验规则**（服务端在提交阶段执行，失败不产生 run 记录）：
 
@@ -303,15 +305,17 @@ tasks:
 | Field | Required | Meaning |
 |---|---|---|
 | `name` | no | display name only; never used for addressing |
-| `tasks` | yes | non-empty list |
+| `tasks` | yes | non-empty list; may contain static `include_tasks` directives |
+| `roles` | no | top-level static roles loaded from `roles/<name>/` |
 | `tasks[].id` | yes | unique in the file, `^[a-z][a-z0-9_-]*$` |
 | `vars`, `tasks[].vars` | no | workflow and task-local variables |
 | `tasks[].needs` | no | dependency ids |
-| Action field | yes | exactly one of `shell`, `daemon`, `debug`, `assert`, `fail`; see the [language specification](workflow-language.md) |
+| `tasks[].tags`, `no_log`, `loop_control` | no | tag selection, hidden output, loop display/index/pause |
+| Action field | yes | exactly one of `shell`, `command`, `daemon`, `debug`, `assert`, `fail`, `meta`; see the [language specification](workflow-language.md) |
 
 Validation runs on the server at submission time, before any run record exists: a single YAML document, unknown top-level fields rejected, duplicate ids, dangling `needs` and cycles reported with location, empty files rejected.
 
-One file is one DAG. Cross-file dependencies do not exist.
+One file is one DAG. Static `include_tasks` and top-level `roles` flatten into this DAG at load time; dynamic includes and cross-file dependency edges remain unsupported.
 
 ### 5. Composition (phase 2)
 

@@ -13,6 +13,7 @@ public final class TaskContext {
     private final Map<TaskKey<?>, Object> dependencies;
     private final BooleanSupplier cancellation;
     private final Consumer<Throwable> failure;
+    private final Runnable endPlay;
     private final DaemonOptions daemonOptions;
 
     TaskContext(
@@ -21,12 +22,14 @@ public final class TaskContext {
             Map<TaskKey<?>, Object> dependencies,
             BooleanSupplier cancellation,
             Consumer<Throwable> failure,
+            Runnable endPlay,
             DaemonOptions daemonOptions) {
         this.taskId = taskId;
         this.attempt = attempt;
         this.dependencies = Collections.unmodifiableMap(new LinkedHashMap<>(dependencies));
         this.cancellation = cancellation;
         this.failure = failure;
+        this.endPlay = Objects.requireNonNull(endPlay, "endPlay");
         this.daemonOptions = daemonOptions;
     }
 
@@ -60,6 +63,11 @@ public final class TaskContext {
 
     public void failRun(Throwable cause) {
         failure.accept(Objects.requireNonNull(cause, "cause"));
+    }
+
+    /** Mark the run complete after this task; remaining nodes are skipped, not failed. */
+    public void endPlay() {
+        endPlay.run();
     }
 
     public void checkCancelled() throws InterruptedException {

@@ -7,6 +7,7 @@ import io.github.devpulse.core.dag.TaskKey;
 import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,6 +22,27 @@ public final class WorkflowPlan {
     private final VariableScope globals;
     private final Map<String, Set<String>> reads;
     private final Map<String, String> fingerprints;
+    private final List<String> tags;
+    private final List<String> skipTags;
+
+    private WorkflowPlan(
+            DagGraph graph,
+            Map<String, TaskDefinition> definitions,
+            List<TaskDefinition> tasks,
+            VariableScope globals,
+            Map<String, Set<String>> reads,
+            Map<String, String> fingerprints,
+            List<String> tags,
+            List<String> skipTags) {
+        this.graph = graph;
+        this.definitions = Map.copyOf(definitions);
+        this.tasks = List.copyOf(tasks);
+        this.globals = globals;
+        this.reads = Map.copyOf(reads);
+        this.fingerprints = fingerprints;
+        this.tags = List.copyOf(tags);
+        this.skipTags = List.copyOf(skipTags);
+    }
 
     private WorkflowPlan(
             WorkflowConfiguration config,
@@ -53,6 +75,8 @@ public final class WorkflowPlan {
         }
         reads = Map.copyOf(inputs);
         fingerprints = java.util.Collections.unmodifiableMap(hashes);
+        tags = List.of();
+        skipTags = List.of();
     }
 
     static WorkflowPlan create(WorkflowConfiguration config) {
@@ -78,6 +102,87 @@ public final class WorkflowPlan {
 
     public static TaskKey<TaskResult> key(String id) {
         return TaskKey.of(id, TaskResult.class);
+    }
+
+    /** Select tasks by tags; dependencies are included and skipped tags remove descendants. */
+    public WorkflowPlan select(List<String> tags, List<String> skipTags) {
+        var selected = new LinkedHashSet<String>();
+        var include = tags == null ? List.<String>of() : tags;
+        var skip = skipTags == null ? List.<String>of() : skipTags;
+        if (include.isEmpty()) {
+            selected.addAll(definitions.keySet());
+        } else {
+            for (var task : definitions.values()) {
+                if (task.tags().stream().anyMatch(include::contains)) selected.add(task.id());
+            }
+            if (selected.isEmpty()) {
+                throw new IllegalArgumentException("No tasks matched tags: " + include);
+            }
+            var queue = new ArrayDeque<>(selected);
+            while (!queue.isEmpty()) {
+                var current = queue.removeFirst();
+                for (var need : definitions.get(current).needs()) {
+                    if (selected.add(need)) queue.addLast(need);
+                }
+            }
+        }
+        if (!skip.isEmpty()) {
+            var excluded = new LinkedHashSet<String>();
+            for (var task : definitions.values()) {
+                if (task.tags().stream().anyMatch(skip::contains)) excluded.add(task.id());
+            }
+            var queue = new ArrayDeque<>(excluded);
+            while (!queue.isEmpty()) {
+                var current = queue.removeFirst();
+                for (var task : definitions.values()) {
+                    if (task.needs().contains(current) && excluded.add(task.id())) {
+                        queue.addLast(task.id());
+                    }
+                }
+            }
+            selected.removeAll(excluded);
+        }
+        if (selected.isEmpty()) {
+            throw new IllegalArgumentException("No tasks remain after tag selection.");
+        }
+        if (selected.size() == definitions.size()) return this;
+        var builder = DagGraph.builder();
+        for (var task : definitions.values()) {
+            if (selected.contains(task.id())) {
+                var needs =
+                        task.needs().stream()
+                                .filter(selected::contains)
+                                .<TaskKey<?>>map(WorkflowPlan::key)
+                                .toList();
+                builder.node(key(task.id()), needs);
+            }
+        }
+        var graph = builder.build();
+        var tasks =
+                graph.topologicalOrder().stream().map(key -> definitions.get(key.id())).toList();
+        var selectedReads = new LinkedHashMap<String, Set<String>>();
+        var selectedFingerprints = new LinkedHashMap<String, String>();
+        for (var task : tasks) {
+            selectedReads.put(task.id(), reads.get(task.id()));
+            selectedFingerprints.put(task.id(), fingerprints.get(task.id()));
+        }
+        return new WorkflowPlan(
+                graph,
+                definitions,
+                tasks,
+                globals,
+                selectedReads,
+                selectedFingerprints,
+                include,
+                skip);
+    }
+
+    public List<String> tags() {
+        return tags;
+    }
+
+    public List<String> skipTags() {
+        return skipTags;
     }
 
     public DagGraph graph() {

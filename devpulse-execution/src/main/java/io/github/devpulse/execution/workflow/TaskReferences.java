@@ -28,15 +28,30 @@ final class TaskReferences {
         check(plan, "name", task.name());
         check(plan, "when", task.when());
         check(plan, "until", task.until());
+        if (task.loopControl() != null)
+            check(plan, "loop_control.label", task.loopControl().label());
         switch (task.action()) {
             case TaskAction.Shell shell -> {
                 check(plan, "shell", shell.script());
-                check(plan, "args.chdir", shell.chdir());
-                shell.environment()
-                        .forEach((key, template) -> check(plan, "environment." + key, template));
-                check(plan, "failed_when", shell.failedWhen());
+                checkShellCommon(
+                        plan,
+                        shell.environment(),
+                        shell.chdir(),
+                        shell.creates(),
+                        shell.removes(),
+                        shell.failedWhen());
             }
-
+            case TaskAction.Command command -> {
+                check(plan, "command", command.command());
+                command.argv().forEach(value -> check(plan, "command", value));
+                checkShellCommon(
+                        plan,
+                        command.environment(),
+                        command.chdir(),
+                        command.creates(),
+                        command.removes(),
+                        command.failedWhen());
+            }
             case TaskAction.Daemon daemon -> {
                 check(plan, "daemon.run", daemon.run());
                 check(plan, "daemon.ready.cmd", daemon.ready());
@@ -48,8 +63,23 @@ final class TaskReferences {
                 check(plan, "assert.that", assertion.that());
                 check(plan, "assert.msg", assertion.message());
             }
+            case TaskAction.Meta ignored -> {}
         }
         return Set.copyOf(reads);
+    }
+
+    private void checkShellCommon(
+            WorkflowPlan plan,
+            Map<String, Template> environment,
+            Template chdir,
+            Template creates,
+            Template removes,
+            Condition failedWhen) {
+        check(plan, "args.chdir", chdir);
+        check(plan, "args.creates", creates);
+        check(plan, "args.removes", removes);
+        environment.forEach((key, template) -> check(plan, "environment." + key, template));
+        check(plan, "failed_when", failedWhen);
     }
 
     Set<String> variables() {

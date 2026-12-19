@@ -23,7 +23,9 @@ public record TaskResult(
         CONDITION_FALSE,
         EMPTY_LOOP,
         ALL_ITEMS_SKIPPED,
-        DEPENDENCY_FAILED
+        DEPENDENCY_FAILED,
+        ARGUMENT_SKIP,
+        END_PLAY
     }
 
     public TaskResult {

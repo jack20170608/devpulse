@@ -42,6 +42,7 @@ devpulse daemon stop --run RUN_ID --task service
 - `run start` 默认跟随控制台输出；`--detach` 只等待服务端返回运行 ID。中断跟随不会取消运行，
   取消请使用 `run cancel`。`--jobs` 只影响本次运行，不能超过服务端设定的上限。
   `run start --dry-run` 可离线预览计划，不与 `--detach` 同用。
+  `--tags` 只运行带有任一指定 tag 的任务及其依赖；`--skip-tags` 排除带指定 tag 的任务及下游。
 - `run show`、`run logs`、`run cancel`、`run retry` 和 daemon 命令使用明确的运行 ID，
   无需指定工作区。`run logs` 按任务读取，可用 `--tail`、`--grep` 筛选。
   `--tail 0` 不限制行数；文本模式默认不限，JSON 模式默认最后 200 行。

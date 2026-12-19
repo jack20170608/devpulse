@@ -22,7 +22,7 @@ final class TaskFingerprints {
             if (scope.containsKey(key)) vars.put(key, scope.get(key));
         }
         // Hash the validated definition, without presentation or shadowed/unused variables.
-        var definition = source.withoutKey("name");
+        var definition = source.withoutKey("name").withoutKey("tags");
         definition = sortedList(definition, "needs");
         definition = sortedList(definition, "outputs");
         definition = definition.withValue("vars", ConfigValueFactory.fromMap(vars));

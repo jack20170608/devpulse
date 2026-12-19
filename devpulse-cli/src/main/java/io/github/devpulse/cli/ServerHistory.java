@@ -122,13 +122,24 @@ final class ServerHistory {
     }
 
     String submit(Path workflow, Integer jobs) throws IOException, InterruptedException {
+        return submit(workflow, jobs, java.util.List.of(), java.util.List.of());
+    }
+
+    String submit(
+            Path workflow,
+            Integer jobs,
+            java.util.List<String> tags,
+            java.util.List<String> skipTags)
+            throws IOException, InterruptedException {
         var body =
                 Json.toJson(
                         new RunResource.Submit(
                                 workspace.toString(),
                                 workflow.toAbsolutePath().normalize().toString(),
                                 jobs,
-                                null));
+                                null,
+                                tags,
+                                skipTags));
         var response = send("/api/runs", body);
         requireStatus(response, 202);
         return runId(response);

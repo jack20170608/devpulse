@@ -54,6 +54,15 @@ public final class YamlConfiguration {
     }
 
     public static Config load(Path file, String source) throws IOException {
+        var value = loadValue(file, source);
+        if (!(value instanceof ConfigObject object)) {
+            throw new IOException(file + ": The YAML document must be a mapping.");
+        }
+        return object.toConfig();
+    }
+
+    /** Parse one YAML document without requiring a top-level mapping. */
+    public static ConfigValue loadValue(Path file, String source) throws IOException {
         if (source.getBytes(StandardCharsets.UTF_8).length > SIZE_LIMIT) {
             throw new IOException(file + ": YAML must not exceed 1 MiB.");
         }
@@ -87,10 +96,7 @@ public final class YamlConfiguration {
                             .composeString(source)
                             .orElseThrow(
                                     () -> new IOException(file + ": Empty YAML configuration."));
-            if (!(convert(node, file) instanceof ConfigObject object)) {
-                throw invalid(node, file, "The YAML document must be a mapping.");
-            }
-            return object.toConfig();
+            return convert(node, file);
         } catch (YamlEngineException exception) {
             throw new IOException(
                     "Invalid YAML in " + file + ": " + exception.getMessage(), exception);

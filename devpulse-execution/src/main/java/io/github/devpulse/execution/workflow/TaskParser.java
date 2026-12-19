@@ -6,6 +6,7 @@ import io.github.devpulse.bash.TaskOutputs;
 import io.github.devpulse.core.dag.DaemonOptions;
 import io.github.devpulse.execution.workflow.ExpressionEngine.Condition;
 import io.github.devpulse.execution.workflow.TaskDefinition.Loop;
+import io.github.devpulse.execution.workflow.TaskDefinition.LoopControl;
 import io.github.devpulse.execution.workflow.WorkflowConfiguration.Fields;
 import java.time.Duration;
 import java.util.HashSet;
@@ -18,12 +19,16 @@ import java.util.regex.Pattern;
 
 final class TaskParser {
     private static final Pattern TASK_ID = Pattern.compile("[a-z][a-z0-9_-]*");
-    private static final Set<String> ACTIONS = Set.of("shell", "daemon", "debug", "assert", "fail");
+    private static final Pattern TAG = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]*");
+    private static final Set<String> ACTIONS =
+            Set.of("shell", "command", "daemon", "debug", "assert", "fail", "meta");
     private static final Set<String> COMMON =
-            Set.of("id", "name", "vars", "needs", "when", "register");
-    private static final Set<String> BATCH = Set.of("loop", "retries", "delay", "until");
+            Set.of("id", "name", "vars", "needs", "when", "register", "tags", "no_log");
+    private static final Set<String> BATCH =
+            Set.of("loop", "loop_control", "retries", "delay", "until");
     private static final Set<String> SHELL =
             Set.of("environment", "args", "outputs", "timeout", "failed_when");
+    private static final Set<String> META = Set.of("flush_handlers", "noop", "end_play");
     private static final Map<String, String> LEGACY =
             Map.of(
                     "kind",
@@ -38,6 +43,11 @@ final class TaskParser {
     private TaskParser() {}
 
     static TaskDefinition parse(Fields task) {
+        return parse(task, Map.of(), List.of());
+    }
+
+    static TaskDefinition parse(
+            Fields task, Map<String, Object> inheritedVars, List<String> inheritedTags) {
         for (var key : task.values().keySet()) {
             if (LEGACY.containsKey(key)) {
                 throw task.invalid(key, "Legacy field " + key + ": " + LEGACY.get(key) + ".");
@@ -48,20 +58,26 @@ final class TaskParser {
         var actions = ACTIONS.stream().filter(task::has).toList();
         if (actions.size() != 1) {
             throw task.invalid(
-                    "action", "Expected exactly one of shell, daemon, debug, assert, fail.");
+                    "action",
+                    "Expected exactly one of shell, command, daemon, debug, assert, fail, meta.");
         }
         var key = actions.getFirst();
         var allowed = new HashSet<>(COMMON);
         allowed.add(key);
-        if (!key.equals("daemon")) allowed.addAll(BATCH);
-        if (key.equals("shell")) allowed.addAll(SHELL);
+        if (!key.equals("daemon") && !key.equals("meta")) allowed.addAll(BATCH);
+        if (key.equals("shell") || key.equals("command")) allowed.addAll(SHELL);
         task.only(allowed);
+        if (key.equals("daemon") && task.has("no_log")) {
+            throw task.invalid("no_log", "no_log is not supported for daemon tasks.");
+        }
         var action =
                 switch (key) {
                     case "shell" -> shell(task);
+                    case "command" -> command(task);
                     case "daemon" -> daemon(task.object(key));
                     case "debug" -> new TaskAction.Debug(message(task, key));
                     case "fail" -> new TaskAction.Fail(message(task, key));
+                    case "meta" -> meta(task);
                     case "assert" -> {
                         var assertion = task.object(key);
                         assertion.only(Set.of("that", "msg"));
@@ -85,68 +101,155 @@ final class TaskParser {
             }
             retries = count;
         }
+        var loop = loop(task);
+        var loopControl = loopControl(task, loop);
+        var vars = new LinkedHashMap<String, Object>();
+        vars.putAll(inheritedVars);
+        vars.putAll(task.variables());
+        var tags = new LinkedHashSet<String>(inheritedTags);
+        tags.addAll(names(task, "tags", TAG));
         return new TaskDefinition(
                 id,
                 task.has("name") ? template(task, "name") : new Template(id),
                 names(task, "needs", TASK_ID),
-                task.variables(),
+                vars,
                 action,
                 condition(task, "when"),
                 register,
-                loop(task),
+                loop,
                 retries,
                 duration(task, "delay", Duration.ZERO),
-                condition(task, "until"));
+                condition(task, "until"),
+                List.copyOf(tags),
+                noLog(task),
+                loopControl);
     }
 
     private static TaskAction.Shell shell(Fields task) {
-        Template chdir = null;
-        if (task.has("args")) {
-            var args = task.object("args");
-            args.only(Set.of("chdir"));
-            chdir = template(args, "chdir");
-        }
-        var environment = new LinkedHashMap<String, Template>();
-        if (task.has("environment")) {
-            var env = task.object("environment");
-            for (var entry : env.values().entrySet()) {
-                var key = entry.getKey();
-                if (!ExpressionEngine.IDENTIFIER.matcher(key).matches()
-                        || key.startsWith("DEVPULSE_")
-                        || key.equals("BASH_ENV")
-                        || key.equals("ENV")
-                        || key.startsWith("BASH_FUNC_")) {
-                    throw env.invalid(key, "Invalid or reserved environment name: " + key);
+        var args = shellArgs(task);
+        return new TaskAction.Shell(
+                template(task, "shell"),
+                environment(task),
+                args.chdir(),
+                args.creates(),
+                args.removes(),
+                outputs(task),
+                duration(task, "timeout", null),
+                condition(task, "failed_when"));
+    }
+
+    private static TaskAction.Command command(Fields task) {
+        Template command = null;
+        List<Template> argv = List.of();
+        var raw = task.required("command");
+        if (raw instanceof ConfigList values) {
+            if (values.isEmpty()) throw task.invalid("command", "Expected a nonempty argv list.");
+            var templates = new java.util.ArrayList<Template>();
+            for (var value : values) {
+                if (!(value.unwrapped() instanceof String text) || text.isBlank()) {
+                    throw new ConfigException.BadValue(
+                            value.origin(), task.path() + ".command", "Expected nonblank strings.");
                 }
-                var value = entry.getValue().unwrapped();
-                if (!(value instanceof String
-                        || value instanceof Boolean
-                        || value instanceof Number)) {
-                    throw env.invalid(key, "Expected a scalar environment value.");
-                }
-                if (value.toString().contains("${needs.")) {
-                    throw env.invalid(
-                            key,
-                            "Use {{ registerName.outputs.key }} instead of a legacy needs reference.");
-                }
-                if (value.toString().contains("${params.")) {
-                    throw env.invalid(key, "Run parameters are not supported yet.");
-                }
-                environment.put(key, template(env, key, value.toString()));
+                templates.add(template(task, "command", text));
             }
+            argv = List.copyOf(templates);
+        } else if (raw.unwrapped() instanceof String text && !text.isBlank()) {
+            command = template(task, "command", text);
+        } else {
+            throw task.invalid("command", "Expected a nonblank string or a nonempty argv list.");
         }
+        var args = shellArgs(task);
+        return new TaskAction.Command(
+                command,
+                argv,
+                environment(task),
+                args.chdir(),
+                args.creates(),
+                args.removes(),
+                outputs(task),
+                duration(task, "timeout", null),
+                condition(task, "failed_when"));
+    }
+
+    private static List<String> outputs(Fields task) {
         var outputs = names(task, "outputs", TaskOutputs.KEY);
         if (outputs.size() > TaskOutputs.MAX_KEYS
                 || outputs.stream().anyMatch(name -> name.length() > TaskOutputs.MAX_KEY_LENGTH)) {
             throw task.invalid("outputs", "Too many outputs or output key too long.");
         }
-        return new TaskAction.Shell(
-                template(task, "shell"),
-                environment,
-                chdir,
-                outputs,
-                duration(task, "timeout", null),
-                condition(task, "failed_when"));
+        return outputs;
+    }
+
+    private record ShellArgs(Template chdir, Template creates, Template removes) {}
+
+    private static ShellArgs shellArgs(Fields task) {
+        if (!task.has("args")) return new ShellArgs(null, null, null);
+        var args = task.object("args");
+        args.only(Set.of("chdir", "creates", "removes"));
+        return new ShellArgs(
+                template(args, "chdir"), template(args, "creates"), template(args, "removes"));
+    }
+
+    private static Map<String, Template> environment(Fields task) {
+        var environment = new LinkedHashMap<String, Template>();
+        if (!task.has("environment")) return environment;
+        var env = task.object("environment");
+        for (var entry : env.values().entrySet()) {
+            var key = entry.getKey();
+            if (!ExpressionEngine.IDENTIFIER.matcher(key).matches()
+                    || key.startsWith("DEVPULSE_")
+                    || key.equals("BASH_ENV")
+                    || key.equals("ENV")
+                    || key.startsWith("BASH_FUNC_")) {
+                throw env.invalid(key, "Invalid or reserved environment name: " + key);
+            }
+            var value = entry.getValue().unwrapped();
+            if (!(value instanceof String || value instanceof Boolean || value instanceof Number)) {
+                throw env.invalid(key, "Expected a scalar environment value.");
+            }
+            if (value.toString().contains("${needs.")) {
+                throw env.invalid(
+                        key,
+                        "Use {{ registerName.outputs.key }} instead of a legacy needs reference.");
+            }
+            if (value.toString().contains("${params.")) {
+                throw env.invalid(key, "Run parameters are not supported yet.");
+            }
+            environment.put(key, template(env, key, value.toString()));
+        }
+        return environment;
+    }
+
+    private static TaskAction.Meta meta(Fields task) {
+        var operation = task.string("meta");
+        if (!META.contains(operation)) {
+            throw task.invalid("meta", "Supported meta operations: " + META);
+        }
+        return new TaskAction.Meta(operation);
+    }
+
+    private static boolean noLog(Fields task) {
+        if (!task.has("no_log")) return false;
+        if (task.required("no_log").unwrapped() instanceof Boolean value) return value;
+        throw task.invalid("no_log", "Expected true or false.");
+    }
+
+    private static LoopControl loopControl(Fields task, Loop loop) {
+        if (!task.has("loop_control")) return null;
+        if (loop == null) throw task.invalid("loop_control", "loop_control requires loop.");
+        var control = task.object("loop_control");
+        control.only(Set.of("index_var", "label", "pause"));
+        String indexVar = null;
+        if (control.has("index_var")) {
+            indexVar = control.string("index_var");
+            if (!ExpressionEngine.IDENTIFIER.matcher(indexVar).matches()
+                    || ExpressionEngine.KEYWORDS.contains(indexVar)
+                    || Set.of("item", "loop", "result").contains(indexVar)) {
+                throw control.invalid("index_var", "Invalid or reserved variable name.");
+            }
+        }
+        return new LoopControl(
+                indexVar, template(control, "label"), duration(control, "pause", Duration.ZERO));
     }
 
     private static TaskAction.Daemon daemon(Fields daemon) {
@@ -188,14 +291,17 @@ final class TaskParser {
         fields.string(key);
         try {
             var duration = fields.values().toConfig().getDuration(key);
-            if (duration.toNanos() > 0 || key.equals("delay") && duration.isZero()) return duration;
+            if (duration.toNanos() > 0
+                    || (key.equals("delay") || key.equals("pause")) && duration.isZero()) {
+                return duration;
+            }
         } catch (ArithmeticException | ConfigException exception) {
             throw fields.invalid(key, "Invalid or oversized duration.");
         }
         throw fields.invalid(
                 key,
-                key.equals("delay")
-                        ? "Delay cannot be negative."
+                key.equals("delay") || key.equals("pause")
+                        ? "Duration cannot be negative."
                         : "Expected a positive duration.");
     }
 

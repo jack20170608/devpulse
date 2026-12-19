@@ -137,6 +137,7 @@ public final class DagRun {
     private final Map<TaskKey<?>, Throwable> nodeCancellations = new LinkedHashMap<>();
     private volatile boolean cancellationRequested;
     private volatile Throwable failureRequested;
+    private volatile boolean endPlayRequested;
     private volatile boolean monitoring = true;
     private boolean executed;
     private RunState state = RunState.PENDING;
@@ -251,7 +252,9 @@ public final class DagRun {
                     }
                     while (active < parallelism && !ready.isEmpty()) {
                         synchronized (gate) {
-                            if (cancellationRequested || failureRequested != null) {
+                            if (cancellationRequested
+                                    || failureRequested != null
+                                    || endPlayRequested) {
                                 break;
                             }
                             var key = ready.removeFirst();
@@ -275,6 +278,20 @@ public final class DagRun {
                         for (var key : workflow.topologicalOrder()) {
                             if (!submitted.contains(key) && !current(key).state().isTerminal()) {
                                 update(key, cancelled(current(key), cancellationCause(key)));
+                            }
+                        }
+                    } else if (endPlayRequested) {
+                        for (var key : workflow.topologicalOrder()) {
+                            if (!submitted.contains(key) && !current(key).state().isTerminal()) {
+                                update(
+                                        key,
+                                        new NodeResult(
+                                                NodeState.SKIPPED,
+                                                0,
+                                                null,
+                                                new IllegalStateException("end_play"),
+                                                null,
+                                                Instant.now()));
                             }
                         }
                     }
@@ -338,12 +355,26 @@ public final class DagRun {
                                     : results.values().stream()
                                                             .allMatch(result ->
                                                                     result.state()
-                                                                            == NodeState.SUCCESS)
-                                                    && daemonResults.values().stream()
-                                                            .allMatch(result ->
-                                                                    result.health()
-                                                                            == DagDaemon.Health
-                                                                                    .READY)
+                                                                                    == NodeState
+                                                                                            .SUCCESS
+                                                                            || (endPlayRequested
+                                                                                    && result
+                                                                                                    .state()
+                                                                                            == NodeState
+                                                                                                    .SKIPPED))
+                                                    && daemonResults.entrySet().stream()
+                                                            .allMatch(entry ->
+                                                                    entry.getValue().health()
+                                                                                    == DagDaemon
+                                                                                            .Health
+                                                                                            .READY
+                                                                            || (endPlayRequested
+                                                                                    && results.get(
+                                                                                                            entry
+                                                                                                                    .getKey())
+                                                                                                    .state()
+                                                                                            == NodeState
+                                                                                                    .SKIPPED))
                                             ? RunState.SUCCESS
                                             : RunState.FAILED;
                     finishedAt = Instant.now();
@@ -626,6 +657,7 @@ public final class DagRun {
                                             dependencies,
                                             () -> isNodeCancelled(node.key()),
                                             this::fail,
+                                            this::endPlay,
                                             node.action() instanceof DagWorkflow.Daemon<?> daemon
                                                     ? daemon.options()
                                                     : null);
@@ -899,6 +931,14 @@ public final class DagRun {
             throw fatal;
         }
         return new IllegalStateException("Workflow infrastructure failed.", cause);
+    }
+
+    private void endPlay() {
+        synchronized (gate) {
+            if (finishedAt == null) {
+                endPlayRequested = true;
+            }
+        }
     }
 
     private void abort(RunState terminalState, Throwable cause) {

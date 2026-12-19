@@ -98,7 +98,6 @@ class WorkflowConfigurationTest {
                 "shell: ok\ndelay: -1s",
                 "shell: ok\nretries: 0",
                 "shell: ok\nretries: 2.5",
-                "shell: ok\nargs: {creates: file}",
                 "shell: ok\noutputs: [name, name]",
                 "shell: ok\nenvironment: {DEVPULSE_OUTPUT: bad}",
                 "shell: ok\nregister: item",

@@ -61,7 +61,12 @@ record RunRecorder(DagWorkflow workflow, RunHistory.Writer history, TaskRuntime 
                                     : TaskResult.attempt(
                                             TaskOutcome.FAILED, null, node.attempts(), null);
                     case SKIPPED ->
-                            TaskResult.skipped(null, TaskResult.SkipReason.DEPENDENCY_FAILED);
+                            TaskResult.skipped(
+                                    null,
+                                    node.error() != null
+                                                    && "end_play".equals(node.error().getMessage())
+                                            ? TaskResult.SkipReason.END_PLAY
+                                            : TaskResult.SkipReason.DEPENDENCY_FAILED);
                     case CANCELLED -> {
                         var partial = runtime.interrupted(key.id());
                         yield partial != null

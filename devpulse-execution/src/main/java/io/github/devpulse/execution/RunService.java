@@ -187,7 +187,9 @@ public final class RunService {
                 RunService.class.getPackage().getImplementationVersion(),
                 parentRunId,
                 nodes,
-                workflow);
+                workflow,
+                plan.tags(),
+                plan.skipTags());
     }
 
     /**

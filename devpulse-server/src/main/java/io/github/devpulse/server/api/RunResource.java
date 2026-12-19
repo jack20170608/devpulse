@@ -50,13 +50,40 @@ public final class RunResource {
     public record ExecutionContext(String directory) {}
 
     public record Submit(
-            ExecutionContext execution, WorkflowSelection workflow, Integer jobs, String bash) {
-        public Submit(String directory, String workflow, Integer jobs, String bash) {
+            ExecutionContext execution,
+            WorkflowSelection workflow,
+            Integer jobs,
+            String bash,
+            List<String> tags,
+            List<String> skipTags) {
+        public Submit {
+            tags = tags == null ? List.of() : List.copyOf(tags);
+            skipTags = skipTags == null ? List.of() : List.copyOf(skipTags);
+        }
+
+        public Submit(
+                ExecutionContext execution, WorkflowSelection workflow, Integer jobs, String bash) {
+            this(execution, workflow, jobs, bash, List.of(), List.of());
+        }
+
+        public Submit(
+                String directory,
+                String workflow,
+                Integer jobs,
+                String bash,
+                List<String> tags,
+                List<String> skipTags) {
             this(
                     new ExecutionContext(directory),
                     new WorkflowSelection("path", workflow),
                     jobs,
-                    bash);
+                    bash,
+                    tags,
+                    skipTags);
+        }
+
+        public Submit(String directory, String workflow, Integer jobs, String bash) {
+            this(directory, workflow, jobs, bash, List.of(), List.of());
         }
     }
 

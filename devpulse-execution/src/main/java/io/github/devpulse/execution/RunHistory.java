@@ -490,7 +490,9 @@ public final class RunHistory {
                                     config.hasPath("workflow.content")
                                             ? config.getString("workflow.content")
                                             : null)
-                            : null);
+                            : null,
+                    config.hasPath("tags") ? config.getStringList("tags") : List.of(),
+                    config.hasPath("skipTags") ? config.getStringList("skipTags") : List.of());
         } catch (ConfigException exception) {
             throw new IOException(
                     "Cannot read plan manifest " + file + ": " + exception.getMessage(), exception);
@@ -829,6 +831,8 @@ public final class RunHistory {
             nodes.add(item);
         }
         data.put("nodes", nodes);
+        data.put("tags", manifest.tags());
+        data.put("skipTags", manifest.skipTags());
         writeData(directory.resolve(PLAN_FILE), data);
     }
 

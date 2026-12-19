@@ -23,7 +23,9 @@ public record PlanManifest(
         String toolVersion,
         String parentRunId,
         Map<String, Node> nodes,
-        WorkflowRef workflow) {
+        WorkflowRef workflow,
+        List<String> tags,
+        List<String> skipTags) {
 
     /** One node's execution-relevant definition, fingerprinted. */
     public record Node(
@@ -62,6 +64,30 @@ public record PlanManifest(
         var copy = new LinkedHashMap<String, Node>();
         nodes.forEach(copy::put);
         nodes = Collections.unmodifiableMap(copy);
+        tags = tags == null ? List.of() : List.copyOf(tags);
+        skipTags = skipTags == null ? List.of() : List.copyOf(skipTags);
+    }
+
+    public PlanManifest(
+            String target,
+            String workspace,
+            int parallelism,
+            String bash,
+            String toolVersion,
+            String parentRunId,
+            Map<String, Node> nodes,
+            WorkflowRef workflow) {
+        this(
+                target,
+                workspace,
+                parallelism,
+                bash,
+                toolVersion,
+                parentRunId,
+                nodes,
+                workflow,
+                List.of(),
+                List.of());
     }
 
     /** A plan recorded before workflow identity existed, or one with no workflow file behind it. */

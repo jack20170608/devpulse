@@ -61,6 +61,20 @@ public final class RunStartCommand implements Callable<Integer> {
             description = "Preview the execution plan without submitting a run.")
     private boolean dryRun;
 
+    @Option(
+            names = "--tags",
+            split = ",",
+            paramLabel = "TAG",
+            description = "Run only tasks carrying one of these tags, plus their dependencies.")
+    private java.util.List<String> tags = java.util.List.of();
+
+    @Option(
+            names = "--skip-tags",
+            split = ",",
+            paramLabel = "TAG",
+            description = "Exclude tasks carrying one of these tags and their descendants.")
+    private java.util.List<String> skipTags = java.util.List.of();
+
     @Option(names = "--detach", description = "Print the run ID without following execution.")
     private boolean detach;
 
@@ -121,7 +135,8 @@ public final class RunStartCommand implements Callable<Integer> {
         WorkflowPlan plan;
         try {
             plan = config.plan();
-        } catch (ConfigException.BadValue exception) {
+            plan = plan.select(tags, skipTags);
+        } catch (ConfigException.BadValue | IllegalArgumentException exception) {
             return fail(
                     json,
                     out,
@@ -169,7 +184,7 @@ public final class RunStartCommand implements Callable<Integer> {
             return ExitCodes.OK;
         }
 
-        return runRemote(config, workflowFile, json, out, err);
+        return runRemote(config, workflowFile, json, out, err, tags, skipTags);
     }
 
     private int runRemote(
@@ -177,7 +192,9 @@ public final class RunStartCommand implements Callable<Integer> {
             Path workflowFile,
             boolean json,
             PrintWriter out,
-            PrintWriter err) {
+            PrintWriter err,
+            java.util.List<String> tags,
+            java.util.List<String> skipTags) {
         try {
             if (!json && !detach) {
                 out.println(
@@ -189,7 +206,7 @@ public final class RunStartCommand implements Callable<Integer> {
                 out.flush();
             }
             var server = new ServerHistory(config.directory(), serverPort);
-            var id = server.submit(workflowFile, jobs);
+            var id = server.submit(workflowFile, jobs, tags, skipTags);
             if (detach) {
                 out.println(json ? ServerHistory.runIdJson(id) : id);
                 out.flush();

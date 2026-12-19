@@ -4,7 +4,7 @@
 
 ## 中文
 
-依据：[工作流语言设计](workflow-language.md)。本清单只涵盖 P0：在现有 DAG 调度器之上实现工作流语言，不新增 Maven 模块，对外一次性切换到新版 YAML。P1、P2 不在本次范围内。共 32 项待办、51 项直接依赖。每项末尾的“前置”表示必须先完成的任务。
+依据：[工作流语言设计](workflow-language.md)。本清单记录 P0 的 32 项任务，P0 已全部完成；随后追加实现了 P1 的简单项（`tags`、静态 `include_tasks`、`loop_control`）和 P2 全量（`command`、`args.creates/removes`、`no_log`、`roles`、`meta`）。P1 剩余的 `block`/`rescue`、`changed_when`/`handlers` 仍不在范围内。
 
 ### M1：规范、模型与规划（阶段 0–2）
 
@@ -55,7 +55,7 @@
 
 ## English
 
-Source: [Workflow language design](workflow-language.md). This checklist covers P0 only: add the workflow language above the existing DAG scheduler without creating a Maven module, then switch public entry points to the new YAML format in one release. P1 and P2 are out of scope. There are 32 tasks and 51 direct dependencies. “Prerequisites” lists tasks that must finish first.
+Source: [Workflow language design](workflow-language.md). This checklist records the 32 P0 tasks; P0 is complete. P1's simple items (`tags`, static `include_tasks`, `loop_control`) and all P2 items (`command`, `args.creates/removes`, `no_log`, `roles`, `meta`) were implemented afterward. The remaining P1 items (`block`/`rescue`, `changed_when`/`handlers`) remain out of scope.
 
 ### M1: Specification, model, and planning (phases 0–2)
 

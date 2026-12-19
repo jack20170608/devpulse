@@ -12,9 +12,10 @@ devpulse 是一个个人执行工作台。workflow YAML 是它的新语言，目
 
 - 变量与简单模板：`vars`、`register`、`{{ var.path }}`。
 - 条件与循环：`when`、`loop`（列表，`item`）、`retries`/`delay`/`until`、`failed_when`。
-- 动作：`shell`、`daemon`、`debug`、`assert`、`fail`。
+- 动作：`shell`、`command`、`daemon`、`debug`、`assert`、`fail`、`meta`。
 - 结果：`SUCCESS`、`SKIPPED`、`FAILED`、`CANCELLED`；循环结果有 `results` 列表。
 - DAG：`needs` 是唯一依赖声明；列表顺序不产生依赖；独立任务并行。
+- 已落地的 P1/P2 扩展：`tags`、静态 `include_tasks`、`loop_control`（`index_var`/`label`/`pause`）、`command`、`args.creates`/`removes`、`no_log`、顶层 `roles`、`meta`。
 
 明确 **不引入** Ansible 中被广泛批评或过于复杂的设计：
 
@@ -23,10 +24,10 @@ devpulse 是一个个人执行工作台。workflow YAML 是它的新语言，目
 - `ignore_errors`、`failed_when: false` 这种吞错误写法；错误应显式处理，不提供静默忽略。
 - `block`/`rescue`/`always` 的嵌套控制流（至少当前阶段不做）。
 - 完整 Jinja2：宏、过滤器、方法调用、`{% %}`、任意 Python 表达式。
-- `loop_control`、`with_*`、动态 include、roles、inventory、SSH、`become`、`delegate_to`。
+- `with_*`、动态 include、inventory、SSH、`become`、`delegate_to`、Ansible Galaxy。
 - 旧的 `id`/`kind`/`spec` schema；不保留双解析器，遇到旧字段直接报错。
 
-后续只有在有明确使用场景时，才逐个评估 `tags`、静态 `include_tasks`、`block`/`rescue`、`changed_when`/`handlers` 等能力；不在本版默认引入。
+P1 的简单项（`tags`、静态 `include_tasks`、`loop_control`）和 P2 的 `command`、`args.creates/removes`、`no_log`、顶层 `roles`、`meta` 已实现。`block`/`rescue`/`always` 与 `changed_when`/`handlers` 仍不在当前范围。
 
 ### 1. 核心模型
 
@@ -127,18 +128,41 @@ tasks:
 | `name` | 否 | 展示名；缺省为文件 stem |
 | `vars` | 否 | 静态变量 mapping，可为任意 YAML 值 |
 | `tasks` | 是 | 非空任务列表 |
+| `roles` | 否 | 顶层静态角色列表；每项可为角色名或 `{name, vars, tags}` |
 
 未知顶层字段报错。没有 `handlers`。
+
+`include_tasks` 是任务列表中的**静态包含指令**，不是 DAG 节点：
+
+```yaml
+- include_tasks: common/tasks.yaml
+  vars: {message: included}
+  tags: [shared]
+```
+
+被包含文件可以是任务列表，或带 `tasks` 的 mapping；路径相对当前文件解析。任务 id 合并后必须全局唯一；包含环和超过 32 层会报错。
+
+`roles` 从工作区的 `roles/<name>/` 静态加载：
+
+```text
+roles/<name>/tasks/main.yaml      # 必需
+roles/<name>/defaults/main.yaml   # 可选
+roles/<name>/vars/main.yaml       # 可选
+```
+
+角色任务继承 `defaults < workflow vars < role vars < include/role directive vars < task vars`；角色 `tags` 附加到其全部任务。
 
 #### 2.2 任务字段
 
 任务必须且只能有一个 action key：
 
 - `shell: <string>`：Bash 脚本；沿用现有 Bash 契约（`bash --noprofile --norc -s --`，不支持交互）。
+- `command: <string|list>`：直接执行 argv，不经过 shell 展开；字符串形式按空白和引号拆分。
 - `daemon: <mapping>`：devpulse 守护进程；包含 `run`、`ready: { cmd, timeout, interval, checkTimeout }`、可选 `stop`、`stopTimeout`。
 - `debug: <string|mapping>`：`msg` 展示；无副作用。
 - `assert: <mapping>`：`that`（单个表达式，不再做列表隐式 AND）、可选 `msg`。
 - `fail: <string|mapping>`：`msg`，无条件失败。
+- `meta: <operation>`：调度器操作，支持 `noop`、`flush_handlers`、`end_play`；不启动进程。
 
 通用字段：
 
@@ -150,10 +174,13 @@ tasks:
 | `vars` | 任务级静态变量 |
 | `when` | 单个布尔表达式；为假则 SKIPPED |
 | `environment` | 环境变量 mapping；值可模板化 |
-| `args` | 仅支持 `chdir`（相对工作区解析） |
+| `tags` | 任务标签列表；`--tags`/`--skip-tags` 选择 |
+| `no_log` | 布尔值；隐藏 shell/command 输出及 debug/assert/fail 文本，daemon 不支持 |
+| `args` | `chdir`、`creates`、`removes`；后两者满足条件时直接 SKIPPED |
 | `outputs` | 声明的 Bash 输出键（沿用 `$DEVPULSE_OUTPUT`） |
 | `register` | 把任务结果注册为变量；workflow 内唯一 |
 | `loop` | 列表表达式；v1 必须解析为 list |
+| `loop_control` | `index_var`（0 起始）、`label`（展示模板）、`pause`（项间等待） |
 | `retries` | 总尝试次数；缺省 1，不弄隐式默认值 |
 | `delay` | 两次尝试间隔；缺省 0s，允许 `0s` |
 | `until` | 表达式；每次尝试后求值，为真才结束 |
@@ -164,13 +191,13 @@ tasks:
 
 - `retries` 是总尝试次数（1–10，缺省 1）。没有 `until` 时成功即停；有 `until` 时见 4.2。
 - `delay` 只发生两次尝试之间；最后一次后不 delay。
-- 没有 `changed_when`、`notify`、`ignore_errors`、`loop_control`、`tags`。
+- 没有 `changed_when`、`notify`、`ignore_errors`。
 - `id`、`name`、`vars`、`needs`、`when`、`register` 适用于所有动作。其余字段按下表限制：
 
-| 字段 | shell | daemon | debug / assert / fail |
-|---|---|---|---|
-| `loop`、`retries`、`delay`、`until` | 是 | 否 | 是 |
-| `environment`、`args.chdir`、`outputs`、`timeout`、`failed_when` | 是 | 否 | 否 |
+| 字段 | shell / command | daemon | debug / assert / fail | meta |
+|---|---|---|---|---|
+| `loop`、`loop_control`、`retries`、`delay`、`until` | 是 | 否 | 是 | 否 |
+| `environment`、`args`、`outputs`、`timeout`、`failed_when` | 是 | 否 | 否 | 否 |
 
 例如 `debug: ok` 可以配 `retries: 2`，不能配 `timeout: 2s`。`when: false` 合法，`failed_when: false`（含字符串形式）非法。旧任务的 `id` 保留，`kind`、`spec`、`env`、`retry` 不再接受。
 
@@ -245,7 +272,7 @@ tasks:
 }
 ```
 
-- 跳过项计 0 次。`skipReason` 区分条件为假、空列表、全部项跳过与依赖失败；仅依赖失败阻断下游。
+- 跳过项计 0 次。`skipReason` 区分 `CONDITION_FALSE`、`EMPTY_LOOP`、`ALL_ITEMS_SKIPPED`、`DEPENDENCY_FAILED`、`ARGUMENT_SKIP`（`args.creates/removes`）与 `END_PLAY`（`meta: end_play` 后的剩余任务）；仅依赖失败阻断下游。
 - 没有 `register` 时，当前尝试结果用 `result` 访问。
 - 表达式错误一律 FAILED，不能被 `failed_when` 或任何开关吞掉。
 - `timeout` 是每次尝试超时；取消传播到运行中的 Bash；取消不执行后续任务。
@@ -300,20 +327,29 @@ tasks:
 6. 更新 run history/API/CLI 最小字段。
 7. 更新内置 workflow、模板、配置文档和测试；跑 module 级测试。
 
-**P1（按需再评估，不在本版默认）**
+**P1（已实现简单项）**
 
 - `tags`、静态 `include_tasks`、`loop_control` 的 `index_var`/`label`/`pause`。
-- `block`/`rescue`/`always`、`changed_when`/`handlers`：只有出现具体使用场景且不会破坏简单性时再引入。
+- `block`/`rescue`/`always`、`changed_when`/`handlers` 仍不做。
 
-**P2（不做进 L2 核心）**
+**P2（已实现）**
 
-- `command`、`args.creates/removes`、`no_log`、`roles`、`meta`。
+- `command`、`args.creates/removes`、`no_log`、顶层 `roles`、`meta`。
+
+补充语义：
+
+- `command` 以 argv 直接启动，不经过 shell；字符串形式只做空白和引号拆分，不展开 `$VAR` 或通配符。
+- `args.creates` 存在或 `args.removes` 不存在时，任务直接记为 `SKIPPED`（`ARGUMENT_SKIP`），不启动进程。
+- `no_log` 隐藏 shell/command 的 stdout/stderr 以及 debug/assert/fail 文本；日志不写入这些内容，`register` 的声明 `outputs` 仍保留给下游。daemon 不支持 `no_log`。
+- `meta` 支持 `noop`、`flush_handlers`、`end_play`；`flush_handlers` 在 P1 简单项没有 handlers 时是无操作；`end_play` 停止继续调度，剩余任务记为 `SKIPPED`/`END_PLAY`，没有任务失败时整次运行成功。
+- `tags` 只选择带任一匹配 tag 的任务及其 `needs` 祖先；`skip-tags` 排除匹配任务及其下游。`--tags`/`--skip-tags` 的选择写入运行 manifest，重试沿用。
+- `loop_control.index_var` 绑定 0 起始索引；`label` 只影响展示；`pause` 在相邻 item 之间等待，可被取消打断。
 
 ### 7. 非目标与实施决策
 
 非目标：
 
-- Ansible 模块、inventory、SSH、`become`、`delegate_to`、roles/Galaxy、playbook 顶层 play 列表。
+- Ansible 模块、inventory、SSH、`become`、`delegate_to`、Ansible Galaxy、playbook 顶层 play 列表。
 - 完整 Jinja2/Python 表达式、任意方法调用、过滤器/测试体系。
 - 旧的 `id`/`kind`/`spec` schema 和自动迁移。
 - handlers/notify、ignore_errors、set_fact、block/rescue/always、changed_when。
@@ -373,9 +409,10 @@ This version keeps only a small set of clear capabilities:
 
 - Variables and simple templates: `vars`, `register`, `{{ var.path }}`.
 - Conditions and loops: `when`, `loop` (list, `item`), `retries`/`delay`/`until`, `failed_when`.
-- Actions: `shell`, `daemon`, `debug`, `assert`, `fail`.
+- Actions: `shell`, `command`, `daemon`, `debug`, `assert`, `fail`, `meta`.
 - Outcomes: `SUCCESS`, `SKIPPED`, `FAILED`, `CANCELLED`; loop results carry a `results` list.
 - DAG: `needs` is the only dependency declaration; list order does not create dependencies; independent tasks run in parallel.
+- Implemented P1/P2 extensions: `tags`, static `include_tasks`, `loop_control` (`index_var`/`label`/`pause`), `command`, `args.creates`/`removes`, `no_log`, top-level `roles`, and `meta`.
 
 We explicitly **do not** introduce Ansible designs that are widely criticized or too complex:
 
@@ -384,10 +421,10 @@ We explicitly **do not** introduce Ansible designs that are widely criticized or
 - Error swallowing via `ignore_errors` or `failed_when: false`; errors are handled explicitly, never silently ignored.
 - Nested control flow from `block`/`rescue`/`always` (not in this phase).
 - Full Jinja2: macros, filters, method calls, `{% %}`, arbitrary Python expressions.
-- `loop_control`, `with_*`, dynamic include, roles, inventory, SSH, `become`, `delegate_to`.
+- `with_*`, dynamic include, inventory, SSH, `become`, `delegate_to`, Ansible Galaxy.
 - The old `id`/`kind`/`spec` schema; no dual parser, old fields error immediately.
 
-Features such as `tags`, static `include_tasks`, `block`/`rescue`, `changed_when`/`handlers` are evaluated one at a time only after a concrete use case appears; they are not default features of this version.
+P1's simple items (`tags`, static `include_tasks`, `loop_control`) and P2's `command`, `args.creates/removes`, `no_log`, top-level `roles`, and `meta` are implemented. `block`/`rescue`/`always` and `changed_when`/`handlers` remain out of scope.
 
 ### 1. Core model
 
@@ -525,7 +562,7 @@ Constraints:
 
 - `retries` is the total attempt count (1–10, default 1). Without `until`, stop on success; with `until`, see 4.2.
 - `delay` only happens between attempts, never after the last one.
-- No `changed_when`, `notify`, `ignore_errors`, `loop_control`, or `tags`.
+- No `changed_when`, `notify`, or `ignore_errors`.
 - All actions accept `id`, `name`, `vars`, `needs`, `when`, and `register`. Other fields follow this matrix:
 
 | Fields | shell | daemon | debug / assert / fail |
@@ -606,7 +643,7 @@ Only a small expression language is supported:
 }
 ```
 
-- Skipped items count as zero attempts. `skipReason` distinguishes a false condition, empty list, all skipped items, and dependency failure; only the latter blocks dependents.
+- Skipped items count as zero attempts. `skipReason` distinguishes `CONDITION_FALSE`, `EMPTY_LOOP`, `ALL_ITEMS_SKIPPED`, `DEPENDENCY_FAILED`, `ARGUMENT_SKIP` (`args.creates/removes`), and `END_PLAY` (tasks remaining after `meta: end_play`); only dependency failure blocks dependents.
 - Without `register`, the current attempt result is available as `result`.
 - Expression errors are always FAILED and cannot be swallowed by `failed_when` or any switch.
 - `timeout` is per attempt; cancellation propagates to running Bash; cancellation skips later tasks.
@@ -661,20 +698,29 @@ Only a small expression language is supported:
 6. Update run history/API/CLI minimal fields.
 7. Update built-in workflows, templates, configuration docs, and tests; run module-level tests.
 
-**P1 (re-evaluate on demand; not default in this version)**
+**P1 (simple items implemented)**
 
 - `tags`, static `include_tasks`, `loop_control` (`index_var`/`label`/`pause`).
-- `block`/`rescue`/`always`, `changed_when`/`handlers`: only with a concrete use case that does not break simplicity.
+- `block`/`rescue`/`always`, `changed_when`/`handlers` remain out of scope.
 
-**P2 (not part of the L2 core)**
+**P2 (implemented)**
 
-- `command`, `args.creates/removes`, `no_log`, roles, `meta`.
+- `command`, `args.creates/removes`, `no_log`, top-level `roles`, `meta`.
+
+Additional semantics:
+
+- `command` starts argv directly without a shell; the string form only splits whitespace and quotes, with no `$VAR` or glob expansion.
+- With `args.creates` present or `args.removes` absent, the task is marked `SKIPPED` (`ARGUMENT_SKIP`) without starting a process.
+- `no_log` hides shell/command stdout/stderr and debug/assert/fail text; logs omit them, while declared `outputs` remain available to downstream registers. Daemons do not support `no_log`.
+- `meta` supports `noop`, `flush_handlers`, and `end_play`; `flush_handlers` is a no-op without handlers; `end_play` stops scheduling, remaining tasks are `SKIPPED`/`END_PLAY`, and the run succeeds unless a task failed.
+- `tags` selects tasks with any matching tag plus their `needs` ancestors; `skip-tags` removes matching tasks and their descendants. The selection is stored in the run manifest and reused on retry.
+- `loop_control.index_var` binds a zero-based index; `label` affects presentation only; `pause` waits between adjacent items and is cancellable.
 
 ### 7. Non-goals and implementation decisions
 
 Non-goals:
 
-- Ansible modules, inventory, SSH, `become`, `delegate_to`, roles/Galaxy, playbook top-level play lists.
+- Ansible modules, inventory, SSH, `become`, `delegate_to`, Ansible Galaxy, playbook top-level play lists.
 - Full Jinja2/Python expressions, arbitrary method calls, a filter/test system.
 - The old `id`/`kind`/`spec` schema and automatic migration.
 - handlers/notify, ignore_errors, set_fact, block/rescue/always, changed_when.

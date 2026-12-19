@@ -16,10 +16,18 @@ public record TaskDefinition(
         Loop loop,
         int retries,
         Duration delay,
-        Condition until) {
+        Condition until,
+        List<String> tags,
+        boolean noLog,
+        LoopControl loopControl) {
     public TaskDefinition {
         needs = List.copyOf(needs);
         vars = VariableScope.immutable(vars);
+        tags = List.copyOf(tags);
+    }
+
+    public record LoopControl(String indexVar, Template label, Duration pause) {
+        public static final LoopControl DEFAULT = new LoopControl(null, null, Duration.ZERO);
     }
 
     public sealed interface Loop {

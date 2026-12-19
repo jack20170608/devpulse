@@ -225,7 +225,9 @@ public final class RunCoordinator implements AutoCloseable {
                                     parent.workspace(),
                                     manifest.workflow().path(),
                                     request.jobs(),
-                                    null));
+                                    null,
+                                    manifest.tags(),
+                                    manifest.skipTags()));
             var plan =
                     RunRetry.plan(
                             parent,
@@ -290,7 +292,11 @@ public final class RunCoordinator implements AutoCloseable {
                     WorkflowFiles.resolve(
                             root, request.workflow().source(), request.workflow().name());
             config = WorkflowConfiguration.load(root, file);
-            plan = config.plan();
+            try {
+                plan = config.plan().select(request.tags(), request.skipTags());
+            } catch (IllegalArgumentException exception) {
+                throw new ApiException(422, "CONFIG_GRAPH", exception.getMessage());
+            }
             hash = ContentHash.sha256(config.content());
         } catch (ConfigException exception) {
             throw new ApiException(422, "CONFIG_INVALID", exception.getMessage());

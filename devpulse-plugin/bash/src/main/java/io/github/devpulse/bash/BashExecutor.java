@@ -38,10 +38,33 @@ public final class BashExecutor {
             Map<String, String> environment,
             Duration timeout,
             Path outputFile,
-            List<String> outputs) {
+            List<String> outputs,
+            List<String> argv,
+            boolean noLog) {
+        public Request(
+                String name,
+                String script,
+                Path directory,
+                Map<String, String> environment,
+                Duration timeout,
+                Path outputFile,
+                List<String> outputs) {
+            this(
+                    name,
+                    script,
+                    directory,
+                    environment,
+                    timeout,
+                    outputFile,
+                    outputs,
+                    List.of(),
+                    false);
+        }
+
         public Request {
-            if (script.isBlank())
-                throw new IllegalArgumentException("Bash scripts must not be blank.");
+            argv = argv == null ? List.of() : List.copyOf(argv);
+            if ((script == null || script.isBlank()) && argv.isEmpty())
+                throw new IllegalArgumentException("Command or Bash script must not be blank.");
             environment = Map.copyOf(environment);
             outputs = List.copyOf(outputs);
         }
@@ -57,8 +80,18 @@ public final class BashExecutor {
      */
     public BashResult execute(Request request, TaskLog log, boolean discardFailedOutputs)
             throws IOException, InterruptedException, TimeoutException, TaskOutputs.Invalid {
-        var builder = bash.script(request.directory());
-        builder.environment().putAll(request.environment());
+        ProcessBuilder builder;
+        if (request.argv().isEmpty()) {
+            builder = bash.script(request.directory());
+            builder.environment().putAll(request.environment());
+        } else {
+            builder = new ProcessBuilder(request.argv());
+            builder.directory(request.directory().toFile());
+            builder.environment().putAll(request.environment());
+            builder.environment().remove("BASH_ENV");
+            builder.environment().remove("ENV");
+            builder.environment().keySet().removeIf(name -> name.startsWith("BASH_FUNC_"));
+        }
         builder.environment()
                 .put(
                         OUTPUT_VARIABLE,
@@ -74,11 +107,13 @@ public final class BashExecutor {
             var input =
                     io.submit(() -> {
                         try (var stream = process.getOutputStream()) {
-                            stream.write(
-                                    request.script()
-                                            .replace("\r\n", "\n")
-                                            .getBytes(StandardCharsets.UTF_8));
-                            stream.write('\n');
+                            if (request.argv().isEmpty()) {
+                                stream.write(
+                                        request.script()
+                                                .replace("\r\n", "\n")
+                                                .getBytes(StandardCharsets.UTF_8));
+                                stream.write('\n');
+                            }
                         }
                         return null;
                     });
@@ -151,16 +186,16 @@ public final class BashExecutor {
                     }
                     cr = b == '\r';
                     if (cr || b == '\n') {
-                        flush(request.name(), log, line, true);
+                        flush(request, log, line, true);
                     } else {
                         if (line.size() >= CAPTURE_LIMIT && (b & 0xc0) != 0x80) {
-                            flush(request.name(), log, line, false);
+                            flush(request, log, line, false);
                         }
                         line.write(b);
                     }
                 }
             }
-            if (line.size() > 0) flush(request.name(), log, line, true);
+            if (line.size() > 0) flush(request, log, line, true);
             return capture;
         } catch (IOException failure) {
             // Do not leave the process blocked on a pipe if its log writer fails.
@@ -171,16 +206,17 @@ public final class BashExecutor {
         }
     }
 
-    private void flush(String name, TaskLog log, ByteArrayOutputStream bytes, boolean newline)
+    private void flush(Request request, TaskLog log, ByteArrayOutputStream bytes, boolean newline)
             throws IOException {
         var line = bytes.toString(StandardCharsets.UTF_8);
         bytes.reset();
+        if (request.noLog()) return;
         synchronized (log) {
             var transcript = log.transcript();
             transcript.write(line);
             if (newline) transcript.write('\n');
             transcript.flush();
-            console.println("[" + name + "] " + line);
+            console.println("[" + request.name() + "] " + line);
             console.flush();
         }
     }

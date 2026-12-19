@@ -115,4 +115,23 @@ class RunReuseTest {
                     .isEmpty();
         }
     }
+
+    @Test
+    void recordsTagSelectionInTheManifest() throws Exception {
+        var yaml =
+                """
+                tasks:
+                  - {id: one, tags: [one], debug: one}
+                  - {id: two, tags: [two], debug: two}
+                """;
+        try (var store = JdbiRunStore.open(root.resolve("central"))) {
+            store.migrate();
+            var history = new RunHistory(root, root.resolve("runs"), store);
+            var plan = plan(yaml).select(java.util.List.of("one"), java.util.List.of());
+            var run = execute(store, BashShell.discover(), plan, RunService.Reuse.NONE);
+            var manifest = history.plan(run.runId());
+            assertThat(manifest.tags()).containsExactly("one");
+            assertThat(manifest.nodes()).containsOnlyKeys("one");
+        }
+    }
 }

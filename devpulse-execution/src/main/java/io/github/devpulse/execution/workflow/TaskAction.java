@@ -10,10 +10,12 @@ public sealed interface TaskAction {
     default String key() {
         return switch (this) {
             case Shell ignored -> "shell";
+            case Command ignored -> "command";
             case Daemon ignored -> "daemon";
             case Debug ignored -> "debug";
             case Assert ignored -> "assert";
             case Fail ignored -> "fail";
+            case Meta ignored -> "meta";
         };
     }
 
@@ -21,6 +23,8 @@ public sealed interface TaskAction {
             Template script,
             Map<String, Template> environment,
             Template chdir,
+            Template creates,
+            Template removes,
             List<String> outputs,
             Duration timeout,
             Condition failedWhen)
@@ -28,6 +32,28 @@ public sealed interface TaskAction {
         public Shell {
             environment = Map.copyOf(environment);
             outputs = List.copyOf(outputs);
+        }
+    }
+
+    /** A direct argv invocation: no shell expansion and no Bash syntax. */
+    record Command(
+            Template command,
+            List<Template> argv,
+            Map<String, Template> environment,
+            Template chdir,
+            Template creates,
+            Template removes,
+            List<String> outputs,
+            Duration timeout,
+            Condition failedWhen)
+            implements TaskAction {
+        public Command {
+            environment = Map.copyOf(environment);
+            argv = List.copyOf(argv);
+            outputs = List.copyOf(outputs);
+            if ((command == null) == argv.isEmpty()) {
+                throw new IllegalArgumentException("command requires a string or a nonempty list");
+            }
         }
     }
 
@@ -44,4 +70,7 @@ public sealed interface TaskAction {
     record Assert(Condition that, Template message) implements TaskAction {}
 
     record Fail(Template message) implements TaskAction {}
+
+    /** A scheduler-only operation; no process is started. */
+    record Meta(String operation) implements TaskAction {}
 }

@@ -163,6 +163,25 @@ class RunCommandJsonTest {
     }
 
     @Test
+    void filtersTasksByTagsInThePlan() throws IOException {
+        write(
+                "tags",
+                """
+                tasks:
+                  - {id: prepare, debug: prepare, tags: [setup]}
+                  - {id: build, needs: [prepare], debug: build, tags: [test]}
+                  - {id: other, debug: other, tags: [other]}
+                """);
+        var result = execute("tags", "--dry-run", "--format", "json", "--tags", "test");
+
+        assertThat(result.exitCode()).isEqualTo(ExitCodes.OK);
+        var tasks = JsonParser.parseString(result.out()).getAsJsonObject().getAsJsonArray("tasks");
+        assertThat(tasks).hasSize(2);
+        assertThat(task(tasks, "build").get("name").getAsString()).isEqualTo("build");
+        assertThat(task(tasks, "prepare").get("name").getAsString()).isEqualTo("prepare");
+    }
+
+    @Test
     void mapsDaemonOutcomesToTheirOwnExitCodes() {
         assertThat(
                         RunStartCommand.exitCodeFor(
