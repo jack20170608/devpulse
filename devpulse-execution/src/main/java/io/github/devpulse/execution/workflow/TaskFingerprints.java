@@ -22,9 +22,19 @@ final class TaskFingerprints {
             if (scope.containsKey(key)) vars.put(key, scope.get(key));
         }
         // Hash the validated definition, without presentation or shadowed/unused variables.
-        var definition =
-                source.withoutKey("name").withValue("vars", ConfigValueFactory.fromMap(vars));
+        var definition = source.withoutKey("name");
+        definition = sortedList(definition, "needs");
+        definition = sortedList(definition, "outputs");
+        definition = definition.withValue("vars", ConfigValueFactory.fromMap(vars));
         var text = "L2:" + definition.render(ConfigRenderOptions.concise());
         return ContentHash.sha256(text);
+    }
+
+    /** Declaration order of edges and outputs is scheduling metadata, not execution identity. */
+    private static ConfigObject sortedList(ConfigObject source, String key) {
+        if (!source.containsKey(key)) return source;
+        var values = source.toConfig().getStringList(key);
+        return source.withValue(
+                key, ConfigValueFactory.fromIterable(values.stream().distinct().sorted().toList()));
     }
 }
