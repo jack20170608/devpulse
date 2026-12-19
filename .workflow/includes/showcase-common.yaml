@@ -1,0 +1,9 @@
+tasks:
+  - id: include-demo
+    name: Included task
+    shell: |
+      mkdir -p "{{ artifact }}"
+      printf 'included by %s\n' "{{ included_by }}" \
+        > "{{ artifact }}/included.txt"
+      cat "{{ artifact }}/included.txt"
+    register: include_result

@@ -1,0 +1,130 @@
+name: Showcase pipeline
+vars:
+  project: devpulse
+  targets: [api, web, worker]
+  artifact: .devpulse/showcase
+
+roles:
+  - name: showcase
+    tags: [role]
+
+tasks:
+  # Static include: its task ids join this workflow's DAG.
+  - include_tasks: includes/showcase-common.yaml
+    vars:
+      included_by: showcase
+    tags: [setup, include]
+
+  - id: prepare
+    name: Prepare demo workspace
+    tags: [setup]
+    shell: |
+      mkdir -p "{{ artifact }}"
+      rm -f "{{ artifact }}/attempts"
+      printf 'project=%s\n' "{{ project }}" > "{{ artifact }}/context.txt"
+      printf 'prepared\n'
+    register: prep
+
+  - id: command-demo
+    name: Direct command demo
+    needs: [prepare]
+    tags: [demo]
+    command: ["printf", "command argv: %s\n", "{{ project }}"]
+    register: command_result
+
+  - id: target-report
+    name: "Report {{ item }}"
+    needs: [prepare]
+    tags: [demo]
+    loop: "{{ targets }}"
+    loop_control:
+      index_var: index
+      label: "target {{ index }}: {{ item }}"
+      pause: 50ms
+    shell: |
+      printf 'target=%s index=%s\n' "{{ item }}" "{{ index }}" \
+        > "{{ artifact }}/target-{{ item }}.txt"
+      printf '%s' "{{ item }}"
+    register: target_result
+
+  - id: sentinel
+    name: Creates sentinel
+    needs: [prepare]
+    tags: [demo]
+    shell: |
+      printf 'created\n' > "{{ artifact }}/sentinel"
+    args:
+      creates: "{{ artifact }}/sentinel"
+    register: sentinel_result
+
+  - id: removed
+    name: Removes absent file (always skipped)
+    needs: [prepare]
+    tags: [demo]
+    shell: |
+      printf 'should not run\n'
+    args:
+      removes: "{{ artifact }}/never-created"
+    register: removed_result
+
+  - id: retry-demo
+    name: Succeeds on third attempt
+    needs: [prepare]
+    tags: [demo]
+    shell: |
+      n=$(cat "{{ artifact }}/attempts" 2>/dev/null || printf 0)
+      n=$((n + 1))
+      printf '%s\n' "$n" > "{{ artifact }}/attempts"
+      printf 'attempt %s\n' "$n"
+      test "$n" -ge 3
+    retries: 3
+    delay: 50ms
+    until: result.rc == 0
+    register: retry_result
+
+  - id: secret-demo
+    name: No-log demo
+    needs: [prepare]
+    tags: [demo]
+    no_log: true
+    shell: |
+      printf 'this output must be hidden\n'
+    register: secret_result
+
+  - id: assert-demo
+    name: Check showcase invariants
+    needs:
+      - command-demo
+      - include-demo
+      - removed
+      - retry-demo
+      - role-banner
+      - secret-demo
+      - target-report
+    tags: [demo]
+    assert:
+      that: include_result.rc == 0 and command_result.rc == 0 and role_result.rc == 0 and target_result.attempts == 3 and retry_result.attempts == 3 and removed_result.skipped == true and secret_result.stdout == ''
+      msg: "showcase invariants failed"
+
+  - id: meta-flush
+    name: Flush handlers (no-op without handlers)
+    needs: [assert-demo]
+    tags: [demo]
+    meta: flush_handlers
+
+  - id: summary
+    needs: [meta-flush]
+    tags: [demo]
+    debug: "showcase completed: {{ project }}"
+
+  - id: meta-end
+    name: End play
+    needs: [summary]
+    tags: [demo]
+    meta: end_play
+
+  - id: after-end
+    name: Should be skipped by end_play
+    needs: [meta-end]
+    tags: [demo]
+    debug: "this task should not run"

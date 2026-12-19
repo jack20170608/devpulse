@@ -1,0 +1,10 @@
+tasks:
+  - id: role-banner
+    name: Role preflight
+    shell: |
+      mkdir -p "{{ artifact_dir }}"
+      printf 'role=%s version=%s project=%s\n' \
+        "{{ role_label }}" "{{ role_version }}" "{{ project }}" \
+        > "{{ artifact_dir }}/role.txt"
+      cat "{{ artifact_dir }}/role.txt"
+    register: role_result

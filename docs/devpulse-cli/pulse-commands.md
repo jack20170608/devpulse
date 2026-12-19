@@ -4,7 +4,7 @@
 
 ## 中文
 
-[CLI 使用说明](../../devpulse-cli/README.md) | [服务端维护](../../devpulse-server/README.md) | [架构](pulse-commands-architecture.md)
+[CLI 使用说明](../../devpulse-cli/README.md) | [服务端维护](../../devpulse-server/README.md) | [架构](pulse-commands-architecture.md) | [Showcase](workflow-showcase.md)
 
 ### 工作流定义
 
