@@ -4,7 +4,9 @@
 
 ## 中文
 
-**状态：界面设计草案，不是已发布功能清单。** 当前行为见[服务端使用说明](../../devpulse-server/README.md)，产品边界见[个人执行工作台](product-positioning.md)。草图里的运行编号、任务和结果都是示例。
+**状态：三栏工作台已作为默认看板落地第一版；本文其余交互和结果类型仍按提案推进。** 当前行为见[服务端使用说明](../../devpulse-server/README.md)，产品边界见[个人执行工作台](product-positioning.md)。草图里的运行编号、任务和结果都是示例。
+
+第一版默认看板已接通真实的工作区、AI 会话、工作流和运行数据，提供三视图、任务详情/日志/结果（当前任务结果中的文本与 JSON）和底部 OpenCode 对话。工作区层级、完整的会话设置与权限审批、结果 artifact 和跨运行比较仍属后续；旧版看板保留在 `/dashboard.html`。
 
 用户可以在同一屏回答三个问题：**哪次运行出了问题？哪个任务失败了？有什么证据？** 对话可以贯穿多次运行，但运行记录不依赖对话存在。
 
@@ -92,7 +94,9 @@ commerce/                         工作区
 
 ## English
 
-**Status: UI design proposal, not a list of shipped features.** See the [server guide](../../devpulse-server/README.md) for current behavior and the [personal execution workbench](product-positioning.md) for product boundaries. Run numbers, tasks, and results in the sketch are illustrative.
+**Status: the three-pane workbench has shipped as the default dashboard in a first version; the remaining interactions and result types below are still proposals.** See the [server guide](../../devpulse-server/README.md) for current behavior and the [personal execution workbench](product-positioning.md) for product boundaries. Run numbers, tasks, and results in the sketch are illustrative.
+
+The first version of the default dashboard uses real workspaces, AI sessions, workflows, and runs. It has three run views, task details/logs/results (text and JSON from the current task result), and a bottom OpenCode chat. Workspace hierarchy, full chat settings and permission approvals, result artifacts, and cross-run comparison remain future work; the previous dashboard stays at `/dashboard.html`.
 
 The user should be able to answer three questions on one screen: **Which run went wrong? Which task failed? What evidence is available?** A conversation can span multiple runs, but run records exist independently of chat.
 

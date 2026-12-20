@@ -237,7 +237,7 @@ public final class ServerBootstrap {
                             .addHandler(new AuthHandler(token, noBrowserAuth))
                             .addHandler(
                                     ResourceHandlerBuilder.classpathHandler("/static")
-                                            .withDefaultFile("dashboard.html")
+                                            .withDefaultFile("workbench.html")
                                             .build())
                             .addHandler(rest)
                             .start();

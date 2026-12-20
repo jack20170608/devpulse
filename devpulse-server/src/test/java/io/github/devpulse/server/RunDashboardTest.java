@@ -63,80 +63,66 @@ class RunDashboardTest {
                     .contains("\"attempts\":1");
             assertThat(read(client, base + "/api/runs/" + id + "/logs/build"))
                     .contains("dashboard-test");
+            assertThat(read(client, base + "/api/runs/" + id + "/logs/missing"))
+                    .contains("TARGET_INVALID");
+
             var dashboard = read(client, base + "/");
             assertThat(dashboard)
                     .contains(
-                            "aria-label=\"Run summary\"",
-                            "src=\"/logo.svg\"",
-                            "rel=\"icon\"",
-                            "Run dependency graph",
-                            "Run timeline",
-                            "Task table",
-                            "data-dag-view=\"graph\"",
-                            "data-minimize=\"sidebar\"",
-                            "data-minimize=\"run-panel\"",
-                            "Close task details",
-                            "aria-controls=\"task-details-panel\"",
-                            "aria-controls=\"task-result-panel\"",
-                            "aria-controls=\"task-log-panel\"",
-                            "id=\"task-result\"",
-                            "id=\"task-log\"",
-                            "data-filter=\"active\"",
-                            "Run history",
-                            "id=\"global-search\"",
-                            "id=\"search-summary\"",
-                            "id=\"toggle-run-filters\"",
-                            "dsh-icon-panel-left",
-                            "dsh-icon-close",
-                            "data-page=\"agent\" role=\"tabpanel\" aria-labelledby=\"session-chat\"",
-                            "id=\"page-agent\" data-page=\"agent\"",
-                            "id=\"agent-events\"",
-                            "Select a workspace to chat with OpenCode.",
-                            "data-page=\"workflows\" role=\"tabpanel\" aria-labelledby=\"session-workflows\"",
-                            "aria-label=\"Workspace views\"",
-                            "data-system=\"environment\"",
-                            "data-system=\"configuration\"",
-                            "<dialog id=\"system-dialog\"",
-                            "data-workspace-action=\"rename\"",
-                            "data-workspace-action=\"archive\"",
-                            "Workflow files");
+                            "lang=\"zh-CN\"",
+                            "href=\"/workbench.css\"",
+                            "src=\"/workbench.js\"",
+                            "aria-label=\"工作区导航\"",
+                            "id=\"workspace-list\"",
+                            "id=\"chat-list\"",
+                            "id=\"workflow-list\"",
+                            "id=\"run-title\"",
+                            "id=\"run-workflow\"",
+                            "id=\"view-definition\"",
+                            "id=\"run-tabs\"",
+                            "data-run-view=\"graph\"",
+                            "data-run-view=\"timeline\"",
+                            "data-run-view=\"tasks\"",
+                            "id=\"dag-board\"",
+                            "id=\"chat-form\"",
+                            "id=\"chat-input\"",
+                            "id=\"task-title\"",
+                            "data-task-tab=\"result\"",
+                            "id=\"result-list\"",
+                            "id=\"result-preview\"",
+                            "id=\"workspace-dialog\"",
+                            "id=\"definition-dialog\"",
+                            "id=\"nav-toggle\"",
+                            "id=\"detail-toggle\"",
+                            "id=\"wb-backdrop\"",
+                            "运行工作流",
+                            "任务详情");
             assertThat(dashboard)
                     .doesNotContain(
                             "id=\"agent-sidebar\"",
                             "type=\"password\"",
                             "data-page=\"environment\"",
                             "search-workspaces",
-                            "toggle-run-tools",
-                            ":has(.task-inspector");
-            assertThat(dashboard.substring(0, dashboard.indexOf("</aside>")))
-                    .containsSubsequence(
-                            "id=\"workspace-list\"", "id=\"runs\"", "id=\"system-menu\"");
-            assertThat(dashboard)
-                    .containsPattern("</section>\\s*<aside id=\"task-inspector\"[^>]* hidden>")
-                    .doesNotContain("id=\"dag-drawer\"");
-            assertThat(read(client, base + "/api/runs/" + id + "/logs/missing"))
-                    .contains("TARGET_INVALID");
+                            "id=\"system-dialog\"");
 
-            var script = read(client, base + "/dashboard.js");
+            var script = read(client, base + "/workbench.js");
             assertThat(script)
                     .contains(
-                            "\"X-Devpulse-Client\": \"dashboard\"",
-                            "await postJson(agentPath(id) + \"/prompt\", {text})",
-                            "Workflow source",
-                            "Run workflow",
-                            "Select a workspace to run this workflow.",
-                            "function paintTaskResult(task)",
-                            "function paintDagTask(task)",
-                            "run-date-heading",
-                            "run-status-dot");
-            var css = read(client, base + "/dashboard.css");
+                            "\"X-Devpulse-Client\": \"workbench\"",
+                            "/api/opencode/sessions",
+                            "resultEntriesFor",
+                            "renderWorkflowList",
+                            "renderGraph",
+                            "submitWorkflow",
+                            "renderTaskTable");
+            var css = read(client, base + "/workbench.css");
             assertThat(css)
                     .contains(
                             ":root {",
-                            ".task-inspector",
-                            ".result-summary",
-                            "run-workbench.has-inspector",
-                            "not(.panel-heading):not(.dag-header)");
+                            ".chat-dock",
+                            ".wb-task-table",
+                            ".preview-shell",
+                            ".result-item");
 
             var logo =
                     client.send(

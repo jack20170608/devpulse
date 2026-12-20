@@ -28,7 +28,7 @@ devpulse 当前是**单用户、本地优先的个人执行工作台**：围绕�
 | 文档 | 内容 |
 |------|------|
 | [Workflow 命令说明](docs/devpulse-cli/pulse-commands.md) | 任务配置、执行、审阅、状态与长驻进程 |
-| [三栏工作台与 AI 对话（草案）](docs/design/workbench-ui.md) | 界面草图、运行历史、任务结果与对话引用 |
+| [三栏工作台与 AI 对话](docs/design/workbench-ui.md) | 界面草图、实现状态、运行历史、任务结果与对话引用 |
 | [任务结果可视化](docs/design/task-result-visualization.md) | Result 面板、循环项、输出与数据边界 |
 | [Core 使用说明](devpulse-core/README.md) | 纯 DAG 调度：图定义、就绪队列与协作取消 |
 | [Bash 插件使用说明](devpulse-plugin/bash/README.md) | Bash 执行、Daemon 管理与环境采集 |

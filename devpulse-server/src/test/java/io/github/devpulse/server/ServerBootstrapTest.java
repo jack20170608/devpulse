@@ -105,7 +105,7 @@ class ServerBootstrapTest {
 
             var page = getWithCookie(running, "/", cookie);
             assertThat(page.statusCode()).isEqualTo(200);
-            assertThat(page.body()).contains("devpulse server");
+            assertThat(page.body()).contains("devpulse · 工作台").contains("src=\"/workbench.js\"");
 
             var api = getWithCookie(running, "/api/health", cookie);
             assertThat(api.statusCode()).isEqualTo(200);
