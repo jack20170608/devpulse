@@ -19,6 +19,11 @@ public sealed interface TaskAction {
         };
     }
 
+    /** Declared output keys for actions that run a process; other actions produce none. */
+    default List<String> outputs() {
+        return List.of();
+    }
+
     record Shell(
             Template script,
             Map<String, Template> environment,

@@ -1,0 +1,11 @@
+tasks:
+  - id: service
+    when: false
+    daemon:
+      run: touch should-not-run
+      ready: {cmd: "true"}
+    register: service
+  - id: after
+    needs: [service]
+    assert:
+      that: service.skipped and service.attempts == 0

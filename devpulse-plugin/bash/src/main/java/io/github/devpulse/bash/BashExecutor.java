@@ -22,6 +22,14 @@ import java.util.concurrent.TimeoutException;
 public final class BashExecutor {
     public static final String OUTPUT_VARIABLE = "DEVPULSE_OUTPUT";
     private static final int CAPTURE_LIMIT = 64 * 1024;
+
+    /** The process could not be started; unlike I/O failures this is a task failure. */
+    public static final class StartFailure extends IOException {
+        public StartFailure(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
     private final BashShell bash;
     private final PrintWriter console;
     private final Object cleanupGate = new Object();
@@ -99,7 +107,14 @@ public final class BashExecutor {
         Files.write(request.outputFile(), new byte[0]);
         if (Thread.interrupted()) throw new InterruptedException();
         event(request.name(), log, "Started.");
-        var process = builder.start();
+        Process process;
+        try {
+            process = builder.start();
+        } catch (IOException failure) {
+            var target = request.argv().isEmpty() ? "Bash" : request.argv().getFirst();
+            throw new StartFailure(
+                    target + " could not be started: " + failure.getMessage(), failure);
+        }
         var io = Executors.newVirtualThreadPerTaskExecutor();
         try {
             var stdout = io.submit(() -> drain(request, log, process, process.getInputStream()));

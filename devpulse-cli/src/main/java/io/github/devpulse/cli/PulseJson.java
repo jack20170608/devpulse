@@ -46,6 +46,7 @@ final class PulseJson {
             item.addProperty("action", task.action().key());
             item.addProperty("source", TaskDetails.source(task));
             if (task.action() instanceof TaskAction.Shell
+                    || task.action() instanceof TaskAction.Command
                     || task.action() instanceof TaskAction.Daemon)
                 item.addProperty("command", TaskDetails.source(task));
             var needs = new JsonArray();

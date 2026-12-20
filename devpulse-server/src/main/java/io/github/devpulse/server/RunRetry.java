@@ -79,14 +79,17 @@ final class RunRetry {
         return TaskResult.aggregate(result.results()).equals(result);
     }
 
-    private static boolean completeItem(TaskDefinition task, TaskResult result) {
-        return result.outcome() == TaskOutcome.SUCCESS
-                && result.attempts() > 0
-                && result.stdout() != null
-                && result.stderr() != null
-                && (!(task.action() instanceof TaskAction.Shell shell)
-                        || result.rc() != null
-                                && result.outputs().keySet().containsAll(shell.outputs()));
+    static boolean completeItem(TaskDefinition task, TaskResult result) {
+        if (result.outcome() != TaskOutcome.SUCCESS
+                || result.attempts() <= 0
+                || result.stdout() == null
+                || result.stderr() == null) return false;
+        if (task.action() instanceof TaskAction.Shell
+                || task.action() instanceof TaskAction.Command) {
+            return result.rc() != null
+                    && result.outputs().keySet().containsAll(task.action().outputs());
+        }
+        return true;
     }
 
     static RunService.Reuse results(RunHistory.Snapshot parent, RetryPlan decision) {

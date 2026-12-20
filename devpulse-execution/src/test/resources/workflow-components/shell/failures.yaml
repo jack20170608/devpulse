@@ -1,0 +1,21 @@
+tasks:
+  - id: rescued
+    shell: |
+      printf 'value=ok\n' >> "$DEVPULSE_OUTPUT"
+      printf 'out'
+      exit 3
+    outputs: [value]
+    failed_when: result.rc != 3
+    register: rescued
+  - id: bad
+    shell: exit 4
+  - id: child
+    needs: [bad]
+    shell: touch child-ran
+  - id: slow
+    shell: sleep 30
+    timeout: 100ms
+    failed_when: result.rc == 1
+    retries: 2
+  - id: independent
+    debug: still-ran

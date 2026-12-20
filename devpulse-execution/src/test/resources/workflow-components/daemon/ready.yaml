@@ -1,0 +1,22 @@
+vars:
+  marker: ready-marker
+tasks:
+  - id: service
+    daemon:
+      run: |
+        while test ! -f stop-service; do sleep 0.05; done
+      ready:
+        cmd: "test -f {{ marker }}"
+        timeout: 5s
+        interval: 50ms
+        checkTimeout: 1s
+      stop: "touch stop-service"
+      stopTimeout: 2s
+    register: service
+  - id: use
+    needs: [service]
+    shell: 'printf "%s:%s" "{{ service.attempts }}" "{{ service.skipped }}" > used.txt'
+  - id: check
+    needs: [use]
+    assert:
+      that: service.attempts == 1 and service.skipped == false and service.rc == null

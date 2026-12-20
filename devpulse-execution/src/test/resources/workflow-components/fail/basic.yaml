@@ -1,0 +1,12 @@
+vars:
+  reason: broken
+tasks:
+  - id: plain
+    fail: "failed because {{ reason }}"
+  - id: mapping
+    fail: {msg: "mapping {{ reason }}"}
+  - id: child
+    needs: [plain]
+    debug: blocked
+  - id: independent
+    debug: still-here

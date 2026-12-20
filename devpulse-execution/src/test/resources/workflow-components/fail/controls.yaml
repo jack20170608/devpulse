@@ -1,0 +1,18 @@
+tasks:
+  - id: hidden
+    no_log: true
+    fail: secret failure
+  - id: skipped
+    when: false
+    fail: never
+  - id: retried
+    fail: retry me
+    retries: 3
+    delay: 5ms
+  - id: stopped
+    fail: stop now
+    retries: 3
+    until: true
+  - id: after-stopped
+    needs: [stopped]
+    debug: blocked

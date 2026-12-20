@@ -1,0 +1,23 @@
+vars:
+  detail: broken
+tasks:
+  - id: no-message
+    assert: {that: false}
+  - id: custom
+    assert: {that: false, msg: "custom {{ detail }}"}
+  - id: child
+    needs: [custom]
+    debug: blocked
+  - id: retried
+    assert: {that: false, msg: broken}
+    retries: 2
+  - id: hidden
+    no_log: true
+    assert: {that: false, msg: secret assert message}
+  - id: skipped
+    when: false
+    assert: {that: false, msg: never}
+  - id: undefined
+    assert: {that: missing_variable == 1}
+  - id: independent
+    debug: ok

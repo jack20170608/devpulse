@@ -1,0 +1,19 @@
+tasks:
+  - id: service
+    daemon:
+      run: |
+        echo $$ > service.pid
+        exec sleep 30
+      ready:
+        cmd: "test -f ready-marker"
+        timeout: 5s
+        interval: 50ms
+        checkTimeout: 1s
+  - id: dependent
+    needs: [service]
+    shell: |
+      touch dependent-started
+      sleep 30
+  - id: after
+    needs: [dependent]
+    debug: blocked

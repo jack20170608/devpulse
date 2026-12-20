@@ -38,6 +38,10 @@ var outcome =
 
 `RunService.execute` 抛出的 `IOException` 与 `InterruptedException` 保持原语义：前者是基础设施故障，后者是取消。
 
+### 组件集成测试
+
+`src/test/java/io/github/devpulse/execution/workflow/integration/` 为每种 `TaskAction` 保留独立的集成测试：`ShellComponentIntegrationTest`、`CommandComponentIntegrationTest`、`DaemonComponentIntegrationTest`、`DebugComponentIntegrationTest`、`AssertComponentIntegrationTest`、`FailComponentIntegrationTest`、`MetaComponentIntegrationTest`。共用的 YAML 用例放在 `src/test/resources/workflow-components/<component>/`，测试通过真实 Bash 与运行记录执行。`ComponentIntegrationCoverageTest` 会检查每个动作类型都有对应测试类；新增动作时必须同时新增 `<动作名>ComponentIntegrationTest` 及其组件用例。
+
 ## English
 
 ### What this module is
@@ -73,3 +77,7 @@ The caller keeps three decisions:
 3. **Result rendering** — text, JSON, or an HTTP response belongs to the caller.
 
 `RunService.execute` keeps its exceptions honest: `IOException` means infrastructure, `InterruptedException` means cancellation.
+
+### Component integration tests
+
+`src/test/java/io/github/devpulse/execution/workflow/integration/` keeps one dedicated integration test per `TaskAction`: `ShellComponentIntegrationTest`, `CommandComponentIntegrationTest`, `DaemonComponentIntegrationTest`, `DebugComponentIntegrationTest`, `AssertComponentIntegrationTest`, `FailComponentIntegrationTest`, and `MetaComponentIntegrationTest`. Shared YAML cases live in `src/test/resources/workflow-components/<component>/` and execute through real Bash and run records. `ComponentIntegrationCoverageTest` checks that every action type has its test class; adding an action requires adding its `<Action>ComponentIntegrationTest` and component cases too.

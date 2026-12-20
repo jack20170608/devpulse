@@ -1,0 +1,25 @@
+tasks:
+  - id: skip-creates
+    shell: touch ran-creates
+    args: {chdir: sub, creates: marker}
+  - id: skip-removes
+    shell: touch ran-removes
+    args: {chdir: sub, removes: absent}
+  - id: run-creates
+    shell: touch ran-creates-ok
+    args: {creates: future}
+  - id: run-removes
+    shell: touch ran-removes-ok
+    args: {chdir: sub, removes: ../present}
+  - id: hidden
+    no_log: true
+    outputs: [value]
+    shell: |
+      printf 'value=secret\n' >> "$DEVPULSE_OUTPUT"
+      printf 'top secret\n'
+      printf 'secret err\n' >&2
+    register: secret
+  - id: consume
+    needs: [hidden]
+    environment: {SECRET: "{{ secret.outputs.value }}"}
+    shell: 'printf "%s" "$SECRET" > value.txt'

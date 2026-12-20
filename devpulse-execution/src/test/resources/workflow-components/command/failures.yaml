@@ -1,0 +1,24 @@
+tasks:
+  - id: rescued
+    command: ["sh", "-c", "printf 'v=ok\\n' >> \"$DEVPULSE_OUTPUT\"; exit 4"]
+    outputs: [v]
+    failed_when: result.rc != 4
+    register: rescued
+  - id: bad
+    command: ["sh", "-c", "exit 5"]
+  - id: child
+    needs: [bad]
+    debug: blocked
+  - id: slow
+    command: ["sleep", "30"]
+    timeout: 100ms
+    failed_when: result.rc == 0
+  - id: missing
+    command: ["definitely-not-a-real-binary-for-devpulse"]
+  - id: after-missing
+    needs: [missing]
+    debug: blocked
+  - id: unclosed
+    command: "printf '%s"
+  - id: independent
+    debug: ok

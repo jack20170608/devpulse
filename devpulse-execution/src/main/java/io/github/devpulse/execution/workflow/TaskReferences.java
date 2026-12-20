@@ -115,9 +115,7 @@ final class TaskReferences {
         }
         if (parts.length == 3
                 && parts[1].equals("outputs")
-                && (producer.loop() != null
-                        || !(producer.action() instanceof TaskAction.Shell shell)
-                        || !shell.outputs().contains(parts[2]))) {
+                && (producer.loop() != null || !producer.action().outputs().contains(parts[2]))) {
             throw invalid(field, "Undeclared output: " + path);
         }
         reads.add(name);

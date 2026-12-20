@@ -1,0 +1,9 @@
+tasks:
+  - id: escape
+    args: {chdir: ../outside}
+    shell: touch outside-ran
+  - id: child
+    needs: [escape]
+    debug: blocked
+  - id: independent
+    debug: ok

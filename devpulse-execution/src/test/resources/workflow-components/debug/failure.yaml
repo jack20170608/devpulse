@@ -1,0 +1,18 @@
+tasks:
+  - id: unsatisfied
+    loop: [x, y]
+    debug: "try {{ item }}"
+    retries: 2
+    until: false
+    register: stopped
+  - id: skipped
+    debug: hidden-message
+    when: false
+  - id: hidden
+    debug: secret message
+    no_log: true
+    register: hidden_result
+  - id: check
+    needs: [hidden]
+    assert:
+      that: hidden_result.stdout == '' and hidden_result.failed == false

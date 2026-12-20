@@ -1,0 +1,12 @@
+tasks:
+  - id: noop
+    meta: noop
+    register: noop_result
+  - id: flush
+    needs: [noop]
+    meta: flush_handlers
+    register: flush_result
+  - id: check
+    needs: [flush]
+    assert:
+      that: noop_result.rc == null and noop_result.attempts == 1 and noop_result.stdout == '' and flush_result.attempts == 1

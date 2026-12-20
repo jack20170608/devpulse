@@ -1,0 +1,13 @@
+tasks:
+  - id: service
+    daemon:
+      run: |
+        while :; do sleep 1; done
+      ready:
+        cmd: "false"
+        timeout: 300ms
+        interval: 50ms
+        checkTimeout: 500ms
+  - id: after
+    needs: [service]
+    debug: blocked

@@ -1,0 +1,19 @@
+vars:
+  version: "1.2.3"
+tasks:
+  - id: produce
+    shell: 'printf "version={{ version }}\n" >> "$DEVPULSE_OUTPUT"'
+    outputs: [version]
+    register: produced
+  - id: pass
+    needs: [produce]
+    assert:
+      that: produced.rc == 0 and produced.outputs.version == '1.2.3' and not produced.failed
+      msg: "not evaluated {{ missing }}"
+  - id: looped
+    needs: [produce]
+    loop: [a, skip]
+    when: item != 'skip'
+    assert:
+      that: item == 'a' and loop.index == 1 and loop.first and not loop.last
+    register: looped_result

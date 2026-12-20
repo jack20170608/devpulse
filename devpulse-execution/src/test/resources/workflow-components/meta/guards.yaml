@@ -1,0 +1,15 @@
+tasks:
+  - id: disabled
+    when: false
+    meta: end_play
+  - id: still-runs
+    needs: [disabled]
+    debug: still-runs
+  - id: fail-task
+    fail: boom
+  - id: stop
+    needs: [still-runs]
+    meta: end_play
+  - id: after-stop
+    needs: [stop]
+    debug: skipped

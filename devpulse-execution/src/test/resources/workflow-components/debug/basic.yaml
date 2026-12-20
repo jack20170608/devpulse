@@ -1,0 +1,19 @@
+vars:
+  name: world
+tasks:
+  - id: plain
+    debug: "hello {{ name }}"
+  - id: mapping
+    debug: {msg: "mapping {{ name }}"}
+  - id: looped
+    loop: [a, b]
+    when: item != 'b'
+    loop_control: {index_var: i, label: "debug {{ i }}"}
+    debug: "item={{ item }} index={{ i }}"
+    retries: 2
+    until: result.attempts == 2
+    register: looped
+  - id: after
+    needs: [looped]
+    assert:
+      that: looped.attempts == 2

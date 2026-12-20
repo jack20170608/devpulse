@@ -1,0 +1,16 @@
+vars:
+  message: "hello world"
+tasks:
+  - id: argv
+    command: ["printf", "%s|%s|%s", "{{ message }}", "$HOME", "*"]
+    register: argv_result
+  - id: string-form
+    command: "printf '%s|%s' 'a b' \"c d\""
+    register: string_result
+  - id: metachar
+    command: "printf '%s' 'literal;$(touch shell-ran)'"
+    register: metachar_result
+  - id: escaped
+    command: |
+      printf '%s' a\ b
+    register: escaped_result

@@ -1,0 +1,13 @@
+tasks:
+  - id: first
+    debug: before
+  - id: stop
+    needs: [first]
+    meta: end_play
+    register: stop_result
+  - id: after
+    needs: [stop]
+    debug: after-should-not-print
+  - id: after-noop
+    needs: [after]
+    meta: noop

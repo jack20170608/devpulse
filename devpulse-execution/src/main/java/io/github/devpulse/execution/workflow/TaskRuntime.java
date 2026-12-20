@@ -167,6 +167,11 @@ public final class TaskRuntime {
                             new Attempt(
                                     TaskResult.attempt(TaskOutcome.FAILED, null, count, item),
                                     error.getMessage());
+                } catch (BashExecutor.StartFailure error) {
+                    attempt =
+                            new Attempt(
+                                    TaskResult.attempt(TaskOutcome.FAILED, null, count, item),
+                                    error.getMessage());
                 }
                 context.checkCancelled();
                 var result = attempt.result();

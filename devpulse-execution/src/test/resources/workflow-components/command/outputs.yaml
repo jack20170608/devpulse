@@ -1,0 +1,25 @@
+vars:
+  who: world
+tasks:
+  - id: produce
+    command:
+      - sh
+      - -c
+      - "printf 'greeting=hello-%s\\n' \"$WHO\" >> \"$DEVPULSE_OUTPUT\"; printf 'visible'; printf 'err' >&2"
+    args: {chdir: sub}
+    environment: {WHO: "{{ who }}"}
+    outputs: [greeting]
+    register: produced
+  - id: consume
+    needs: [produce]
+    environment: {GREETING: "{{ produced.outputs.greeting }}"}
+    command: ["sh", "-c", "printf '%s' \"$GREETING\" > greeting.txt"]
+  - id: verify
+    needs: [produce]
+    assert:
+      that: produced.rc == 0 and produced.outputs.greeting == 'hello-world'
+  - id: hidden
+    needs: [produce]
+    no_log: true
+    command: ["printf", "secret"]
+    register: hidden_result

@@ -1,0 +1,24 @@
+vars:
+  tag: workflow
+tasks:
+  - id: produce
+    vars:
+      tag: task
+    environment:
+      TAG: "{{ tag }}"
+      COUNT: 3
+      FLAG: true
+    args:
+      chdir: sub
+    outputs:
+      - summary
+    shell: |
+      printf '%s/%s/%s/%s\n' "$TAG" "$COUNT" "$FLAG" "$PWD" > seen.txt
+      printf 'summary=ready-{{ tag }}\n' >> "$DEVPULSE_OUTPUT"
+      printf 'warn\n' >&2
+    register: produced
+  - id: consume
+    needs: [produce]
+    environment:
+      SUMMARY: "{{ produced.outputs.summary }}"
+    shell: 'printf "%s" "$SUMMARY" > summary.txt'

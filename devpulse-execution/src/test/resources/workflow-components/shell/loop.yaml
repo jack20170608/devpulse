@@ -1,0 +1,22 @@
+tasks:
+  - id: items
+    loop: [one, skip, three]
+    when: item != 'skip'
+    loop_control:
+      index_var: index
+      label: "item {{ index }}: {{ item }}"
+      pause: 10ms
+    shell: |
+      n=$(cat "{{ item }}.count" 2>/dev/null || printf 0)
+      n=$((n + 1))
+      printf '%s' "$n" > "{{ item }}.count"
+      printf '%s|%s|%s|%s|%s|%s\n' "{{ item }}" "{{ index }}" "{{ loop.index }}" "{{ loop.index0 }}" "{{ loop.first }}" "{{ loop.last }}"
+    retries: 2
+    delay: 5ms
+    until: result.attempts == 2
+    register: items_result
+  - id: check
+    needs: [items]
+    assert:
+      that: items_result.attempts == 4
+      msg: loop summary wrong
