@@ -94,6 +94,8 @@ class RunDashboardTest {
                             "id=\"definition-dialog\"",
                             "id=\"nav-toggle\"",
                             "id=\"detail-toggle\"",
+                            "id=\"detail-expand\"",
+                            "id=\"detail-resizer\"",
                             "id=\"wb-backdrop\"",
                             "运行工作流",
                             "任务详情");

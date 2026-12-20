@@ -37,6 +37,9 @@ const state = {
   resultEntries: [],
   zoom: 1,
   zoomSet: false,
+  detailWidth: null,
+  detailExpanded: false,
+  detailExpandRestore: null,
   pollBusy: false,
   toastTimer: 0,
 };
@@ -83,6 +86,7 @@ function readPrefs() {
     state.workspace = typeof data.workspace === "string" ? data.workspace : "";
     for (const value of data.saved || []) if (typeof value === "string" && value) state.saved.add(value);
     for (const value of data.hidden || []) if (typeof value === "string" && value) state.hidden.add(value);
+    if (Number.isFinite(data.detailWidth)) state.detailWidth = data.detailWidth;
   } catch {
     // ignore malformed local preferences
   }
@@ -93,6 +97,7 @@ function savePrefs() {
       workspace: state.workspace,
       saved: [...state.saved],
       hidden: [...state.hidden],
+      detailWidth: state.detailWidth,
     }));
   } catch {
     // local preference storage is best-effort
@@ -731,7 +736,7 @@ function selectTask(name) {
   renderRunViews();
   renderTask(state.snapshot.tasks.find(task => task.name === name));
   renderChatContext();
-  if (isNarrow()) openDetail();
+  openDetail();
 }
 
 async function loadRunDetail(force = false) {
@@ -866,6 +871,12 @@ function fitGraph() {
   const fit = Math.min(1.15, (zone.clientWidth - 40) / width, (zone.clientHeight - 60) / height);
   state.zoom = Math.max(0.6, Math.min(1.15, fit));
   applyZoom();
+}
+
+function refitGraph() {
+  requestAnimationFrame(() => {
+    if (state.runView === "graph" && state.snapshot) fitGraph();
+  });
 }
 
 function renderGraph() {
@@ -1624,7 +1635,7 @@ function syncBackdrop() {
   const nav = $("nav-toggle");
   const detail = $("detail-toggle");
   if (nav) nav.setAttribute("aria-expanded", String(app.classList.contains("wb-nav-open")));
-  if (detail) detail.setAttribute("aria-expanded", String(app.classList.contains("wb-detail-open")));
+  if (detail) detail.setAttribute("aria-expanded", String(isNarrow() ? app.classList.contains("wb-detail-open") : !app.classList.contains("wb-detail-closed")));
 }
 function openNav() {
   const app = drawerState();
@@ -1640,12 +1651,23 @@ function closeNav() {
 function openDetail() {
   const app = drawerState();
   if (!app) return;
-  app.classList.add("wb-detail-open");
-  app.classList.remove("wb-nav-open");
+  if (isNarrow()) {
+    app.classList.add("wb-detail-open");
+    app.classList.remove("wb-nav-open");
+  } else {
+    app.classList.remove("wb-detail-closed");
+    refitGraph();
+  }
   syncBackdrop();
 }
 function closeDetail() {
-  drawerState()?.classList.remove("wb-detail-open");
+  const app = drawerState();
+  if (!app) return;
+  if (isNarrow()) app.classList.remove("wb-detail-open");
+  else {
+    app.classList.add("wb-detail-closed");
+    refitGraph();
+  }
   syncBackdrop();
 }
 function closeDrawers() {
@@ -1665,14 +1687,128 @@ function syncResponsive() {
   const app = drawerState();
   if (!app) return;
   if (isNarrow()) {
-    app.classList.remove("wb-collapsed");
+    app.classList.remove("wb-collapsed", "wb-detail-closed");
   } else {
     closeDrawers();
+    syncDetailWidth();
   }
   syncDrawerLabels();
 }
 function syncDrawerAfterSelect() {
   if (isNarrow()) closeNav();
+}
+
+function detailBounds() {
+  const app = drawerState();
+  if (!app) return {min: 300, max: 760};
+  const sidebar = parseFloat(getComputedStyle(app).getPropertyValue("--sidebar-w")) || 252;
+  const max = Math.min(760, Math.max(300, app.clientWidth - sidebar - 360));
+  return {min: 300, max};
+}
+function clampDetailWidth(width) {
+  const bounds = detailBounds();
+  return Math.max(bounds.min, Math.min(bounds.max, width));
+}
+function setDetailWidth(width) {
+  const app = drawerState();
+  if (!app) return;
+  if (width == null) app.style.removeProperty("--detail-w");
+  else app.style.setProperty("--detail-w", `${Math.round(width)}px`);
+}
+function syncDetailWidth() {
+  const app = drawerState();
+  if (!app || isNarrow()) return;
+  if (app.classList.contains("wb-detail-expanded")) {
+    setDetailWidth(detailBounds().max);
+  } else if (state.detailWidth != null) {
+    setDetailWidth(clampDetailWidth(state.detailWidth));
+  } else if (!app.style.getPropertyValue("--detail-w")) {
+    setDetailWidth(null);
+  }
+}
+function applyStoredDetailWidth() {
+  const app = drawerState();
+  if (!app || isNarrow()) return;
+  if (state.detailWidth != null) setDetailWidth(clampDetailWidth(state.detailWidth));
+}
+function detailExpandLabel(expanded) {
+  const button = $("detail-expand");
+  if (!button) return;
+  const label = expanded ? "还原任务详情" : "展开任务详情";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+}
+function toggleDetailExpand() {
+  const app = drawerState();
+  if (!app || isNarrow() || app.classList.contains("wb-detail-closed")) return;
+  if (app.classList.contains("wb-detail-expanded")) {
+    app.classList.remove("wb-detail-expanded");
+    state.detailExpanded = false;
+    setDetailWidth(state.detailExpandRestore);
+    state.detailExpandRestore = null;
+    detailExpandLabel(false);
+    refitGraph();
+    return;
+  }
+  state.detailExpandRestore = state.detailWidth;
+  app.classList.add("wb-detail-expanded");
+  state.detailExpanded = true;
+  setDetailWidth(detailBounds().max);
+  detailExpandLabel(true);
+  refitGraph();
+}
+
+
+function initDetailResizer() {
+  const handle = $("detail-resizer");
+  if (!handle) return;
+  let startX = 0;
+  let startWidth = 0;
+  let dragging = false;
+  const finish = () => {
+    if (!dragging) return;
+    dragging = false;
+    handle.classList.remove("dragging");
+    document.body.classList.remove("wb-resizing");
+    savePrefs();
+    refitGraph();
+  };
+  handle.addEventListener("pointerdown", event => {
+    if (isNarrow() || !drawerState() || drawerState().classList.contains("wb-detail-closed")) return;
+    event.preventDefault();
+    startX = event.clientX;
+    startWidth = $("task-detail").getBoundingClientRect().width;
+    dragging = true;
+    handle.classList.add("dragging");
+    document.body.classList.add("wb-resizing");
+    handle.setPointerCapture?.(event.pointerId);
+  });
+  handle.addEventListener("pointermove", event => {
+    if (!dragging) return;
+    state.detailWidth = clampDetailWidth(startWidth - (event.clientX - startX));
+    state.detailExpanded = false;
+    drawerState()?.classList.remove("wb-detail-expanded");
+    detailExpandLabel(false);
+    setDetailWidth(state.detailWidth);
+  });
+  handle.addEventListener("pointerup", finish);
+  handle.addEventListener("pointercancel", finish);
+  handle.addEventListener("keydown", event => {
+    if (isNarrow() || !drawerState() || drawerState().classList.contains("wb-detail-closed")) return;
+    const current = $("task-detail").getBoundingClientRect().width;
+    if (event.key === "ArrowLeft") state.detailWidth = clampDetailWidth(current + 20);
+    else if (event.key === "ArrowRight") state.detailWidth = clampDetailWidth(current - 20);
+    else if (event.key === "Home") state.detailWidth = detailBounds().min;
+    else if (event.key === "End") state.detailWidth = detailBounds().max;
+    else return;
+    event.preventDefault();
+    state.detailExpanded = false;
+    drawerState()?.classList.remove("wb-detail-expanded");
+    detailExpandLabel(false);
+    setDetailWidth(state.detailWidth);
+    savePrefs();
+    refitGraph();
+  });
 }
 
 function bindEvents() {
@@ -1741,7 +1877,8 @@ function bindEvents() {
   };
   $("download-result").onclick = downloadResult;
   $("reference-to-chat").onclick = referenceToChat;
-  $("detail-refresh").onclick = () => loadRunDetail(true);
+  $("detail-expand").onclick = toggleDetailExpand;
+  initDetailResizer();
   $("chat-new").onclick = newChat;
   $("chat-new-dock").onclick = newChat;
   $("chat-form").addEventListener("submit", sendChat);
@@ -1795,6 +1932,7 @@ async function boot() {
   readPrefs();
   bindEvents();
   syncResponsive();
+  applyStoredDetailWidth();
   try {
     await refreshBase(true);
   } catch (error) {

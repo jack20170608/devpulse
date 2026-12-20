@@ -35,6 +35,7 @@
 - **会话**：可新建、切换和发送消息；首条消息自动创建 OpenCode 会话。新版暂不提供会话设置、权限审批和停止执行，这些仍在旧版看板中。查看运行不需要先建会话。
 - **运行操作**：`运行工作流` 在当前工作区提交选中的工作流，或从所选历史运行的 `workflowPath` 重跑；`查看定义` 只读显示已登记工作流的 YAML。同一工作区已有活动运行时，服务端拒绝新的提交（409）。
 - **刷新与范围**：看板最多显示服务端返回的最近 100 次运行；日志单次最多返回末尾 64 KiB。工作区列表和当前选择保存在当前浏览器；展开状态只影响当前页面。看板不支持修改工作流。
+- **任务详情面板**：右侧面板的左边界可拖动调整宽度，宽度记在当前浏览器；头部「展开」在默认宽度和加宽之间切换，「关闭」后面板收起，中间运行区铺满，顶栏按钮可重新打开。拖动后 DAG 会自动重新适配宽度。
 - **窗口宽度**：桌面宽屏填满窗口；1280 px 以下左右栏收窄，1100 px 以下左右栏改为抽屉，由顶栏的导航／任务详情按钮打开，520 px 以下进一步收紧顶部操作、隐藏运行历史柱和状态计数。窄屏下左栏选择后自动收起，点击任务会自动打开任务详情抽屉。
 
 旧版看板 `/dashboard.html` 仍可用于完整运行历史筛选、关键路径、Problems 过滤、工作区重命名/归档、目录选择器、工作流浏览、系统信息，以及 OpenCode 会话设置、权限审批和停止执行。旧版看板还保留工作区选择弹窗（从服务端用户主目录浏览目录）；这些操作不会更改磁盘目录、工作流或运行历史。
@@ -262,6 +263,7 @@ The workbench is organized as workspace → workflows/chats → runs → tasks:
 - **Chat**: create, switch, and send messages; the first message creates an OpenCode session. Session settings, permission approvals, and stopping execution remain in the previous dashboard. Inspecting runs does not require a session.
 - **Run actions**: "Run workflow" submits the selected workflow in the current workspace, or reruns the selected historical run from its `workflowPath`. "View definition" shows registered workflow YAML read-only. The server rejects a new submission while the workspace has an active run (409).
 - **Refresh and scope**: the dashboard shows at most the latest 100 runs returned by the server; each log response contains at most the last 64 KiB. The workspace list and current selection stay in this browser; expanded state is per page. The dashboard cannot edit workflows.
+- **Task detail pane**: drag its left boundary to change its width; the width is remembered in this browser. The header expand button toggles between the default and a wider pane, and close collapses it so the center fills the window; the top-bar button reopens it. The DAG refits after a resize.
 - **Window width**: the dashboard fills wide desktop windows. Below 1280 px the side panes narrow, and below 1100 px they become drawers opened from the navigation and task-detail buttons in the top bar. Below 520 px the top actions tighten, and the run history bars and status counts are hidden. On narrow screens, choosing a workspace closes the navigation, and clicking a task opens the task-detail drawer.
 
 The previous dashboard at `/dashboard.html` still provides full run-history filters, critical path, Problems filtering, workspace rename/archive, the directory picker, workflow browsing, system information, and OpenCode session settings, permission approvals, and stop execution. It also keeps the workspace picker (browsing from the server user's home directory); these actions do not change directories, workflows, or run history.
