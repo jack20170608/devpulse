@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="dsh-design" content="web 1440x900">
+  <title>三栏工作台 · devpulse</title>
+  <style>
+    :root {
+      --bg: #f7f8fc;
+      --surface: #ffffff;
+      --side: #fafbfe;
+      --ink: #101828;
+      --muted: #667085;
+      --faint: #98a2b3;
+      --line: #e7eaf0;
+      --line-soft: #f0f2f6;
+      --primary: #4f5fe8;
+      --primary-strong: #3f4fd6;
+      --primary-soft: #eef0ff;
+      --primary-line: #d9ddff;
+      --green: #12b76a;
+      --green-soft: #eafaf1;
+      --red: #f04438;
+      --red-soft: #fff1f0;
+      --amber: #f79009;
+      --amber-soft: #fff7e8;
+      --shadow: 0 1px 3px rgba(16, 24, 40, .06), 0 1px 2px rgba(16, 24, 40, .03);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+      font-size: 12px;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .app { display: grid; grid-template-columns: 252px minmax(0, 1fr) 380px; height: 100vh; max-width: 1440px; margin: 0 auto; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+    .icon { display: inline-flex; width: 16px; height: 16px; align-items: center; justify-content: center; flex: none; color: var(--muted); }
+    .icon svg { width: 16px; height: 16px; }
+    .icon-button { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; flex: none; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--muted); }
+    .icon-button:hover { background: #eef1f6; color: var(--ink); }
+    .icon-button:focus-visible, .search-field:focus-visible, .section-add:focus-visible, .primary-btn:focus-visible, .ghost-btn:focus-visible, .run-row:focus-visible, .chat-row:focus-visible, .workflow-row:focus-visible, .workflow-run:focus-visible, .result-item:focus-visible, .result-tab:focus-visible, .run-tab:focus-visible, .send:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+    /* ---------------- left sidebar ---------------- */
+    .sidebar { display: flex; flex-direction: column; min-height: 0; padding: 9px 9px 8px; overflow: hidden; border-right: 1px solid var(--line); background: var(--side); }
+    .brand-row { display: flex; height: 46px; flex: none; align-items: center; gap: 6px; padding: 0 3px 0 4px; }
+    .brand { display: inline-flex; min-width: 0; flex: 1; align-items: center; gap: 8px; color: var(--ink); font-size: 18px; font-weight: 700; letter-spacing: -.035em; text-decoration: none; }
+    .brand-mark { display: grid; width: 28px; height: 28px; flex: none; place-items: center; border-radius: 8px; background: linear-gradient(145deg, #596cff, #4050dc); color: #fff; box-shadow: 0 3px 7px rgba(79, 95, 232, .25); }
+    .brand-mark svg { width: 19px; height: 19px; }
+    .search-field { display: flex; width: 100%; height: 36px; flex: none; align-items: center; gap: 5px; margin: 2px 0 11px; padding: 0 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--faint); font-size: 11.5px; text-align: left; }
+    .search-field:hover { border-color: #d6dae3; color: var(--muted); }
+    .search-field svg { width: 14px; height: 14px; flex: none; }
+    .search-field .search-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .search-key { display: grid; width: 17px; height: 17px; place-items: center; border: 1px solid #e1e5ec; border-radius: 4px; color: #a3acba; font-family: var(--mono); font-size: 9px; }
+    .side-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; }
+    .side-scroll::-webkit-scrollbar { display: none; }
+    .section-head { display: flex; height: 29px; align-items: center; gap: 4px; padding: 0 3px; color: #7e8899; font-size: 11.5px; font-weight: 500; }
+    .section-head > span { flex: 1; }
+    .section-head .new-link { display: inline-flex; align-items: center; gap: 2px; padding: 2px 3px; border: 0; border-radius: 5px; background: transparent; color: var(--primary); font-size: 9.5px; }
+    .section-head .new-link:hover { background: var(--primary-soft); }
+    .section-add { display: grid; width: 22px; height: 22px; place-items: center; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #8993a3; font-size: 17px; line-height: 1; }
+    .section-add:hover { background: #eef1f6; color: var(--ink); }
+    .tree-row { display: flex; width: 100%; min-height: 34px; align-items: center; gap: 6px; padding: 0 5px 0 6px; border: 0; border-radius: 6px; background: transparent; color: #505c6e; text-align: left; }
+    .tree-row:hover { background: #f0f2f7; }
+    .tree-row.selected { background: var(--primary-soft); color: var(--primary-strong); }
+    .tree-row .chev { width: 11px; height: 11px; flex: none; color: #9aa3b2; }
+    .tree-row .folder { width: 15px; height: 15px; flex: none; color: #7e8899; }
+    .tree-row.selected .folder { color: var(--primary); }
+    .tree-row .tree-name { flex: 1; min-width: 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    .tree-row.selected .tree-name { font-weight: 550; }
+    .tree-row .ellipsis { display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; flex: none; color: #8993a3; font-size: 13px; opacity: 0; }
+    .tree-row:hover .ellipsis, .tree-row.selected .ellipsis { opacity: 1; }
+    .tree-row.workspace { min-height: 35px; }
+    .tree-row.workspace .tree-name { font-size: 13px; font-weight: 500; }
+    .tree-row.child { width: calc(100% - 14px); margin-left: 14px; padding-left: 28px; }
+    .tree-row.child .tree-name { font-size: 12.5px; }
+    .tree-row .chev.open { transform: rotate(90deg); }
+    .side-divider { height: 1px; margin: 7px 3px 4px; background: var(--line-soft); }
+    .chat-row { display: flex; width: 100%; min-height: 36px; align-items: center; gap: 7px; padding: 0 5px; border: 0; border-radius: 6px; background: transparent; color: #566276; text-align: left; }
+    .chat-row:hover { background: #f0f2f7; }
+    .chat-row.selected { background: var(--primary-soft); color: var(--primary-strong); }
+    .chat-icon { width: 15px; height: 15px; flex: none; color: #8994a4; }
+    .chat-row.selected .chat-icon { color: var(--primary); }
+    .chat-name { flex: 1; min-width: 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-row.selected .chat-name { font-weight: 550; }
+    .chat-time { flex: none; color: #9aa3b2; font-size: 10.5px; }
+    .chat-row:hover .chat-time, .chat-row.selected .chat-time { display: none; }
+    .chat-row .ellipsis { display: none; width: 18px; height: 18px; align-items: center; justify-content: center; flex: none; color: #8993a3; font-size: 13px; }
+    .chat-row:hover .ellipsis, .chat-row.selected .ellipsis { display: inline-flex; }
+    .workflow-row { display: flex; width: 100%; min-height: 34px; align-items: center; gap: 5px; padding: 0 5px; border: 0; border-radius: 6px; background: transparent; color: #566276; text-align: left; }
+    .workflow-row:hover { background: #f0f2f7; }
+    .workflow-row .chev { width: 11px; height: 11px; flex: none; color: #9aa3b2; }
+    .workflow-row .chev.open { transform: rotate(90deg); }
+    .workflow-glyph { width: 15px; height: 15px; flex: none; color: #7a8596; }
+    .workflow-row strong { flex: 1; min-width: 0; overflow: hidden; color: #4b5769; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+    .workflow-row.open strong { color: var(--ink); font-weight: 550; }
+    .refresh { width: 19px; height: 19px; color: #8993a3; }
+    .run-list { margin: 1px 0 2px 20px; border-left: 1px solid #edf0f5; padding-left: 5px; }
+    .run-row { display: flex; width: 100%; min-height: 31px; align-items: center; gap: 6px; padding: 0 4px 0 5px; border: 0; border-radius: 6px; background: transparent; color: #566276; text-align: left; }
+    .run-row:hover { background: #f0f2f7; }
+    .run-row.selected { background: var(--primary-soft); color: var(--primary-strong); }
+    .run-row .run-icon { width: 14px; height: 14px; flex: none; }
+    .run-row .run-label { flex: 1; min-width: 0; overflow: hidden; font-family: var(--mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .run-row.selected .run-label { font-weight: 600; }
+    .run-row .run-date { flex: none; color: #9aa3b2; font-size: 10px; }
+    .run-row.selected .run-date { color: #7f8bb6; }
+    .view-all { display: inline-flex; min-height: 28px; align-items: center; gap: 2px; margin: 1px 0 2px 12px; padding: 0 3px; border-radius: 5px; color: var(--primary); font-size: 11px; text-decoration: none; }
+    .view-all:hover { text-decoration: underline; }
+    .side-footer { display: flex; height: 38px; flex: none; align-items: center; gap: 6px; padding: 0 5px; color: #8c96a6; font-size: 10px; }
+    .side-footer .online { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 2px var(--green-soft); }
+    .side-footer .footer-label { flex: 1; }
+    /* ---------------- center ---------------- */
+    .center { display: flex; min-width: 0; min-height: 0; flex-direction: column; background: #f9fafd; }
+    .center-top { display: flex; height: 60px; flex: none; align-items: center; gap: 8px; padding: 0 18px; border-bottom: 1px solid var(--line); background: #fbfcff; }
+    .breadcrumbs { display: flex; min-width: 0; flex: 1; align-items: center; gap: 5px; color: #8d97a7; font-size: 12px; white-space: nowrap; }
+    .breadcrumbs .crumb { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .breadcrumbs .crumb strong { color: #4c586b; font-weight: 550; }
+    .breadcrumbs .sep { color: #b3bac6; }
+    .breadcrumbs svg { width: 13px; height: 13px; color: #8d97a7; }
+    .center-actions { display: flex; flex: none; align-items: center; gap: 6px; }
+    .ghost-btn, .primary-btn { display: inline-flex; height: 34px; align-items: center; gap: 5px; padding: 0 12px; border-radius: 6px; font-size: 12px; font-weight: 550; white-space: nowrap; }
+    .ghost-btn { border: 1px solid #dfe3ea; background: #fff; color: #4c586b; }
+    .ghost-btn:hover { border-color: #c8cedb; color: var(--ink); }
+    .primary-btn { border: 1px solid var(--primary); background: var(--primary); color: #fff; box-shadow: 0 1px 2px rgba(79,95,232,.2); }
+    .primary-btn:hover { background: var(--primary-strong); border-color: var(--primary-strong); }
+    .ghost-btn svg, .primary-btn svg { width: 12px; height: 12px; }
+    .run-head { display: flex; min-height: 78px; flex: none; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 18px 6px; }
+    .run-heading { min-width: 0; }
+    .run-title { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 0; color: var(--ink); font-size: 24px; font-weight: 650; letter-spacing: -.025em; line-height: 1.2; }
+    .run-title .id { font-family: var(--mono); font-size: 19px; font-weight: 550; }
+    .badge { display: inline-flex; height: 20px; align-items: center; gap: 4px; padding: 0 7px; border-radius: 999px; font-size: 9.5px; font-weight: 550; white-space: nowrap; }
+    .badge.fail { border: 1px solid #f8c7c3; background: var(--red-soft); color: #d92d20; }
+    .badge.soft { border: 1px solid var(--line); background: #fff; color: #7d8797; }
+    .run-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; margin-top: 6px; color: #8a94a4; font-size: 11.5px; }
+    .run-meta .duration { color: #6b7687; }
+    .run-meta svg { width: 11px; height: 11px; }
+    .run-history { display: flex; flex: none; align-items: flex-end; gap: 10px; }
+    .hist { display: flex; height: 38px; align-items: flex-end; gap: 3px; }
+    .hist i { width: 6px; border-radius: 2px; background: #70c8a0; }
+    .hist i.red { background: #f1766d; }
+    .hist i.last { box-shadow: 0 0 0 1px #8e9ae8; }
+    .history-link { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; border: 0; background: transparent; color: #778294; font-size: 11.5px; white-space: nowrap; }
+    .history-link:hover { color: var(--ink); }
+    .history-link svg { width: 13px; height: 13px; }
+    .run-tabs { display: flex; height: 40px; flex: none; align-items: center; gap: 20px; padding: 0 18px; border-bottom: 1px solid var(--line); }
+    .run-tab { position: relative; display: inline-flex; height: 40px; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; color: #8a94a4; font-size: 12.5px; }
+    .run-tab:hover { color: #4c586b; }
+    .run-tab.on { color: var(--primary-strong); font-weight: 600; }
+    .run-tab.on::after { content: ""; position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; border-radius: 1px; background: var(--primary); }
+    .run-tab svg { width: 13px; height: 13px; }
+    .tab-counts { display: flex; align-items: center; gap: 11px; margin-left: auto; color: #8d97a7; font-size: 11px; }
+    .tab-counts span { display: inline-flex; align-items: center; gap: 3px; }
+    .tab-counts svg { width: 11px; height: 11px; }
+    .dag-zone { position: relative; display: flex; min-height: 0; flex: 1; align-items: center; justify-content: center; overflow: hidden; background-color: #f9fafd; background-image: radial-gradient(#dce1ea 1px, transparent 1px); background-position: 0 0; background-size: 13px 13px; }
+    .dag-board { position: relative; width: 760px; height: 360px; margin: 0; flex: none; }
+    .dag-edges { position: absolute; inset: 0; width: 760px; height: 360px; pointer-events: none; }
+    .dag-edges path { fill: none; stroke: #c8cfdb; stroke-width: 1.1; }
+    .dag-edges .is-blocked { stroke: #f1a8a0; stroke-dasharray: 3 3; }
+    .dag-node { position: absolute; display: flex; width: 150px; height: 64px; align-items: flex-start; gap: 8px; padding: 11px 11px; border: 1px solid #e2e6ee; border-radius: 11px; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+    .dag-node.selected { border: 1.5px solid #7f8bf0; box-shadow: 0 0 0 2px rgba(79,95,232,.1), 0 2px 5px rgba(16,24,40,.06); }
+    .node-status { display: grid; width: 19px; height: 19px; place-items: center; flex: none; margin-top: 1px; border-radius: 50%; color: #fff; }
+    .node-status svg { width: 11px; height: 11px; }
+    .node-status.ok { background: var(--green); }
+    .node-status.fail { background: var(--red); }
+    .node-status.blocked { background: #aeb6c4; }
+    .node-copy { min-width: 0; flex: 1; }
+    .node-name { display: block; overflow: hidden; color: #344054; font-family: var(--mono); font-size: 14px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+    .node-meta { display: block; overflow: hidden; margin-top: 4px; color: #98a2b3; font-size: 11.5px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
+    .node-meta b { color: #7c8797; font-weight: 450; }
+    .dag-node.failed .node-name { color: #b42318; }
+    .dag-node.blocked { border-style: dashed; background: #f9fafc; box-shadow: none; }
+    .dag-node.blocked .node-name { color: #98a2b3; }
+    .zoom { position: absolute; bottom: 11px; left: 16px; display: flex; align-items: center; gap: 0; padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: rgba(255,255,255,.95); box-shadow: var(--shadow); }
+    .zoom button { display: inline-flex; width: 25px; height: 25px; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #7a8596; font-size: 15px; }
+    .zoom button:hover { background: #f0f2f7; color: var(--ink); }
+    .zoom span { padding: 0 4px; color: #7a8596; font-family: var(--mono); font-size: 9px; }
+    .zoom .fit { width: 25px; font-size: 13px; }
+    .dag-scroll { position: absolute; right: 18px; bottom: 16px; left: 18px; height: 4px; border-radius: 4px; background: #edf0f5; }
+    .dag-scroll::after { content: ""; display: block; width: 40%; height: 100%; border-radius: 4px; background: #cfd5e0; }
+    /* chat dock */
+    .chat-dock { display: flex; height: 330px; flex: none; flex-direction: column; margin: 0 14px 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 11px; background: #fff; box-shadow: 0 1px 3px rgba(16,24,40,.04); }
+    .chat-head { display: flex; height: 38px; flex: none; align-items: center; gap: 5px; padding: 0 12px; border-bottom: 1px solid var(--line-soft); }
+    .chat-head .chat-title { flex: 1; min-width: 0; overflow: hidden; color: #344054; font-size: 13px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-head .chat-title svg { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; color: #8993a3; }
+    .chat-head .model { display: inline-flex; align-items: center; gap: 4px; color: #7c8797; font-size: 10px; white-space: nowrap; }
+    .chat-head .model::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+    .chat-head .icon-button { width: 23px; height: 23px; }
+    .chat-head .icon-button svg { width: 13px; height: 13px; }
+    .chat-body { min-height: 0; flex: 1; overflow: auto; padding: 14px 14px 6px; }
+    .user-line { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+    .user-line p { max-width: 70%; margin: 0; padding: 8px 11px; border-radius: 9px 9px 3px 9px; background: var(--primary-soft); color: #405071; font-size: 13px; line-height: 1.5; }
+    .assistant-line { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 7px; }
+    .assistant-avatar { display: grid; width: 22px; height: 22px; flex: none; place-items: center; margin-top: 1px; border-radius: 6px; background: linear-gradient(145deg, #6978ff, #4958e0); color: #fff; }
+    .assistant-avatar svg { width: 13px; height: 13px; }
+    .assistant-copy { min-width: 0; flex: 1; }
+    .assistant-copy p { margin: 0; color: #475467; font-size: 13px; line-height: 1.62; }
+    .assistant-copy code, .chips code { padding: 1px 3px; border-radius: 3px; background: #f1f3f8; color: #44546c; font-family: var(--mono); font-size: 8.5px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .chip { display: inline-flex; height: 24px; align-items: center; gap: 4px; padding: 0 8px; border: 1px solid #e5e8ef; border-radius: 5px; background: #fff; color: #667085; font-size: 10px; text-decoration: none; }
+    .chip:hover { border-color: var(--primary-line); color: var(--primary-strong); }
+    .chip svg { width: 11px; height: 11px; color: #8e98a8; }
+    .composer { flex: none; margin: 0 12px 10px; padding: 7px 8px 7px 9px; border: 1px solid #dfe3ea; border-radius: 9px; background: #fff; }
+    .composer:focus-within { border-color: #aab3f1; box-shadow: 0 0 0 2px rgba(79,95,232,.07); }
+    .context-chip { display: inline-flex; width: fit-content; max-width: 100%; height: 24px; align-items: center; gap: 4px; padding: 0 8px; border-radius: 5px; background: #f1f3ff; color: var(--primary-strong); font-family: var(--mono); font-size: 10px; white-space: nowrap; }
+    .context-text { flex: 0 0 auto; white-space: nowrap; }
+    .context-chip .x { margin-left: 2px; color: #7d8bc8; font-family: sans-serif; font-size: 12px; line-height: 1; }
+    .composer textarea { display: block; width: 100%; height: 31px; margin-top: 5px; resize: none; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 12.5px; line-height: 1.45; }
+    .composer textarea::placeholder { color: #a0a9b7; }
+    .composer-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; color: #98a2b3; font-size: 9.5px; }
+    .add-context { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: transparent; color: #98a2b3; font-size: 9.5px; }
+    .add-context:hover { color: var(--primary); }
+    .send { display: grid; width: 28px; height: 28px; place-items: center; padding: 0; border: 0; border-radius: 7px; background: var(--primary); color: #fff; }
+    .send:hover { background: var(--primary-strong); }
+    .send svg { width: 13px; height: 13px; }
+    /* ---------------- right detail ---------------- */
+    .detail { display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; background: #fff; }
+    .detail-head { display: flex; height: 54px; flex: none; align-items: center; gap: 6px; padding: 0 16px; border-bottom: 1px solid var(--line); color: #4c586b; font-size: 11.5px; font-weight: 550; }
+    .detail-head .title-icon { width: 15px; height: 15px; color: #8490a2; }
+    .detail-head .label { flex: 1; }
+    .detail-head .icon-button { width: 24px; height: 24px; }
+    .detail-head .icon-button svg { width: 13px; height: 13px; }
+    .detail-body { display: flex; flex: 1; min-height: 0; flex-direction: column; overflow: auto; padding: 18px 16px 8px; }
+    .task-title-row { display: flex; flex: none; align-items: center; gap: 6px; }
+    .task-title { margin: 0; color: #1d2939; font-size: 22px; font-weight: 650; letter-spacing: -.025em; line-height: 1.2; }
+    .task-sub { flex: none; margin: 4px 0 0; color: #98a2b3; font-size: 10px; }
+    .metrics { display: grid; flex: none; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; }
+    .metric { padding: 0 0 0 9px; border-left: 1px solid #edf0f5; }
+    .metric:first-child { padding-left: 0; border-left: 0; }
+    .metric span { display: block; margin-bottom: 4px; color: #98a2b3; font-size: 9.5px; }
+    .metric b { color: #344054; font-family: var(--mono); font-size: 13px; font-weight: 500; }
+    .metric b.red { color: #d92d20; }
+    .metric b small { margin-left: 2px; color: #98a2b3; font-family: inherit; font-size: 8px; font-weight: 400; }
+    .detail-tabs { display: flex; flex: none; gap: 18px; margin-top: 18px; border-bottom: 1px solid var(--line); }
+    .detail-tab { position: relative; height: 32px; padding: 0; border: 0; background: transparent; color: #98a2b3; font-size: 11px; }
+    .detail-tab:hover { color: #667085; }
+    .detail-tab.on { color: var(--primary-strong); font-weight: 600; }
+    .detail-tab.on::after { content: ""; position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: var(--primary); }
+    .detail-tab .count { display: inline-grid; min-width: 14px; height: 14px; margin-left: 3px; place-items: center; border-radius: 4px; background: var(--primary-soft); color: var(--primary); font-size: 8px; }
+    .result-list { display: flex; flex: none; flex-direction: column; gap: 6px; margin-top: 14px; }
+    .result-item { display: flex; width: 100%; min-height: 60px; align-items: center; gap: 9px; padding: 9px 10px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: inherit; text-align: left; }
+    .result-item:hover { background: #f8f9fc; }
+    .result-item.selected { border-color: var(--primary-line); background: #f5f6ff; }
+    .result-glyph { display: grid; width: 28px; height: 28px; flex: none; place-items: center; border-radius: 6px; }
+    .result-glyph svg { width: 16px; height: 16px; }
+    .result-glyph.image { background: #eaf1ff; color: #4f6fe8; }
+    .result-glyph.json { background: #eaf8f1; color: #079455; }
+    .result-glyph.table { background: #eaf8f1; color: #079455; }
+    .result-copy { min-width: 0; flex: 1; }
+    .result-copy strong { display: block; overflow: hidden; color: #344054; font-family: var(--mono); font-size: 12.5px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+    .result-item.selected .result-copy strong { color: var(--primary-strong); }
+    .result-copy span { display: block; overflow: hidden; margin-top: 2px; color: #98a2b3; font-size: 10.5px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
+    .result-state { display: grid; width: 20px; height: 20px; flex: none; place-items: center; color: #98a2b3; }
+    .result-state svg { width: 13px; height: 13px; }
+    .result-item.selected .result-state { color: var(--primary); }
+    .preview-head { display: flex; flex: none; align-items: center; justify-content: space-between; margin: 16px 0 8px; }
+    .preview-head h3 { margin: 0; color: #344054; font-size: 11px; font-weight: 550; }
+    .preview-head a { display: inline-flex; align-items: center; gap: 3px; color: var(--primary); font-size: 9.5px; text-decoration: none; }
+    .preview-head a:hover { text-decoration: underline; }
+    .preview-head svg { width: 11px; height: 11px; }
+    .preview-shell { display: flex; flex: 0 0 345px; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+    .preview-shot { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; padding: 16px 18px; background: #fcfcfd; }
+    .shop-brand { display: flex; align-items: center; gap: 5px; color: #202939; font-size: 11.5px; font-weight: 750; letter-spacing: .015em; }
+    .shop-brand i { display: inline-block; width: 9px; height: 9px; border: 1.5px solid #202939; border-radius: 2px; transform: skewY(-16deg); }
+    .shop-crumb { display: flex; justify-content: flex-end; margin-top: -13px; color: #98a2b3; font-size: 8px; }
+    .shop-title { margin: 27px 0 15px; color: #202939; font-size: 15px; font-weight: 650; }
+    .shop-product { display: flex; align-items: center; gap: 10px; padding: 12px 12px; border: 1px solid #e8ebf1; border-radius: 6px; }
+    .shop-thumb { display: grid; width: 48px; height: 48px; flex: none; place-items: center; border-radius: 5px; background: #f2f4f7; color: #667085; }
+    .shop-thumb svg { width: 23px; height: 23px; }
+    .shop-copy { min-width: 0; flex: 1; }
+    .shop-copy b { display: block; overflow: hidden; color: #344054; font-size: 12px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+    .shop-copy span { display: block; margin-top: 3px; color: #98a2b3; font-size: 10px; }
+    .shop-price { color: #344054; font-family: var(--mono); font-size: 12px; }
+    .shop-alert { display: flex; align-items: center; gap: 5px; margin-top: 15px; padding: 8px 9px; border-radius: 4px; background: var(--red-soft); color: #d92d20; font-size: 11px; }
+    .shop-alert svg { width: 9px; height: 9px; }
+    .shop-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 17px; color: #344054; font-size: 12px; }
+    .shop-total b { font-family: var(--mono); font-size: 16px; }
+    .shop-pay { display: flex; height: 34px; align-items: center; justify-content: center; margin-top: 14px; border-radius: 5px; background: #e4e7ec; color: #98a2b3; font-size: 11px; font-weight: 550; }
+    .preview-foot { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 9px 12px; border-top: 1px solid #f0f2f6; background: #fff; color: #98a2b3; font-size: 10px; }
+    .preview-foot code { font-family: var(--mono); }
+    .json-preview, .table-preview { flex: 1 1 auto; min-height: 230px; padding: 12px 13px; background: #fbfcfe; }
+    .json-preview pre { margin: 0; color: #475467; font-family: var(--mono); font-size: 9.5px; line-height: 1.65; white-space: pre-wrap; }
+    .table-preview table { width: 100%; border-collapse: collapse; font-size: 9.5px; }
+    .table-preview th { padding: 4px 3px; border-bottom: 1px solid var(--line); color: #98a2b3; font-size: 7.5px; font-weight: 550; text-align: left; }
+    .table-preview td { padding: 5px 3px; border-bottom: 1px solid #f0f2f6; color: #667085; }
+    .table-preview td:first-child { color: #344054; font-family: var(--mono); }
+    .table-preview .bad { color: #d92d20; font-weight: 600; }
+    .detail-actions { display: flex; flex: none; gap: 7px; padding: 8px 16px 12px; border-top: 1px solid var(--line); background: #fff; }
+    .detail-actions .ghost-btn, .detail-actions .primary-btn { height: 33px; flex: 1; justify-content: center; font-size: 10px; }
+    .detail-actions .primary-btn { border-color: #dedfff; background: var(--primary-soft); color: var(--primary-strong); box-shadow: none; }
+    .detail-actions .primary-btn:hover { border-color: #c8cdfb; background: #e6e9ff; }
+    .detail-actions .ghost-btn { flex: 0 0 auto; padding: 0 15px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- left sidebar -->
+    <aside class="sidebar" aria-label="工作区导航">
+      <div class="brand-row">
+        <a class="brand" href="#" aria-label="devpulse 首页"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 13h4l2.8-8L14 19l2-6h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>devpulse</a>
+        <button class="icon-button" type="button" aria-label="折叠侧栏" title="折叠侧栏"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" stroke="currentColor"/><path d="M6 2.5v11M9 6 7 8l2 2" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <button class="search-field" type="button" aria-label="搜索工作区、会话、运行"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.2" stroke="currentColor"/><path d="m10.2 10.2 3 3" stroke="currentColor" stroke-linecap="round"/></svg><span class="search-text">搜索工作区、会话、运行</span><span class="search-key">/</span></button>
+      <div class="side-scroll">
+        <section aria-label="工作区">
+          <div class="section-head"><span>工作区</span><button class="section-add" type="button" aria-label="新增工作区" title="新增工作区">+</button></div>
+          <button class="tree-row workspace" type="button" aria-expanded="true"><svg class="chev open" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m4.5 3 3 3-3 3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="folder" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2 5.2c0-.7.5-1.2 1.2-1.2h3.2c.3 0 .6.1.8.3l1.4 1.3c.3.2.6.4.9.4h5.3c.7 0 1.2.5 1.2 1.2v6.3c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2V5.2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg><span class="tree-name">commerce</span></button>
+          <button class="tree-row child selected" type="button" aria-current="page"><svg class="folder" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2 5.2c0-.7.5-1.2 1.2-1.2h3.2c.3 0 .6.1.8.3l1.4 1.3c.3.2.6.4.9.4h5.3c.7 0 1.2.5 1.2 1.2v6.3c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2V5.2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg><span class="tree-name">storefront</span><span class="ellipsis" aria-hidden="true">···</span></button>
+          <button class="tree-row child" type="button"><svg class="folder" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2 5.2c0-.7.5-1.2 1.2-1.2h3.2c.3 0 .6.1.8.3l1.4 1.3c.3.2.6.4.9.4h5.3c.7 0 1.2.5 1.2 1.2v6.3c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2V5.2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg><span class="tree-name">orders-api</span></button>
+          <button class="tree-row workspace" type="button" aria-expanded="false"><svg class="chev" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m4.5 3 3 3-3 3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="folder" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2 5.2c0-.7.5-1.2 1.2-1.2h3.2c.3 0 .6.1.8.3l1.4 1.3c.3.2.6.4.9.4h5.3c.7 0 1.2.5 1.2 1.2v6.3c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2V5.2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg><span class="tree-name">data-lab</span></button>
+        </section>
+        <div class="side-divider"></div>
+        <section aria-label="AI 会话">
+          <div class="section-head"><span>AI 会话</span><button class="new-link" type="button">+ 新建</button></div>
+          <button class="chat-row selected" type="button" aria-current="page"><svg class="chat-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 3.5h11v7.2h-6l-2.8 2.2v-2.2H2.5V3.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg><span class="chat-name">结账测试失败排查</span><span class="chat-time">2m</span><span class="ellipsis" aria-hidden="true">···</span></button>
+          <button class="chat-row" type="button"><svg class="chat-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 3.5h11v7.2h-6l-2.8 2.2v-2.2H2.5V3.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg><span class="chat-name">分析库存慢查询</span><span class="chat-time">昨天</span><span class="ellipsis" aria-hidden="true">···</span></button>
+          <button class="chat-row" type="button"><svg class="chat-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 3.5h11v7.2h-6l-2.8 2.2v-2.2H2.5V3.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg><span class="chat-name">发布前检查清单</span><span class="chat-time">周五</span><span class="ellipsis" aria-hidden="true">···</span></button>
+        </section>
+        <div class="side-divider"></div>
+        <section aria-label="工作流">
+          <div class="section-head"><span>工作流</span><button class="icon-button refresh" type="button" aria-label="刷新工作流" title="刷新工作流"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13 6.5A5.2 5.2 0 0 0 3.2 5M3 9.5A5.2 5.2 0 0 0 12.8 11M3 3.2V5h1.8M13 12.8V11h-1.8" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+          <button class="workflow-row open" type="button" aria-expanded="true"><svg class="chev open" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m4.5 3 3 3-3 3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="workflow-glyph" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="4" cy="9" r="2" stroke="currentColor" stroke-width="1.2"/><circle cx="14" cy="4" r="2" stroke="currentColor" stroke-width="1.2"/><circle cx="14" cy="14" r="2" stroke="currentColor" stroke-width="1.2"/><path d="M6 8.2 12 4.8M6 9.8l6 3.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><strong>release</strong></button>
+          <div class="run-list">
+            <button class="run-row selected" type="button" aria-current="page"><svg class="run-icon" viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="#f04438"/><path d="m4.8 4.8 4.4 4.4M9.2 4.8 4.8 9.2" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/></svg><span class="run-label">#128</span><span class="run-date">今天 14:32</span></button>
+            <button class="run-row" type="button"><svg class="run-icon" viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="#12b76a"/><path d="m4.4 7.1 1.7 1.7 3.5-3.7" stroke="#fff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="run-label">#127</span><span class="run-date">今天 11:07</span></button>
+            <button class="run-row" type="button"><svg class="run-icon" viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="#12b76a"/><path d="m4.4 7.1 1.7 1.7 3.5-3.7" stroke="#fff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="run-label">#126</span><span class="run-date">昨天 18:45</span></button>
+            <a class="view-all" href="#">查看全部 128 次运行 ›</a>
+          </div>
+          <button class="workflow-row" type="button" aria-expanded="false"><svg class="chev" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m4.5 3 3 3-3 3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="workflow-glyph" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="4" cy="9" r="2" stroke="currentColor" stroke-width="1.2"/><circle cx="14" cy="4" r="2" stroke="currentColor" stroke-width="1.2"/><circle cx="14" cy="14" r="2" stroke="currentColor" stroke-width="1.2"/><path d="M6 8.2 12 4.8M6 9.8l6 3.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><strong>nightly-check</strong></button>
+          <button class="workflow-row" type="button" aria-expanded="false"><svg class="chev" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m4.5 3 3 3-3 3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="workflow-glyph" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="4" cy="9" r="2" stroke="currentColor" stroke-width="1.2"/><circle cx="14" cy="4" r="2" stroke="currentColor" stroke-width="1.2"/><circle cx="14" cy="14" r="2" stroke="currentColor" stroke-width="1.2"/><path d="M6 8.2 12 4.8M6 9.8l6 3.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><strong>sync-orders</strong></button>
+        </section>
+      </div>
+      <div class="side-footer"><span class="online"></span><span class="footer-label">本地服务已连接</span><button class="icon-button" type="button" aria-label="设置" title="设置"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="2.1" stroke="currentColor"/><path d="M8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></button></div>
+    </aside>
+
+    <!-- center -->
+    <main class="center">
+      <header class="center-top">
+        <div class="breadcrumbs"><span class="crumb"><svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2 5.2c0-.7.5-1.2 1.2-1.2h3.2c.3 0 .6.1.8.3l1.4 1.3c.3.2.6.4.9.4h5.3c.7 0 1.2.5 1.2 1.2v6.3c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2V5.2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>commerce</span><span class="sep">›</span><span class="crumb"><svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2 5.2c0-.7.5-1.2 1.2-1.2h3.2c.3 0 .6.1.8.3l1.4 1.3c.3.2.6.4.9.4h5.3c.7 0 1.2.5 1.2 1.2v6.3c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2V5.2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>storefront</span><span class="sep">›</span><span class="crumb"><svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="4" cy="9" r="2" stroke="currentColor" stroke-width="1.2"/><circle cx="14" cy="4" r="2" stroke="currentColor" stroke-width="1.2"/><circle cx="14" cy="14" r="2" stroke="currentColor" stroke-width="1.2"/><path d="M6 8.2 12 4.8M6 9.8l6 3.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><strong>release</strong></span></div>
+        <div class="center-actions"><button class="ghost-btn" type="button">查看定义</button><button class="primary-btn" type="button"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m5.5 3.5 7 4.5-7 4.5v-9Z" fill="currentColor"/></svg>运行工作流</button></div>
+      </header>
+
+      <div class="run-head">
+        <div class="run-heading">
+          <h1 class="run-title">运行 <span class="id">#128</span><span class="badge fail">失败</span></h1>
+          <div class="run-meta"><span>12月20日 14:32:06</span><span>·</span><span class="duration">1 分 08 秒</span></div>
+        </div>
+        <div class="run-history">
+          <div class="hist" aria-hidden="true"><i style="height:12px"></i><i style="height:18px"></i><i style="height:14px"></i><i style="height:23px"></i><i style="height:10px"></i><i style="height:19px"></i><i style="height:27px"></i><i class="red" style="height:16px"></i><i style="height:21px"></i><i style="height:13px"></i><i style="height:25px"></i><i style="height:17px"></i><i style="height:28px"></i><i class="last" style="height:31px"></i></div>
+          <button class="history-link" type="button"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13 6.5A5.2 5.2 0 0 0 3.2 5M3 9.5A5.2 5.2 0 0 0 12.8 11M3 3.2V5h1.8M13 12.8V11h-1.8" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/></svg>运行历史</button>
+        </div>
+      </div>
+
+      <div class="run-tabs" role="tablist" aria-label="运行视图">
+        <button class="run-tab on" type="button" role="tab" aria-selected="true"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="4" cy="8" r="1.8" stroke="currentColor" stroke-width="1.1"/><circle cx="12" cy="4" r="1.8" stroke="currentColor" stroke-width="1.1"/><circle cx="12" cy="12" r="1.8" stroke="currentColor" stroke-width="1.1"/><path d="M5.6 7.2 10.5 4.8M5.6 8.8l5 2.4" stroke="currentColor" stroke-width="1.1"/></svg>拓扑图</button>
+        <button class="run-tab" type="button" role="tab" aria-selected="false"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/><circle cx="5" cy="4" r="1" fill="currentColor"/><circle cx="9" cy="8" r="1" fill="currentColor"/><circle cx="6" cy="12" r="1" fill="currentColor"/></svg>时间线</button>
+        <button class="run-tab" type="button" role="tab" aria-selected="false"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>任务列表</button>
+        <div class="tab-counts"><span><svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="#12b76a"/><path d="m4.4 7.1 1.7 1.7 3.5-3.7" stroke="#fff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>4 成功</span><span><svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="#f04438"/><path d="m4.8 4.8 4.4 4.4M9.2 4.8 4.8 9.2" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/></svg>1 失败</span><span><svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="#aeb6c4"/><path d="M3.8 7h6.4" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/></svg>1 阻断</span></div>
+      </div>
+
+      <section class="dag-zone" aria-label="运行拓扑图">
+        <div class="dag-board">
+          <svg class="dag-edges" viewBox="0 0 760 360" aria-hidden="true"><defs><marker id="dag-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 8 4 0 8" fill="#c8cfdb"/></marker><marker id="dag-arrow-red" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 8 4 0 8" fill="#f1a8a0"/></marker></defs><path d="M150 150 H190" marker-end="url(#dag-arrow)"/><path d="M340 150 H355 V42 H380" marker-end="url(#dag-arrow)"/><path d="M340 150 H380" marker-end="url(#dag-arrow)"/><path d="M340 150 H355 V258 H380" marker-end="url(#dag-arrow)"/><path d="M530 42 H560 V150 H610" marker-end="url(#dag-arrow)"/><path class="is-blocked" d="M530 150 H610" marker-end="url(#dag-arrow-red)"/><path d="M530 258 H560 V150 H610" marker-end="url(#dag-arrow)"/></svg>
+          <div class="dag-node" style="left:0; top:118px"><span class="node-status ok"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.4 6.1 2.2 2.2 4.9-5.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="node-copy"><span class="node-name">checkout</span><span class="node-meta"><b>Bash</b> · 8 s</span></span></div>
+          <div class="dag-node" style="left:190px; top:118px"><span class="node-status ok"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.4 6.1 2.2 2.2 4.9-5.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="node-copy"><span class="node-name">build</span><span class="node-meta"><b>Bash</b> · 30 s</span></span></div>
+          <div class="dag-node" style="left:380px; top:10px"><span class="node-status ok"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.4 6.1 2.2 2.2 4.9-5.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="node-copy"><span class="node-name">unit-test</span><span class="node-meta"><b>Bash</b> · 21 s</span></span></div>
+          <div class="dag-node selected failed" style="left:380px; top:118px"><span class="node-status fail"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m3.2 3.2 5.6 5.6M8.8 3.2 3.2 8.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="node-copy"><span class="node-name">checkout-ui</span><span class="node-meta"><b>Playwright</b> · 30 s</span></span></div>
+          <div class="dag-node" style="left:380px; top:226px"><span class="node-status ok"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.4 6.1 2.2 2.2 4.9-5.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="node-copy"><span class="node-name">api-test</span><span class="node-meta"><b>HTTP</b> · 4 s</span></span></div>
+          <div class="dag-node blocked" style="left:610px; top:118px"><span class="node-status blocked"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span><span class="node-copy"><span class="node-name">publish</span><span class="node-meta">依赖阻断 · —</span></span></div>
+        </div>
+        <div class="zoom"><button type="button" aria-label="缩小">−</button><span>100%</span><button type="button" aria-label="放大">+</button><button class="fit" type="button" aria-label="适应画布">⤢</button></div>
+        <div class="dag-scroll" aria-hidden="true"></div>
+      </section>
+
+      <section class="chat-dock" aria-label="AI 对话">
+        <div class="chat-head"><span class="chat-title"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 3.5h11v7.2h-6l-2.8 2.2v-2.2H2.5V3.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>结账测试失败排查</span><span class="model">OpenCode</span><button class="icon-button" type="button" aria-label="展开对话" title="展开"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.5 3H13v3.5M6.5 13H3V9.5M13 3 9 7M3 13l4-4" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="icon-button" type="button" aria-label="收起对话" title="收起"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="chat-body">
+          <div class="user-line"><p>这次发布为什么失败？帮我看下截图。</p></div>
+          <div class="assistant-line"><span class="assistant-avatar"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.2 9.4 6l3.8 1.4-3.8 1.4L8 12.6 6.6 8.8 2.8 7.4 6.6 6 8 2.2Z" fill="currentColor"/></svg></span><div class="assistant-copy"><p><code>checkout-ui</code> 等待「确认支付」按钮可用，30 秒后超时，导致 <code>publish</code> 被阻断。<br>截图显示「库存不足」，接口也返回了 <code>409</code>。建议先核对测试商品的可售库存。</p><div class="chips"><a class="chip" href="#"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3.5h10v9H3zM5 6h6M5 8.5h6M5 11h3" stroke="currentColor" stroke-width="1"/></svg>日志 L42</a><a class="chip" href="#"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5" stroke="currentColor"/><circle cx="5.5" cy="6" r="1" fill="currentColor"/><path d="m3.5 11 3-3 2 2 1.5-1.5 2.5 2.5" stroke="currentColor" stroke-width="1"/></svg>checkout.png</a><a class="chip" href="#"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 3H4a1 1 0 0 0-1 1v2a1.5 1.5 0 0 1 0 2v2a1 1 0 0 0 1 1h1M11 3h1a1 1 0 0 1 1 1v2a1.5 1.5 0 0 0 0 2v2a1 1 0 0 1-1 1h-1" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>response.json</a></div></div></div>
+        </div>
+        <div class="composer"><span class="context-chip"><svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="3" cy="7" r="1.5" stroke="currentColor"/><circle cx="11" cy="3" r="1.5" stroke="currentColor"/><circle cx="11" cy="11" r="1.5" stroke="currentColor"/><path d="m4.3 6.3 5.2-2.6M4.3 7.7l5.2 2.6" stroke="currentColor" stroke-width="1"/></svg><span class="context-text">release / #128 / checkout-ui</span><span class="x">×</span></span><textarea aria-label="继续提问" placeholder="继续提问，或输入 @ 引用其他任务…"></textarea><div class="composer-foot"><button class="add-context" type="button">+ 添加上下文</button><button class="send" type="button" aria-label="发送"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M4.5 6.5 8 3l3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+      </section>
+    </main>
+
+    <!-- right detail -->
+    <aside class="detail" aria-label="任务详情">
+      <div class="detail-head"><svg class="title-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3" y="4.5" width="10" height="8" rx="1.5" stroke="currentColor"/><path d="M3 7h10M6 4.5V3M10 4.5V3" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg><span class="label">任务详情</span><button class="icon-button" type="button" aria-label="展开任务详情" title="展开"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.5 3H13v3.5M6.5 13H3V9.5M13 3 9 7M3 13l4-4" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="icon-button" type="button" aria-label="关闭任务详情" title="关闭"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button></div>
+      <div class="detail-body">
+        <div class="task-title-row"><h2 class="task-title">checkout-ui</h2><span class="badge fail">失败</span></div>
+        <p class="task-sub">release / #128 · 14:32:44 - 14:33:14</p>
+        <div class="metrics"><div class="metric"><span>用时</span><b>30<small>s</small></b></div><div class="metric"><span>尝试次数</span><b>1</b></div><div class="metric"><span>退出码</span><b class="red">1</b></div></div>
+        <div class="detail-tabs" role="tablist" aria-label="任务详情视图"><button class="detail-tab" type="button" role="tab" aria-selected="false">详情</button><button class="detail-tab" type="button" role="tab" aria-selected="false">日志</button><button class="detail-tab on" type="button" role="tab" aria-selected="true">结果<span class="count">3</span></button></div>
+        <div class="result-list" role="list" aria-label="任务结果列表">
+          <button class="result-item selected" type="button" role="listitem" data-result="screenshot"><span class="result-glyph image"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5" stroke="currentColor"/><circle cx="5.5" cy="6" r="1" fill="currentColor"/><path d="m3.5 11 3-3 2 2 1.5-1.5 2.5 2.5" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg></span><span class="result-copy"><strong>checkout.png</strong><span>Playwright 截图 · 800 × 640</span></span><span class="result-state"><svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="#eef0ff"/><path d="m4.4 7 1.7 1.7L9.7 5" stroke="#4f5fe8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+          <button class="result-item" type="button" role="listitem" data-result="json"><span class="result-glyph json"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 3.5c-1.4 0-1.5.8-1.5 2.2 0 1.2-.3 1.8-1.5 2.3 1.2.5 1.5 1.1 1.5 2.3 0 1.4.1 2.2 1.5 2.2M10.5 3.5c1.4 0 1.5.8 1.5 2.2 0 1.2.3 1.8 1.5 2.3-1.2.5-1.5 1.1-1.5 2.3 0 1.4-.1 2.2-1.5 2.2" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></span><span class="result-copy"><strong>response.json</strong><span>接口响应 · HTTP 409 · 1.2 KB</span></span><span class="result-state"><svg viewBox="0 0 10 16" fill="none" aria-hidden="true"><path d="m3 3 5 5-5 5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+          <button class="result-item" type="button" role="listitem" data-result="table"><span class="result-glyph table"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5" stroke="currentColor"/><path d="M2.5 6.5h11M6.5 3v10M10.5 3v10" stroke="currentColor" stroke-width="1.1"/></svg></span><span class="result-copy"><strong>inventory</strong><span>数据库查询 · 3 行 × 4 列</span></span><span class="result-state"><svg viewBox="0 0 10 16" fill="none" aria-hidden="true"><path d="m3 3 5 5-5 5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+        </div>
+        <div class="preview-head"><h3 id="preview-title">截图预览</h3><a href="#"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.5 3H13v3.5M6.5 13H3V9.5M13 3 9 7M3 13l4-4" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/></svg>放大</a></div>
+        <div class="preview-shell">
+          <div class="preview-shot" data-preview="screenshot">
+            <div class="shop-brand"><i></i>FORMA</div>
+            <div class="shop-crumb">购物车 / 结账</div>
+            <div class="shop-title">确认订单</div>
+            <div class="shop-product"><span class="shop-thumb"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M9 23v-6a11 11 0 0 1 22 0v6" stroke="#667085" stroke-width="3" stroke-linecap="round"/><rect x="7" y="20" width="6" height="11" rx="2.5" fill="#98a2b3"/><rect x="27" y="20" width="6" height="11" rx="2.5" fill="#98a2b3"/></svg></span><span class="shop-copy"><b>Air 头戴式耳机</b><span>石墨黑 · × 1</span></span><span class="shop-price">¥499.00</span></div>
+            <div class="shop-alert"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="5" stroke="currentColor" stroke-width="1.1"/><path d="M6 3.2v3.2M6 8.3v.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>库存不足，请修改购买数量</div>
+            <div class="shop-total"><span>合计</span><b>¥499.00</b></div>
+            <div class="shop-pay">确认支付</div>
+          </div>
+          <div class="json-preview" data-preview="json" hidden><pre>{
+  "status": 409,
+  "error": "INSUFFICIENT_STOCK",
+  "message": "inventory is 0 for sku-1024",
+  "inventory": 0
+}</pre></div>
+          <div class="table-preview" data-preview="table" hidden><table><thead><tr><th>sku</th><th>warehouse</th><th>available</th><th>status</th></tr></thead><tbody><tr><td>sku-1024</td><td>shanghai</td><td>0</td><td class="bad">out_of_stock</td></tr><tr><td>sku-1025</td><td>shanghai</td><td>12</td><td>available</td></tr><tr><td>sku-1026</td><td>hangzhou</td><td>4</td><td>available</td></tr></tbody></table></div>
+          <div class="preview-foot"><code id="preview-file">checkout.png</code><span id="preview-size">186 KB</span></div>
+        </div>
+      </div>
+      <div class="detail-actions"><button class="primary-btn" type="button"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 3.5h11v7.2h-6l-2.8 2.2v-2.2H2.5V3.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>引用到对话</button><button class="ghost-btn" type="button"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5 8 10.8l3.2-3.3M3 13h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>下载</button></div>
+    </aside>
+  </div>
+  <script>
+    const resultLabels = {
+      screenshot: ['截图预览', 'checkout.png', '186 KB'],
+      json: ['响应预览', 'response.json', '1.2 KB'],
+      table: ['查询预览', 'inventory', '3 行 × 4 列']
+    };
+    const resultItems = document.querySelectorAll('[data-result]');
+    resultItems.forEach(item => item.addEventListener('click', () => {
+      resultItems.forEach(other => { const on = other === item; other.classList.toggle('selected', on); other.setAttribute('aria-current', on ? 'true' : 'false'); });
+      const key = item.dataset.result;
+      document.querySelectorAll('[data-preview]').forEach(panel => { panel.hidden = panel.dataset.preview !== key; });
+      const [title, file, size] = resultLabels[key];
+      document.getElementById('preview-title').textContent = title;
+      document.getElementById('preview-file').textContent = file;
+      document.getElementById('preview-size').textContent = size;
+    }));
+  </script>
+</body>
+</html>

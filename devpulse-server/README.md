@@ -23,6 +23,8 @@
 
 ### 运行看板（开发中）
 
+本节说明当前看板。下一版界面草图和交互建议见[三栏工作台与 AI 对话（草案）](../docs/design/workbench-ui.md)。
+
 `GET /api/runs/{id}` 的任务详情区分生命周期 `state` 与语言 `outcome`，包含动作、展示名、`failed`、`skipped`、`skipReason`、`attempts` 和 `result.results` 循环项。主动跳过不计为失败或成功，也不进入 Problems；`DEPENDENCY_FAILED` 表示依赖阻断。每个顶层任务只有一个图节点。旧库处理见[存储说明](../devpulse-storage/README.md)。
 
 通过启动时打印的 token URL 打开本地看板，可查看服务端提交的最近 100 次运行、
@@ -260,6 +262,8 @@ It registers no CLI command; `devpulse server run|status|stop` come from the uni
 `GET /api/health` and `GET /api/doctor`. There are no accounts: a browser exchanges the per-boot token from the server log for an HttpOnly `devpulse_session` cookie, while the CLI sends `X-Devpulse-Client`. The server binds port 18080 by default, validates the `Host` header against the loopback names and port, and records pid, port, boot id, version and start time in `~/.devpulse/server.json`, which `devpulse server status` reads.
 
 ### Run dashboard (in progress)
+
+This section describes the current dashboard. See the [three-pane workbench and AI chat proposal](../docs/design/workbench-ui.md#english) for the UI sketch and proposed interactions.
 
 Task details in `GET /api/runs/{id}` distinguish lifecycle `state` from language `outcome` and include action, display name, `failed`, `skipped`, `skipReason`, `attempts`, and loop items in `result.results`. Intentional skips count as neither successes nor failures and are excluded from Problems. `DEPENDENCY_FAILED` indicates blocking. Each top-level task has one graph node. See [storage instructions](../devpulse-storage/README.md) for older databases.
 

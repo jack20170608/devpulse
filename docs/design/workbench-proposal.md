@@ -188,7 +188,9 @@ tasks:
 
 #### 6.8 工作台界面
 
-现有页面是只读的运行历史、时间线、任务与日志检查器。演进方向：
+工作台以运行为中心，采用[三栏工作台与 AI 对话草图](workbench-ui.md)：左侧按目录组织工作区，列出当前工作区的会话、工作流及其运行历史；中间上方显示拓扑图、时间线或任务列表，下方是可收起的对话；右侧显示选中任务的详情、日志和结果。没有 AI 时，用户仍可独立发起运行、查看证据和排障。
+
+其他界面能力：
 
 1. 流程列表与发起运行（参数表单）。
 2. 节点输出展示。
@@ -196,6 +198,19 @@ tasks:
 4. “今日”视图：由定时流程汇总各系统中与使用者相关的事项，每条附来源链接。
 
 不做登录。沿用现有的回环绑定、Host 校验与浏览器令牌机制。
+
+#### 6.9 AI 对话与工作流联动
+
+**会话属于工作区，运行属于工作流，引用属于消息。** 一次排查可以在同一会话中比较多次运行，也可以通过 `@` 引用同一工作区内其他工作流的结果。运行页可反查引用它的对话。删除会话不影响运行记录，切换工作区不携带其他工作区的引用。
+
+以「`release` 这次为什么失败，上次却成功了？」为例：
+
+1. **从任务发起提问。** 选择 `checkout-ui`，右栏打开该任务，空白输入框显示可移除的 `release / 128 / checkout-ui` 标签。开始输入或添加引用后，草稿的分析对象固定；切去看运行 127 不会把问题改成询问 127。
+2. **从回答回到证据。** AI 区分已确认的事实和待验证的推测。例如，日志证明等待支付按钮超时，截图显示库存不足，但 HTTP 409 本身不能证明缺货。点击引用，工作台按实际 `runId`、任务 ID 和日志范围或结果标识，恢复原运行、定位节点并打开右栏。来源已清理则标记不可用，不跳到最新运行。
+3. **跨运行比较。** 工作台找出同一工作流此前最近一次成功的运行，列明比较双方。用户可对比任务耗时、JSON 字段、已保存的查询结果或 Playwright 截图。标明定义变化和缺失的证据，不为比较而重新执行任务或查询。
+4. **从建议到操作。** AI 可以建议启动、取消或重试，但不能直接执行命令。以重试为例，由服务端依据当前定义和原运行生成[重试预览](retry-and-resume.md)。确认卡列出目标、定义变化、重跑与复用的任务。用户确认后服务端才执行并记录；计划变化须重新确认。新运行以链接回到对话，原消息仍引用运行 128。
+
+**数据边界**：浏览或切换节点不会向模型发送数据。发送时默认仅附可见的任务摘要；日志选段、JSON 字段、表格行列和截图需用户显式选择并可在发送前预览、移除。凭证和 `no_log` 保护的内容不得发送。结果是分析材料，不是执行指令。运行状态、证据和操作计划以服务端记录为准，不从模型回答推导。
 
 ### 7. 现状基线
 
@@ -214,6 +229,16 @@ tasks:
 ### 8. 实施计划
 
 阶段按依赖关系排序。阶段 1 和 2 是其余阶段的基础；阶段 3 之后的顺序可以根据实际使用调整，调整时保持第 4 节的决定不变。每个阶段都要满足仓库的完成定义（`bash verify.sh` 通过、按 test-on-touch 补测试、中英文文档同步）。
+
+#### 并行工作：会话宿主与运行联动（接入 D）
+
+按 D9 与主线并行，不要求先实现流程内 `llm` 节点。按以下顺序验收第 6.9 节：
+
+| 步骤 | 完成判定 |
+|---|---|
+| 只读排查 | 引用运行 128 的失败日志后切换到 127，点击回复中的引用仍定位到 128 的原始片段，且不丢失当前草稿 |
+| 结果与对比 | 在同一会话中比较两次运行，从差异分别打开双方的原始结果；缺失的一侧明确显示不可用 |
+| 操作确认 | 预览或取消重试提案不创建运行；确认后产生可追溯到原运行的新运行，原对话引用不变 |
 
 #### 阶段 0：零开发验证
 
@@ -497,7 +522,9 @@ The test: describing "what to call" may be added; describing "how to compute" go
 
 #### 6.8 Workbench UI
 
-The current page is a read-only run history, timeline, and task and log inspector. Direction:
+The [three-pane workbench and AI chat sketch](workbench-ui.md#english) centers on the run. The left pane organizes workspaces by directory and lists the selected workspace's sessions, workflows, and run history. The center shows the graph, timeline, or task list above a collapsible conversation. The right pane shows details, logs, and results for the selected task. Users can still start runs, inspect evidence, and troubleshoot without AI.
+
+Other UI capabilities:
 
 1. A workflow list and starting runs with a parameter form.
 2. Displaying node outputs.
@@ -505,6 +532,19 @@ The current page is a read-only run history, timeline, and task and log inspecto
 4. A "today" view: a scheduled workflow summarizes items relevant to the user across systems, each with a source link.
 
 No login. Keep the existing loopback binding, Host validation, and browser token mechanism.
+
+#### 6.9 Connecting AI chat to workflows
+
+**Sessions belong to workspaces, runs to workflows, and references to messages.** A single conversation can compare multiple runs or use `@` to reference results from other workflows in the same workspace. A run links back to conversations that cite it. Deleting a session leaves run records intact. Switching workspaces does not carry references across them.
+
+Consider the question “Why did `release` fail this time when it passed last time?”
+
+1. **Ask from a task.** Selecting `checkout-ui` opens the inspector and offers a removable `release / 128 / checkout-ui` chip in an empty composer. Typing or adding a reference pins the draft's target. Inspecting run 127 does not silently change the question to be about 127.
+2. **Navigate from an answer to evidence.** AI distinguishes confirmed facts from hypotheses. For example, the log establishes a timeout waiting for the payment button and the screenshot reports insufficient stock, but HTTP 409 alone does not prove a shortage. Selecting a citation uses the actual `runId`, task ID, and log range or result identifier to restore the run, focus the node, and open the inspector. Removed sources appear as unavailable rather than redirecting to the latest run.
+3. **Compare runs.** The workbench finds the most recent earlier success for the same workflow and identifies both runs. Users can compare task durations, JSON fields, saved query results, or Playwright screenshots. Flag changed definitions and missing evidence without rerunning tasks or queries for comparison.
+4. **Turn a suggestion into an action.** AI may suggest starting, cancelling, or retrying a run but cannot execute commands directly. For a retry, the server generates a [retry preview](retry-and-resume.md#english) from the current definition and original run. A confirmation card lists the target, definition changes, and tasks to rerun or reuse. The server executes and records the action only after user confirmation. A changed plan requires fresh confirmation. Chat links to the new run while the original message still cites run 128.
+
+**Data boundaries:** browsing or switching nodes sends nothing to the model. By default, sending a message attaches only the visible task summary. Users must explicitly select log excerpts, JSON fields, table rows and columns, or screenshots and can preview or remove them before sending. Never send credentials or content protected by `no_log`. Results are material for analysis, not instructions to execute. The server, not the model's answer, determines run state, evidence, and action plans.
 
 ### 7. Current baseline
 
@@ -523,6 +563,16 @@ No login. Keep the existing loopback binding, Host validation, and browser token
 ### 8. Implementation plan
 
 Phases are ordered by dependency. Phases 1 and 2 underpin the rest; the order after phase 3 may change with real use, as long as the decisions in section 4 hold. Every phase must meet the repository's definition of done (`bash verify.sh` passes, tests added on touch, Chinese and English documents updated together).
+
+#### Parallel work: session host and run integration (integration D)
+
+Under D9 this work can proceed alongside the main phases without waiting for an in-workflow `llm` node. Validate section 6.9 in this order:
+
+| Step | Done when |
+|---|---|
+| Read-only investigation | After citing a failure log from run 128 and switching to 127, following the reply's citation still opens the original excerpt in 128 without losing the current draft |
+| Results and comparison | A single session compares two runs and links each difference to the respective original results; a missing side is explicitly unavailable |
+| Action confirmation | Previewing or dismissing a retry proposal creates no run. Confirmation creates a new run linked to its parent without changing existing citations |
 
 #### Phase 0: validation with no development
 
