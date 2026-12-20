@@ -77,25 +77,21 @@ class RunDashboardTest {
                             "data-minimize=\"run-panel\"",
                             "Close task details",
                             "aria-controls=\"task-details-panel\"",
+                            "aria-controls=\"task-result-panel\"",
                             "aria-controls=\"task-log-panel\"",
+                            "id=\"task-result\"",
                             "id=\"task-log\"",
                             "data-filter=\"active\"",
                             "Run history",
                             "id=\"global-search\"",
                             "id=\"search-summary\"",
                             "id=\"toggle-run-filters\"",
-                            "run-workbench.has-inspector",
                             "dsh-icon-panel-left",
                             "dsh-icon-close",
                             "data-page=\"agent\" role=\"tabpanel\" aria-labelledby=\"session-chat\"",
                             "id=\"page-agent\" data-page=\"agent\"",
                             "id=\"agent-events\"",
-                            "\"X-Devpulse-Client\": \"dashboard\"",
-                            "await postJson(agentPath(id) + \"/prompt\", {text})",
                             "Select a workspace to chat with OpenCode.",
-                            "not(.panel-heading):not(.dag-header)",
-                            "run-date-heading",
-                            "run-status-dot",
                             "data-page=\"workflows\" role=\"tabpanel\" aria-labelledby=\"session-workflows\"",
                             "aria-label=\"Workspace views\"",
                             "data-system=\"environment\"",
@@ -103,9 +99,6 @@ class RunDashboardTest {
                             "<dialog id=\"system-dialog\"",
                             "data-workspace-action=\"rename\"",
                             "data-workspace-action=\"archive\"",
-                            "Workflow source",
-                            "Run workflow",
-                            "Select a workspace to run this workflow.",
                             "Workflow files");
             assertThat(dashboard)
                     .doesNotContain(
@@ -123,6 +116,27 @@ class RunDashboardTest {
                     .doesNotContain("id=\"dag-drawer\"");
             assertThat(read(client, base + "/api/runs/" + id + "/logs/missing"))
                     .contains("TARGET_INVALID");
+
+            var script = read(client, base + "/dashboard.js");
+            assertThat(script)
+                    .contains(
+                            "\"X-Devpulse-Client\": \"dashboard\"",
+                            "await postJson(agentPath(id) + \"/prompt\", {text})",
+                            "Workflow source",
+                            "Run workflow",
+                            "Select a workspace to run this workflow.",
+                            "function paintTaskResult(task)",
+                            "function paintDagTask(task)",
+                            "run-date-heading",
+                            "run-status-dot");
+            var css = read(client, base + "/dashboard.css");
+            assertThat(css)
+                    .contains(
+                            ":root {",
+                            ".task-inspector",
+                            ".result-summary",
+                            "run-workbench.has-inspector",
+                            "not(.panel-heading):not(.dag-header)");
 
             var logo =
                     client.send(

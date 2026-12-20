@@ -21,6 +21,7 @@ import io.github.devpulse.server.state.ServerState;
 import io.muserver.Method;
 import io.muserver.MuServer;
 import io.muserver.MuServerBuilder;
+import io.muserver.handlers.ResourceHandlerBuilder;
 import io.muserver.rest.RestHandlerBuilder;
 import java.io.IOException;
 import java.time.Duration;
@@ -234,7 +235,10 @@ public final class ServerBootstrap {
                                 }
                             })
                             .addHandler(new AuthHandler(token, noBrowserAuth))
-                            .addHandler(new RootHandler())
+                            .addHandler(
+                                    ResourceHandlerBuilder.classpathHandler("/static")
+                                            .withDefaultFile("dashboard.html")
+                                            .build())
                             .addHandler(rest)
                             .start();
         } catch (RuntimeException exception) {
