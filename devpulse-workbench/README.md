@@ -1,14 +1,14 @@
-# DevPulse Console
+# DevPulse Workbench
 
 [中文](#中文) | [English](#english)
 
 ## 中文
 
-DevPulse Console 是 devpulse 的新前端工作台项目，使用 **Next.js 16 + React 19 + TypeScript + Tailwind CSS 4**，采用 App Router 和 Turbopack。
+DevPulse Workbench 是 devpulse 的新前端工作台项目，使用 **Next.js 16 + React 19 + TypeScript + Tailwind CSS 4**，采用 App Router 和 Turbopack。
 
 **当前状态：可交互的界面演示。** 页面已使用审批通过的[三栏工作台设计](../design/devpulse-dashboard/home-three-pane.html)和运行、任务、结果、对话数据，但数据目前来自 `src/data/workbench.ts` 的 mock，**尚未连接 devpulse-server 的 `/api` 接口**。服务端原有的 `/dashboard.html` 和默认静态工作台保持不变；下一步可以把这里的 UI 接到真实接口。
 
-![DevPulse Console 工作台](docs/preview.png)
+![DevPulse Workbench 工作台](docs/preview.png)
 
 ### 开发
 
@@ -65,7 +65,7 @@ public/
 
 ## English
 
-DevPulse Console is the new frontend workbench project for devpulse, built with **Next.js 16, React 19, TypeScript, and Tailwind CSS 4** using the App Router and Turbopack.
+DevPulse Workbench is the new frontend workbench project for devpulse, built with **Next.js 16, React 19, TypeScript, and Tailwind CSS 4** using the App Router and Turbopack.
 
 **Status: interactive UI preview.** The page uses the approved [three-pane workbench design](../design/devpulse-dashboard/home-three-pane.html) and mock run, task, result, and chat data from `src/data/workbench.ts`. It is **not yet connected to devpulse-server `/api` endpoints**. The existing server `/dashboard.html` and static workbench remain unchanged; the next step is wiring this UI to live data.
 

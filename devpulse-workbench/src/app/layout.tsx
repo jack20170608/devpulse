@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DevPulse Console · 工作台",
-  description: "DevPulse Console — 工作区、运行、任务结果与 AI 对话的三栏工作台。",
+  title: "DevPulse Workbench",
+  description: "DevPulse Workbench — 工作区、运行、任务结果与 AI 对话的三栏工作台。",
   icons: {
     icon: "/devpulse-logo.svg",
   },

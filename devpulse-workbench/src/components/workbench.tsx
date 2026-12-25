@@ -35,7 +35,7 @@ import {
   type Session,
 } from "@/data/workbench";
 
-const PREFERENCES_KEY = "devpulse-console.preferences";
+const PREFERENCES_KEY = "devpulse-workbench.preferences";
 
 function getDetailMax(sidebarCollapsed: boolean) {
   if (typeof window === "undefined") return 760;
