@@ -59,6 +59,8 @@ devpulse-cli/            统一 CLI：入口、Workflow 命令与服务端子命
 devpulse-dist/           发行包
 ```
 
+前端工作台项目位于 `devpulse-console/`（Next.js + Tailwind CSS）；当前是可交互的界面演示，数据为 mock，尚未连接服务端 API。详见 [DevPulse Console](devpulse-console/README.md)。
+
 项目版本仅在根 `pom.xml` 的 `<revision>` 中定义；子模块的 `<parent><version>` 使用 `${revision}` 引用，不维护独立版本号。`devpulse-dependencies` 和 `devpulse-bom` 只生成 POM。工具输出和 AI 生成的命令应先审核；devpulse 不提供沙箱，不内置模型调用或 Agent 循环；ACP 宿主与 MCP 执行接口是规划中的接入方式，当前尚未实现。
 
 ## English
@@ -117,5 +119,7 @@ devpulse-server/         Local server: loopback HTTP/SSE, workflow files, and da
 devpulse-cli/            Unified CLI: entry point, workflow commands, server subcommand
 devpulse-dist/           Release archive
 ```
+
+The frontend workbench lives in `devpulse-console/` (Next.js + Tailwind CSS). It is currently an interactive UI preview with mock data and is not connected to the server API yet. See [DevPulse Console](devpulse-console/README.md).
 
 Define the project version only in the root `pom.xml`'s `<revision>` property; child `<parent><version>` fields reference `${revision}` instead of maintaining separate versions. `devpulse-dependencies` and `devpulse-bom` produce POMs only. Review tool output and AI-generated commands before using them; devpulse is not a sandbox, has no built-in model calls or agent loop, but ACP hosting and the MCP execution interface are planned integrations, not implemented yet.
