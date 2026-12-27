@@ -6,7 +6,7 @@
 
 **状态：三栏工作台已作为默认看板落地第一版；本文其余交互和结果类型仍按提案推进。** 当前行为见[服务端使用说明](../../devpulse-server/README.md)，产品边界见[个人执行工作台](product-positioning.md)。草图里的运行编号、任务和结果都是示例。
 
-默认页由 `devpulse-workbench/` 的 Next.js 静态导出提供（`index.html`、`_next/` 等，随 devpulse-server 的 JAR 发布），目前仍是使用 mock 数据的界面演示，提供三视图、任务详情/日志/结果和底部对话。真实工作区、AI 会话、工作流、运行和 OpenCode 数据的接入仍属后续；旧版 `/dashboard.html` 和上一版静态 `/workbench.html` 继续保留真实数据连接。
+默认页由 `devpulse-workbench/` 的 Next.js 静态导出提供（`index.html`、`_next/` 等，随 devpulse-server 的 JAR 发布）。它已经接入真实工作区、运行与任务详情、工作流定义、任务日志、结果条目和 OpenCode 会话数据，提供三视图、任务详情/日志/结果和底部对话。旧版 `/dashboard.html` 和上一版静态 `/workbench.html` 已移除；工作区重命名/归档、系统信息、权限审批等旧能力尚未迁移。
 
 用户可以在同一屏回答三个问题：**哪次运行出了问题？哪个任务失败了？有什么证据？** 对话可以贯穿多次运行，但运行记录不依赖对话存在。
 
@@ -96,7 +96,7 @@ commerce/                         工作区
 
 **Status: the three-pane workbench has shipped as the default dashboard in a first version; the remaining interactions and result types below are still proposals.** See the [server guide](../../devpulse-server/README.md) for current behavior and the [personal execution workbench](product-positioning.md) for product boundaries. Run numbers, tasks, and results in the sketch are illustrative.
 
-The default page is the Next.js static export from `devpulse-workbench/` (`index.html`, `_next/`, and related files shipped in the devpulse-server JAR). It is still a UI preview with mock data, with three run views, task details/logs/results, and a bottom conversation. Connecting real workspaces, AI sessions, workflows, runs, and OpenCode data is future work; the previous `/dashboard.html` and `/workbench.html` retain their real-data connections.
+The default page is the Next.js static export from `devpulse-workbench/` (`index.html`, `_next/`, and related files shipped in the devpulse-server JAR). It now reads real workspaces, run and task details, workflow definitions, task logs, result entries, and OpenCode sessions, with three run views, task details/logs/results, and a bottom conversation. The previous `/dashboard.html` and `/workbench.html` have been removed; workspace rename/archive, system information, and permission approvals are not migrated yet.
 
 The user should be able to answer three questions on one screen: **Which run went wrong? Which task failed? What evidence is available?** A conversation can span multiple runs, but run records exist independently of chat.
 

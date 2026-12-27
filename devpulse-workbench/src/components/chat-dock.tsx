@@ -17,6 +17,9 @@ type ChatDockProps = {
   session: Session | undefined;
   input: string;
   sending: boolean;
+  connected: boolean;
+  disabled: boolean;
+  chatError?: string;
   showContext: boolean;
   contextLabel: string;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -77,6 +80,9 @@ export function ChatDock({
   session,
   input,
   sending,
+  connected,
+  disabled,
+  chatError,
   showContext,
   contextLabel,
   textareaRef,
@@ -108,8 +114,8 @@ export function ChatDock({
           <ChevronDown size={14} className="flex-none text-[#667085]" aria-hidden />
         </div>
         <span className="flex flex-none items-center gap-1 whitespace-nowrap text-[12px] text-[#7c8797] max-[520px]:text-[10.5px]">
-          <span className="h-[5px] w-[5px] rounded-full bg-green" />
-          OpenCode
+          <span className={`h-[5px] w-[5px] rounded-full ${connected ? "bg-green" : "bg-red"}`} />
+          {connected ? "OpenCode" : "OpenCode 未连接"}
         </span>
         <button
           type="button"
@@ -130,16 +136,27 @@ export function ChatDock({
       >
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 text-center text-[11px] leading-relaxed text-faint">
-            <strong className="text-[13px] font-medium text-muted">还没有消息</strong>
-            <span>继续提问，或输入 @ 引用其他任务。</span>
+            <strong className="text-[13px] font-medium text-muted">
+              {connected ? "还没有消息" : "OpenCode 未连接"}
+            </strong>
+            <span>
+              {connected
+                ? "继续提问，或输入 @ 引用其他任务。"
+                : "启动 opencode serve 后，可在服务端配置中连接。"}
+            </span>
           </div>
         ) : (
           messages.map((message) => <ChatMessageView key={message.id} message={message} />)
         )}
+        {chatError ? (
+          <div className="mb-3 rounded-[6px] border border-[#fbe0dd] bg-[#fff5f3] px-2.5 py-2 text-[11.5px] leading-relaxed text-[#b42318]">
+            {chatError}
+          </div>
+        ) : null}
         {sending ? (
           <div className="mb-3.5 flex items-center gap-2 text-[11px] text-faint">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
-            devpulse 正在整理上下文…
+            OpenCode 正在回复…
           </div>
         ) : null}
       </div>
@@ -179,9 +196,16 @@ export function ChatDock({
             }
           }}
           rows={2}
+          disabled={disabled || !connected}
           aria-label="继续提问"
-          placeholder="继续提问，或输入 @ 引用其他任务…"
-          className="h-[35px] w-full resize-none bg-transparent text-[14.5px] leading-[1.45] text-ink outline-none placeholder:text-[#a3acba] max-[520px]:h-[36px] max-[520px]:text-[13px]"
+          placeholder={
+            !connected
+              ? "OpenCode 未连接"
+              : disabled
+                ? "先选择一个工作区…"
+                : "继续提问，或输入 @ 引用其他任务…"
+          }
+          className="h-[35px] w-full resize-none bg-transparent text-[14.5px] leading-[1.45] text-ink outline-none placeholder:text-[#a3acba] disabled:cursor-not-allowed disabled:opacity-60 max-[520px]:h-[36px] max-[520px]:text-[13px]"
         />
 
         <div className="flex items-center justify-between gap-2">
@@ -195,7 +219,7 @@ export function ChatDock({
           <button
             type="submit"
             aria-label="发送消息"
-            disabled={sending || !input.trim()}
+            disabled={disabled || !connected || sending || !input.trim()}
             className="grid h-7 w-7 flex-none place-items-center rounded-[7px] bg-primary text-white shadow-[0_1px_2px_rgba(79,95,232,0.2)] transition-colors hover:bg-primary-strong disabled:opacity-40"
           >
             <ArrowUp size={14} strokeWidth={2} />

@@ -15,13 +15,16 @@ import {
   X,
 } from "lucide-react";
 import Image from "next/image";
-import type { TaskData, TaskStatus } from "@/data/workbench";
-import { RUN } from "@/data/workbench";
+import useSWR from "swr";
+import { taskStateLabel, runShortId, type TaskData, type TaskStatus } from "@/data/workbench";
+import { encode, fetcher } from "@/lib/devpulse";
 
 type TaskTab = "details" | "log" | "result";
 
 type TaskDetailProps = {
   task: TaskData | undefined;
+  runId: string | null;
+  workflowName: string;
   tab: TaskTab;
   onTabChange: (tab: TaskTab) => void;
   selectedResultId: string | undefined;
@@ -39,6 +42,7 @@ const statusText: Record<TaskStatus, string> = {
   failed: "失败",
   skipped: "已跳过",
   running: "运行中",
+  pending: "等待中",
 };
 
 function TaskBadge({ status }: { status: TaskStatus }) {
@@ -148,19 +152,25 @@ function Preview({ task, resultId }: { task: TaskData; resultId: string | undefi
 }
 
 function detailsFor(task: TaskData) {
-  return [
+  const rows: [string, string][] = [
     ["任务", task.name],
     ["动作", task.action],
-    ["状态", task.status.toUpperCase()],
+    ["状态", taskStateLabel(task.status.toUpperCase())],
+    ["时间", task.timeRange],
     ["用时", task.duration],
     ["尝试次数", String(task.attempts)],
     ["退出码", task.exitCode == null ? "—" : String(task.exitCode)],
     ["依赖", task.needs.length ? task.needs.join(", ") : "—"],
   ];
+  if (task.skipReason) rows.push(["跳过原因", task.skipReason]);
+  if (task.error) rows.push(["错误", task.error]);
+  return rows;
 }
 
 export function TaskDetail({
   task,
+  runId,
+  workflowName,
   tab,
   onTabChange,
   selectedResultId,
@@ -174,6 +184,14 @@ export function TaskDetail({
 }: TaskDetailProps) {
   const results = task?.results ?? [];
   const selectedResult = results.find((item) => item.id === selectedResultId) ?? results[0];
+  const logKey =
+    tab === "log" && runId && task
+      ? `/api/runs/${encode(runId)}/logs/${encode(task.name)}`
+      : null;
+  const { data: log, error: logError, isLoading: logLoading } = useSWR<{ text?: string; truncated?: boolean }>(
+    logKey,
+    fetcher,
+  );
 
   return (
     <aside
@@ -219,7 +237,7 @@ export function TaskDetail({
               <TaskBadge status={task.status} />
             </div>
             <p className="m-0 mt-1 flex-none text-[12px] text-faint">
-              {RUN.workflow} / {RUN.id} · {task.timeRange}
+              {workflowName} / #{runShortId(runId || "")} · {task.timeRange}
             </p>
 
             <div className="mt-[18px] grid flex-none grid-cols-3 gap-2.5">
@@ -279,7 +297,12 @@ export function TaskDetail({
 
             {tab === "log" ? (
               <pre className="mt-3 max-h-[55vh] min-h-[240px] overflow-auto whitespace-pre-wrap break-words rounded-[7px] bg-[#0f172a] p-3.5 font-mono text-[10.5px] leading-[1.65] text-[#dbe5f3]">
-                {task.log}
+                {logLoading
+                  ? "加载中…"
+                  : logError
+                    ? `无法加载日志：${logError instanceof Error ? logError.message : String(logError)}`
+                    : log?.text || "No output yet."}
+                {log?.truncated ? "\n\n仅显示最近 64 KiB 的日志。" : ""}
               </pre>
             ) : null}
 

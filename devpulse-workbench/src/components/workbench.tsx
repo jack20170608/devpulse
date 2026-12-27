@@ -21,21 +21,31 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import useSWR, { mutate as mutateCache } from "swr";
 import { ChatDock } from "@/components/chat-dock";
 import { RunView } from "@/components/run-view";
 import { Sidebar } from "@/components/sidebar";
 import { TaskDetail, type TaskTab } from "@/components/task-detail";
 import {
-  RUN,
-  SESSIONS,
-  TASKS,
-  WORKFLOW_YAML,
-  WORKFLOWS,
-  type ChatMessage,
+  adaptRunSnapshot,
+  chatMessagesFromEvents,
+  relativeTime,
+  runShortId,
+  runTime,
+  workspaceName,
+  type ApiEvent,
+  type OpencodeStatus,
+  type RunItem,
+  type RunSnapshot,
   type Session,
+  type SessionView,
+  type Workflow as WorkflowGroup,
+  type WorkflowDefinition,
 } from "@/data/workbench";
+import { apiGet, apiPost, encode, fetcher } from "@/lib/devpulse";
 
 const PREFERENCES_KEY = "devpulse-workbench.preferences";
+const EVENTS_QUERY = "after=0&limit=500";
 
 function getDetailMax(sidebarCollapsed: boolean) {
   if (typeof window === "undefined") return 760;
@@ -48,19 +58,28 @@ function clampDetailWidth(value: number, sidebarCollapsed: boolean) {
   return Math.max(300, Math.min(getDetailMax(sidebarCollapsed), value));
 }
 
-function nextMessageId() {
-  return `m-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function eventsUrl(sessionId: string) {
+  return `/api/opencode/sessions/${encode(sessionId)}/events?${EVENTS_QUERY}`;
 }
 
 export function Workbench() {
-  const [sessions, setSessions] = useState<Session[]>(() => SESSIONS.map((session) => ({ ...session, messages: [...session.messages] })));
-  const [activeSessionId, setActiveSessionId] = useState(SESSIONS[0]?.id ?? "");
-  const [selectedTaskId, setSelectedTaskId] = useState("checkout-ui");
+  const [selectedWorkspace, setSelectedWorkspace] = useState("");
+  const [savedWorkspaces, setSavedWorkspaces] = useState<string[]>([]);
+  const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | null>(null);
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [taskTab, setTaskTab] = useState<TaskTab>("result");
-  const [selectedResultId, setSelectedResultId] = useState<string | undefined>("checkout-png");
+  const [selectedResultId, setSelectedResultId] = useState<string | undefined>();
   const [query, setQuery] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const [newChat, setNewChat] = useState(false);
+  const [activeSessionId, setActiveSessionId] = useState("");
   const [showContext, setShowContext] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
@@ -71,19 +90,258 @@ export function Workbench() {
   const [detailRestore, setDetailRestore] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [showDefinition, setShowDefinition] = useState(false);
+  const [definitionContent, setDefinitionContent] = useState("");
+  const [definitionLoading, setDefinitionLoading] = useState(false);
+  const [definitionError, setDefinitionError] = useState<string | null>(null);
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [workflowSubmitting, setWorkflowSubmitting] = useState(false);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const toastTimer = useRef<number | null>(null);
-  const replyTimers = useRef<number[]>([]);
+  const lastRunRef = useRef<string | null>(null);
+  const pendingRunRef = useRef<string | null>(null);
 
-  const selectedTask = useMemo(
-    () => TASKS.find((task) => task.id === selectedTaskId),
-    [selectedTaskId],
+  const {
+    data: runsData,
+    error: runsError,
+    mutate: mutateRuns,
+  } = useSWR<{ runs: RunItem[] }>("/api/runs", fetcher, { refreshInterval: 2500 });
+  const {
+    data: sessionsData,
+    mutate: mutateSessions,
+  } = useSWR<SessionView[]>("/api/opencode/sessions", fetcher, { refreshInterval: 5000 });
+  const { data: opencodeStatus } = useSWR<OpencodeStatus>("/api/opencode/status", fetcher, {
+    refreshInterval: 5000,
+  });
+
+  const runs = useMemo(() => runsData?.runs ?? [], [runsData]);
+  const workspaces = useMemo(() => {
+    const set = new Set<string>();
+    for (const path of savedWorkspaces) if (path) set.add(path);
+    for (const item of runs) if (item.workspace) set.add(item.workspace);
+    for (const session of sessionsData ?? []) if (session.workspace) set.add(session.workspace);
+    return [...set].sort(
+      (a, b) => workspaceName(a).localeCompare(workspaceName(b)) || a.localeCompare(b),
+    );
+  }, [runs, savedWorkspaces, sessionsData]);
+
+  const workflowsKey = selectedWorkspace
+    ? `/api/workflows?workspace=${encode(selectedWorkspace)}`
+    : null;
+  const { data: workflowsData, mutate: mutateWorkflows } = useSWR<{
+    workflows: WorkflowDefinition[];
+  }>(workflowsKey, fetcher, { refreshInterval: 5000 });
+
+  const workflowGroups = useMemo<WorkflowGroup[]>(() => {
+    const groups = new Map<string, WorkflowGroup>();
+    for (const definition of workflowsData?.workflows ?? []) {
+      groups.set(definition.id, {
+        id: definition.id,
+        source: definition.source,
+        path: definition.path,
+        runs: [],
+      });
+    }
+    for (const item of runs) {
+      if (item.workspace !== selectedWorkspace) continue;
+      const run = item.run;
+      const key = run.workflowId || run.target || run.id;
+      if (!groups.has(key)) {
+        groups.set(key, { id: key, source: "project", path: run.workflowPath || "", runs: [] });
+      }
+      groups.get(key)?.runs.push(run);
+    }
+    for (const group of groups.values()) {
+      group.runs.sort((a, b) => runTime(b) - runTime(a));
+    }
+    return [...groups.values()].sort((a, b) => {
+      const at = a.runs[0] ? runTime(a.runs[0]) : -Infinity;
+      const bt = b.runs[0] ? runTime(b.runs[0]) : -Infinity;
+      return bt - at || a.id.localeCompare(b.id);
+    });
+  }, [runs, workflowsData, selectedWorkspace]);
+
+  useEffect(() => {
+    if (!prefsLoaded) return;
+    if (selectedWorkspace && workspaces.includes(selectedWorkspace)) return;
+    const timer = window.setTimeout(() => setSelectedWorkspace(workspaces[0] ?? ""), 0);
+    return () => window.clearTimeout(timer);
+  }, [prefsLoaded, selectedWorkspace, workspaces]);
+
+  useEffect(() => {
+    if (!selectedWorkspace) {
+      const timer = window.setTimeout(() => {
+        setSelectedWorkflowId(null);
+        setSelectedRunId(null);
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+    const selectedItem = selectedRunId
+      ? runs.find(
+          (item) => item.workspace === selectedWorkspace && item.run.id === selectedRunId,
+        )
+      : undefined;
+    if (pendingRunRef.current) {
+      if (
+        runs.some(
+          (item) =>
+            item.workspace === selectedWorkspace && item.run.id === pendingRunRef.current,
+        )
+      ) {
+        pendingRunRef.current = null;
+      } else if (selectedRunId === pendingRunRef.current) {
+        return;
+      }
+    }
+    let workflowId =
+      selectedWorkflowId && workflowGroups.some((group) => group.id === selectedWorkflowId)
+        ? selectedWorkflowId
+        : null;
+    if (!workflowId && selectedItem) {
+      const candidate = selectedItem.run.workflowId || selectedItem.run.target;
+      if (candidate && workflowGroups.some((group) => group.id === candidate)) {
+        workflowId = candidate;
+      }
+    }
+    if (!workflowId) {
+      workflowId =
+        (workflowGroups.find((group) => group.runs.length) || workflowGroups[0])?.id ?? null;
+    }
+    const group = workflowGroups.find((item) => item.id === workflowId);
+    const runExists = selectedRunId
+      ? workflowGroups.some((item) => item.runs.some((run) => run.id === selectedRunId))
+      : false;
+    const nextRunId = runExists ? selectedRunId : group?.runs[0]?.id ?? null;
+    if (workflowId !== selectedWorkflowId || nextRunId !== selectedRunId) {
+      const timer = window.setTimeout(() => {
+        if (workflowId !== selectedWorkflowId) setSelectedWorkflowId(workflowId);
+        if (nextRunId !== selectedRunId) setSelectedRunId(nextRunId);
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+  }, [workflowGroups, runs, selectedWorkspace, selectedWorkflowId, selectedRunId]);
+
+  const runDetailKey = selectedRunId ? `/api/runs/${encode(selectedRunId)}` : null;
+  const { data: runDetailData, isLoading: runDetailLoading } = useSWR<{
+    snapshot: RunSnapshot;
+  }>(runDetailKey, fetcher, { refreshInterval: 2500 });
+  const runDetail = runDetailData?.snapshot;
+
+  useEffect(() => {
+    if (lastRunRef.current === selectedRunId) return;
+    lastRunRef.current = selectedRunId;
+    const timer = window.setTimeout(() => {
+      setSelectedTaskId(null);
+      setSelectedResultId(undefined);
+      setTaskTab("result");
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [selectedRunId]);
+
+  const tasks = useMemo(() => (runDetail ? adaptRunSnapshot(runDetail) : []), [runDetail]);
+
+  useEffect(() => {
+    if (!runDetail) return;
+    if (!selectedTaskId || !tasks.some((task) => task.id === selectedTaskId)) {
+      const failed = runDetail.tasks?.find((task) =>
+        ["FAILED", "CANCELLED", "INTERRUPTED"].includes(String(task.state || "").toUpperCase()),
+      );
+      const timer = window.setTimeout(
+        () => setSelectedTaskId(failed?.name || tasks[0]?.id || null),
+        0,
+      );
+      return () => window.clearTimeout(timer);
+    }
+  }, [runDetail, tasks, selectedTaskId]);
+
+  const selectedTask = tasks.find((task) => task.id === selectedTaskId);
+  const selectedResult =
+    selectedTask?.results.find((result) => result.id === selectedResultId) ??
+    selectedTask?.results[0];
+
+  useEffect(() => {
+    if (selectedResultId && selectedTask?.results.some((result) => result.id === selectedResultId)) {
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setSelectedResultId(selectedTask?.results[0]?.id),
+      0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [selectedResultId, selectedTask]);
+
+  const selectedRunItem = useMemo(
+    () =>
+      selectedRunId
+        ? runs.find((item) => item.workspace === selectedWorkspace && item.run.id === selectedRunId)
+        : undefined,
+    [runs, selectedRunId, selectedWorkspace],
   );
-  const selectedResult = selectedTask?.results.find((result) => result.id === selectedResultId) ?? selectedTask?.results[0];
-  const activeSession = sessions.find((session) => session.id === activeSessionId);
+  const run = runDetail ?? selectedRunItem?.run ?? null;
+  const historyRuns = useMemo(
+    () => runs.filter((item) => item.workspace === selectedWorkspace).map((item) => item.run),
+    [runs, selectedWorkspace],
+  );
+  const selectedWorkflowDef = workflowsData?.workflows.find(
+    (definition) => definition.id === selectedWorkflowId,
+  );
+  const workflowName =
+    selectedWorkflowId || runDetail?.workflowId || selectedRunItem?.run.workflowId || "run";
+  const runnableWorkflow = selectedWorkflowDef
+    ? { source: selectedWorkflowDef.source || "project", name: selectedWorkflowDef.id }
+    : selectedRunItem?.run.workflowPath
+      ? { source: "path", name: selectedRunItem.run.workflowPath }
+      : null;
+
+  const sessions = useMemo<Session[]>(
+    () =>
+      (sessionsData ?? [])
+        .filter((session) => session.workspace === selectedWorkspace)
+        .sort((a, b) => Number(new Date(b.createdAt || 0)) - Number(new Date(a.createdAt || 0)))
+        .map((session) => ({
+          id: session.id,
+          name: session.title || "新会话",
+          time: relativeTime(session.createdAt),
+          workspace: session.workspace,
+          messages: [],
+        })),
+    [selectedWorkspace, sessionsData],
+  );
+
+  useEffect(() => {
+    if (!selectedWorkspace) {
+      const timer = window.setTimeout(() => setActiveSessionId(""), 0);
+      return () => window.clearTimeout(timer);
+    }
+    if (newChat) return;
+    if (activeSessionId && sessions.some((session) => session.id === activeSessionId)) return;
+    const timer = window.setTimeout(
+      () => setActiveSessionId(sessions[0]?.id ?? ""),
+      0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [activeSessionId, newChat, selectedWorkspace, sessions]);
+
+  const sessionEventsKey =
+    activeSessionId && !newChat ? eventsUrl(activeSessionId) : null;
+  const {
+    data: sessionEvents,
+    error: sessionEventsError,
+  } = useSWR<ApiEvent[]>(sessionEventsKey, fetcher, { refreshInterval: 2000 });
+  const chatMessages = useMemo(
+    () => chatMessagesFromEvents(sessionEvents ?? []),
+    [sessionEvents],
+  );
+  const activeSession = newChat
+    ? undefined
+    : sessions.find((session) => session.id === activeSessionId);
+  const chatConnected = Boolean(opencodeStatus?.mode) && !opencodeStatus?.lastError;
+  const displayedChatError =
+    chatError ||
+    (sessionEventsError ? errorMessage(sessionEventsError) : opencodeStatus?.lastError) ||
+    null;
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -91,31 +349,56 @@ export function Workbench() {
     toastTimer.current = window.setTimeout(() => setToast(null), 3400);
   }, []);
 
-  // Persisted preview preferences. Read after mount to keep server/client markup aligned.
   useEffect(() => {
     const timer = window.setTimeout(() => {
       try {
         const raw = localStorage.getItem(PREFERENCES_KEY);
-        if (!raw) return;
-        const stored = JSON.parse(raw) as { detailWidth?: unknown; sidebarCollapsed?: unknown };
-        if (typeof stored.detailWidth === "number" && Number.isFinite(stored.detailWidth)) {
-          setDetailWidth(clampDetailWidth(stored.detailWidth, false));
+        if (raw) {
+          const stored = JSON.parse(raw) as {
+            detailWidth?: unknown;
+            sidebarCollapsed?: unknown;
+            workspace?: unknown;
+            workspaces?: unknown;
+          };
+          if (typeof stored.detailWidth === "number" && Number.isFinite(stored.detailWidth)) {
+            setDetailWidth(clampDetailWidth(stored.detailWidth, false));
+          }
+          if (typeof stored.sidebarCollapsed === "boolean") {
+            setSidebarCollapsed(stored.sidebarCollapsed);
+          }
+          if (typeof stored.workspace === "string") setSelectedWorkspace(stored.workspace);
+          if (Array.isArray(stored.workspaces)) {
+            setSavedWorkspaces(
+              stored.workspaces.filter(
+                (value): value is string => typeof value === "string" && value.length > 0,
+              ),
+            );
+          }
         }
-        if (typeof stored.sidebarCollapsed === "boolean") setSidebarCollapsed(stored.sidebarCollapsed);
       } catch {
         // malformed preferences are ignored
       }
+      setPrefsLoaded(true);
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
+    if (!prefsLoaded) return;
     try {
-      localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ detailWidth, sidebarCollapsed }));
+      localStorage.setItem(
+        PREFERENCES_KEY,
+        JSON.stringify({
+          detailWidth,
+          sidebarCollapsed,
+          workspace: selectedWorkspace,
+          workspaces: savedWorkspaces,
+        }),
+      );
     } catch {
       // localStorage may be unavailable
     }
-  }, [detailWidth, sidebarCollapsed]);
+  }, [detailWidth, selectedWorkspace, savedWorkspaces, sidebarCollapsed, prefsLoaded]);
 
   useEffect(() => {
     const onResize = () => {
@@ -154,16 +437,67 @@ export function Workbench() {
   }, [previewExpanded, showDefinition, navOpen, detailOpen]);
 
   useEffect(() => {
-    const timers = replyTimers;
-    const toast = toastTimer;
+    const timer = toastTimer;
     return () => {
-      if (toast.current) window.clearTimeout(toast.current);
-      for (const timer of timers.current) window.clearTimeout(timer);
+      if (timer.current) window.clearTimeout(timer.current);
     };
   }, []);
 
+  const selectWorkspace = (path: string) => {
+    if (path !== selectedWorkspace) {
+      setSelectedWorkspace(path);
+      setSelectedWorkflowId(null);
+      setSelectedRunId(null);
+      pendingRunRef.current = null;
+      setNewChat(false);
+      setActiveSessionId("");
+      setChatError(null);
+      setChatInput("");
+    }
+    if (window.innerWidth <= 1100) setNavOpen(false);
+  };
+
+  const addWorkspace = () => {
+    const path = window.prompt("输入工作区目录的绝对路径")?.trim();
+    if (!path) return;
+    setSavedWorkspaces((current) => (current.includes(path) ? current : [...current, path]));
+    setSelectedWorkspace(path);
+    setSelectedWorkflowId(null);
+    setSelectedRunId(null);
+    setNewChat(false);
+    setActiveSessionId("");
+    setChatError(null);
+    showToast("已添加工作区");
+  };
+
+  const selectWorkflow = (id: string) => {
+    const group = workflowGroups.find((item) => item.id === id);
+    setSelectedWorkflowId(id);
+    if (!group) return;
+    if (!group.runs.some((item) => item.id === selectedRunId)) {
+      setSelectedRunId(group.runs[0]?.id ?? null);
+    }
+    if (window.innerWidth <= 1100) setNavOpen(false);
+  };
+
+  const selectRun = (id: string) => {
+    const item = runs.find(
+      (candidate) => candidate.workspace === selectedWorkspace && candidate.run.id === id,
+    );
+    if (!item) return;
+    const group = workflowGroups.find((candidate) =>
+      candidate.runs.some((candidateRun) => candidateRun.id === id),
+    );
+    pendingRunRef.current = null;
+    setSelectedRunId(id);
+    setSelectedWorkflowId(
+      group?.id ?? item.run.workflowId ?? item.run.target ?? selectedWorkflowId,
+    );
+    if (window.innerWidth <= 1100) setNavOpen(false);
+  };
+
   const selectTask = (id: string) => {
-    const task = TASKS.find((item) => item.id === id);
+    const task = tasks.find((item) => item.id === id);
     if (!task) return;
     setSelectedTaskId(id);
     setTaskTab(task.results.length ? "result" : "details");
@@ -197,63 +531,58 @@ export function Workbench() {
   };
 
   const selectSession = (id: string) => {
+    setNewChat(false);
     setActiveSessionId(id);
+    setChatError(null);
     if (window.innerWidth <= 1100) setNavOpen(false);
   };
 
   const newSession = () => {
-    const id = `session-${Date.now()}`;
-    setSessions((current) => [
-      { id, name: "新会话", time: "刚刚", messages: [] },
-      ...current,
-    ]);
-    setActiveSessionId(id);
+    setNewChat(true);
+    setActiveSessionId("");
     setChatInput("");
+    setChatError(null);
     setShowContext(true);
     if (window.innerWidth <= 1100) setNavOpen(false);
   };
 
-  const sendMessage = () => {
+  const sendMessage = async () => {
     const text = chatInput.trim();
-    if (!text || sending || !activeSessionId) return;
-    const targetSession = activeSessionId;
-    setSessions((current) =>
-      current.map((session) =>
-        session.id === targetSession
-          ? {
-              ...session,
-              messages: [
-                ...session.messages,
-                { id: nextMessageId(), role: "user", content: text },
-              ],
-            }
-          : session,
-      ),
-    );
-    setChatInput("");
+    if (!text || sending || !selectedWorkspace) return;
+    if (!chatConnected) {
+      setChatError("OpenCode 未连接，先启动 opencode serve 并检查服务端配置。");
+      return;
+    }
     setSending(true);
-    const timer = window.setTimeout(() => {
-      const reply: ChatMessage = {
-        id: nextMessageId(),
-        role: "assistant",
-        content:
-          "前端演示模式：消息已收到。接入 devpulse 服务端后，这里会返回 OpenCode 会话的真实回复。",
-      };
-      setSessions((current) =>
-        current.map((session) =>
-          session.id === targetSession
-            ? { ...session, messages: [...session.messages, reply] }
-            : session,
-        ),
-      );
+    setChatError(null);
+    let sessionId = newChat ? "" : activeSessionId;
+    try {
+      if (!sessionId) {
+        const created = await apiPost<SessionView>("/api/opencode/sessions", {
+          title: Array.from(text).slice(0, 48).join("") || "新会话",
+          workspace: selectedWorkspace,
+          directory: selectedWorkspace,
+        });
+        if (!created?.id) throw new Error("服务端没有返回会话 ID。");
+        sessionId = created.id;
+        await mutateSessions();
+        setNewChat(false);
+        setActiveSessionId(sessionId);
+      }
+      await apiPost(`/api/opencode/sessions/${encode(sessionId)}/prompt`, { text });
+      setChatInput("");
+      await mutateCache(eventsUrl(sessionId));
+    } catch (error) {
+      setChatError(errorMessage(error));
+    } finally {
       setSending(false);
-    }, 650);
-    replyTimers.current.push(timer);
+      window.setTimeout(() => textareaRef.current?.focus(), 0);
+    }
   };
 
   const referenceToChat = () => {
-    if (!selectedTask) return;
-    setChatInput(`关于 ${RUN.workflow} / ${RUN.id} 的 ${selectedTask.name}：`);
+    if (!selectedTask || !run) return;
+    setChatInput(`关于 ${workflowName} / #${runShortId(run.id)} 的 ${selectedTask.name}：`);
     setShowContext(true);
     textareaRef.current?.focus();
   };
@@ -283,6 +612,50 @@ export function Workbench() {
       URL.revokeObjectURL(link.href);
     }
     showToast(`已开始下载 ${selectedResult.title}`);
+  };
+
+  const openDefinition = async () => {
+    if (!selectedWorkflowDef || !selectedWorkspace) return;
+    setShowDefinition(true);
+    setDefinitionLoading(true);
+    setDefinitionError(null);
+    setDefinitionContent("");
+    try {
+      const data = await apiGet<{ workflow?: { content?: string } }>(
+        `/api/workflows/${encode(selectedWorkflowDef.id)}?workspace=${encode(
+          selectedWorkspace,
+        )}&source=${encode(selectedWorkflowDef.source || "auto")}`,
+      );
+      setDefinitionContent(data?.workflow?.content || "这个工作流没有可显示的内容。");
+    } catch (error) {
+      setDefinitionError(errorMessage(error));
+    } finally {
+      setDefinitionLoading(false);
+    }
+  };
+
+  const submitWorkflow = async () => {
+    if (!runnableWorkflow || !selectedWorkspace || workflowSubmitting) return;
+    setWorkflowSubmitting(true);
+    try {
+      const result = await apiPost<{ runId?: string }>("/api/runs", {
+        execution: { directory: selectedWorkspace },
+        workflow: runnableWorkflow,
+      });
+      if (!result?.runId) {
+        showToast("服务端没有返回运行 ID，请检查运行历史。");
+        return;
+      }
+      pendingRunRef.current = result.runId;
+      await mutateRuns();
+      await mutateCache("/api/runs");
+      setSelectedRunId(result.runId);
+      showToast("已提交运行");
+    } catch (error) {
+      showToast(errorMessage(error));
+    } finally {
+      setWorkflowSubmitting(false);
+    }
   };
 
   const expandDetail = () => {
@@ -346,6 +719,18 @@ export function Workbench() {
     setDetailRestore(null);
   };
 
+  const breadcrumbs: { label: string; kind: "workspace" | "workflow" | "target" }[] = [];
+  if (selectedWorkspace) {
+    breadcrumbs.push({ label: workspaceName(selectedWorkspace), kind: "workspace" });
+  }
+  if (selectedWorkflowId) {
+    breadcrumbs.push({ label: selectedWorkflowId, kind: "workflow" });
+  }
+  const runTarget = runDetail?.target ?? selectedRunItem?.run.target;
+  if (runTarget && runTarget !== selectedWorkflowId) {
+    breadcrumbs.push({ label: runTarget, kind: "target" });
+  }
+
   const detailToggleLabel = detailCollapsed ? "打开任务详情" : "任务详情";
   const appStyle =
     detailWidth == null
@@ -364,12 +749,26 @@ export function Workbench() {
       >
         <Sidebar
           sessions={sessions}
-          workflows={WORKFLOWS}
-          activeSessionId={activeSessionId}
+          workflows={workflowGroups}
+          workspaces={workspaces}
+          selectedWorkspace={selectedWorkspace}
+          activeSessionId={newChat ? "" : activeSessionId}
+          selectedRunId={selectedRunId}
+          selectedWorkflowId={selectedWorkflowId}
           query={query}
+          connected={!runsError && runsData !== undefined}
           onQueryChange={setQuery}
+          onSelectWorkspace={selectWorkspace}
+          onAddWorkspace={addWorkspace}
           onSelectSession={selectSession}
           onNewSession={newSession}
+          onSelectWorkflow={selectWorkflow}
+          onSelectRun={selectRun}
+          onRefreshWorkflows={() => {
+            void mutateWorkflows();
+            void mutateRuns();
+            showToast("已刷新工作区数据");
+          }}
           onToggleCollapse={toggleSidebar}
           onExpand={() => setSidebarCollapsed(false)}
           onShowToast={showToast}
@@ -391,44 +790,57 @@ export function Workbench() {
             </button>
 
             <div className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap text-[13.5px] text-[#8d97a7] max-[520px]:text-[11.5px]">
-              {RUN.breadcrumb.map((crumb, index) => (
-                <Fragment key={crumb}>
-                  {index > 0 ? (
-                    <ChevronRight size={12} className="flex-none text-[#b3bac6] max-[520px]:hidden" />
-                  ) : null}
-                  <span
-                    className={`flex min-w-0 items-center gap-1 truncate ${
-                      index < 2 ? "max-[520px]:hidden" : ""
-                    }`}
-                  >
-                    {index === 2 ? (
-                      <Workflow size={13} className="flex-none" />
-                    ) : (
-                      <Folder size={13} className="flex-none" />
-                    )}
-                    <span className={index === RUN.breadcrumb.length - 1 ? "font-medium text-[#4c586b]" : ""}>
-                      {crumb}
+              {breadcrumbs.length === 0 ? (
+                <span className="flex min-w-0 items-center gap-1">
+                  <Folder size={13} className="flex-none" />
+                  <span className="font-medium text-[#4c586b]">工作台</span>
+                </span>
+              ) : (
+                breadcrumbs.map((crumb, index) => (
+                  <Fragment key={`${crumb.kind}:${crumb.label}`}>
+                    {index > 0 ? (
+                      <ChevronRight size={12} className="flex-none text-[#b3bac6] max-[520px]:hidden" />
+                    ) : null}
+                    <span
+                      className={`flex min-w-0 items-center gap-1 truncate ${
+                        index < breadcrumbs.length - 1 ? "max-[520px]:hidden" : ""
+                      }`}
+                    >
+                      {crumb.kind === "workspace" ? (
+                        <Folder size={13} className="flex-none" />
+                      ) : (
+                        <Workflow size={13} className="flex-none" />
+                      )}
+                      <span
+                        className={
+                          index === breadcrumbs.length - 1 ? "font-medium text-[#4c586b]" : ""
+                        }
+                      >
+                        {crumb.label}
+                      </span>
                     </span>
-                  </span>
-                </Fragment>
-              ))}
+                  </Fragment>
+                ))
+              )}
             </div>
 
             <div className="flex flex-none items-center gap-1.5 max-[520px]:gap-1">
               <button
                 type="button"
-                onClick={() => setShowDefinition(true)}
-                className="inline-flex h-9 items-center rounded-[6px] border border-[#dfe3ea] bg-white px-3 text-[13px] font-medium text-[#4c586b] transition-colors hover:border-[#c8cedb] hover:text-ink max-[520px]:hidden"
+                onClick={() => void openDefinition()}
+                disabled={!selectedWorkflowDef}
+                className="inline-flex h-9 items-center rounded-[6px] border border-[#dfe3ea] bg-white px-3 text-[13px] font-medium text-[#4c586b] transition-colors hover:border-[#c8cedb] hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 max-[520px]:hidden"
               >
                 查看定义
               </button>
               <button
                 type="button"
-                onClick={() => showToast("前端演示模式：接入 devpulse 服务端后可以在这里提交运行。")}
-                className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-primary bg-primary px-3 text-[13px] font-medium whitespace-nowrap text-white shadow-[0_1px_2px_rgba(79,95,232,0.2)] transition-colors hover:border-primary-strong hover:bg-primary-strong max-[520px]:h-8 max-[520px]:px-2 max-[520px]:text-[11.5px]"
+                onClick={() => void submitWorkflow()}
+                disabled={!runnableWorkflow || workflowSubmitting}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-primary bg-primary px-3 text-[13px] font-medium whitespace-nowrap text-white shadow-[0_1px_2px_rgba(79,95,232,0.2)] transition-colors hover:border-primary-strong hover:bg-primary-strong disabled:cursor-not-allowed disabled:opacity-50 max-[520px]:h-8 max-[520px]:px-2 max-[520px]:text-[11.5px]"
               >
                 <Play size={12} fill="currentColor" />
-                运行工作流
+                {workflowSubmitting ? "提交中…" : "运行工作流"}
               </button>
               <button
                 type="button"
@@ -442,17 +854,51 @@ export function Workbench() {
             </div>
           </header>
 
-          <RunView selectedTaskId={selectedTaskId} onSelectTask={selectTask} />
+          {runsError ? (
+            <div className="mx-3.5 mt-2 flex flex-none flex-wrap items-center gap-2 rounded-[7px] border border-[#fbe0dd] bg-[#fff5f3] px-3 py-2 text-[12px] text-[#b42318]">
+              <span className="min-w-0 flex-1">
+                无法加载工作台数据：{errorMessage(runsError)}
+              </span>
+              <button
+                type="button"
+                onClick={() => void mutateRuns()}
+                className="rounded-[5px] border border-[#f2c4bf] bg-white px-2 py-1 text-[11px] font-medium text-[#b42318] hover:bg-[#fff0ee]"
+              >
+                重试
+              </button>
+            </div>
+          ) : null}
+
+          <RunView
+            run={run}
+            tasks={tasks}
+            history={historyRuns}
+            selectedTaskId={selectedTaskId}
+            loading={Boolean(selectedRunId && runDetailLoading)}
+            onSelectTask={selectTask}
+            onShowHistory={() => showToast("最近的运行显示在左侧工作流下。")}
+          />
 
           <ChatDock
-            session={activeSession}
+            session={
+              newChat || !activeSession
+                ? undefined
+                : { ...activeSession, messages: chatMessages }
+            }
             input={chatInput}
             sending={sending}
+            connected={chatConnected}
+            disabled={!selectedWorkspace}
+            chatError={displayedChatError ?? undefined}
             showContext={showContext}
-            contextLabel={selectedTask ? `${RUN.workflow} / ${RUN.id} / ${selectedTask.name}` : ""}
+            contextLabel={
+              selectedTask && run
+                ? `${workflowName} / #${runShortId(run.id)} / ${selectedTask.name}`
+                : ""
+            }
             textareaRef={textareaRef}
             onInputChange={setChatInput}
-            onSend={sendMessage}
+            onSend={() => void sendMessage()}
             onAddContext={addContext}
             onRemoveContext={() => setShowContext(false)}
             onNewSession={newSession}
@@ -476,6 +922,8 @@ export function Workbench() {
 
         <TaskDetail
           task={selectedTask}
+          runId={selectedRunId}
+          workflowName={workflowName}
           tab={taskTab}
           onTabChange={setTaskTab}
           selectedResultId={selectedResultId}
@@ -514,9 +962,15 @@ export function Workbench() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="definition-title" className="m-0 text-[14px] font-semibold">
-                  release
+                  {selectedWorkflowDef?.id || selectedWorkflowId || "工作流"}
                 </h2>
-                <p className="m-0 mt-1 text-[12px] text-faint">project · .workflow/release.yaml</p>
+                <p className="m-0 mt-1 text-[12px] text-faint">
+                  {selectedWorkflowDef
+                    ? `${selectedWorkflowDef.source || "project"} · ${
+                        selectedWorkflowDef.path || "workflow"
+                      }`
+                    : "工作流定义"}
+                </p>
               </div>
               <button
                 type="button"
@@ -528,7 +982,11 @@ export function Workbench() {
               </button>
             </div>
             <pre className="mt-3 max-h-[64vh] overflow-auto whitespace-pre-wrap break-words rounded-[7px] bg-[#0f172a] p-3 font-mono text-[11px] leading-[1.65] text-[#e2e8f0]">
-              {WORKFLOW_YAML}
+              {definitionLoading
+                ? "加载中…"
+                : definitionError
+                  ? `加载失败：${definitionError}`
+                  : definitionContent || "这个工作流没有可显示的内容。"}
             </pre>
             <div className="mt-3 flex justify-end">
               <button
@@ -583,7 +1041,10 @@ export function Workbench() {
                     <thead>
                       <tr>
                         {(selectedResult.columns ?? []).map((column) => (
-                          <th key={column} className="border-b border-line px-2 py-2 text-left text-[10px] font-medium text-faint">
+                          <th
+                            key={column}
+                            className="border-b border-line px-2 py-2 text-left text-[10px] font-medium text-faint"
+                          >
                             {column}
                           </th>
                         ))}
@@ -593,7 +1054,10 @@ export function Workbench() {
                       {(selectedResult.rows ?? []).map((row, rowIndex) => (
                         <tr key={rowIndex}>
                           {row.map((cell, cellIndex) => (
-                            <td key={cellIndex} className="border-b border-line-soft px-2 py-2 text-muted">
+                            <td
+                              key={cellIndex}
+                              className="border-b border-line-soft px-2 py-2 text-muted"
+                            >
                               {cell}
                             </td>
                           ))}

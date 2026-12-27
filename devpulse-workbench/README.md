@@ -6,9 +6,9 @@
 
 DevPulse Workbench 是 devpulse 的新前端工作台项目，使用 **Next.js 16 + React 19 + TypeScript + Tailwind CSS 4**，采用 App Router 和 Turbopack。
 
-**当前状态：可交互的界面演示，数据来自 `src/data/workbench.ts` 的 mock，尚未连接 devpulse-server 的 `/api` 接口。** 页面使用审批通过的[三栏工作台设计](../design/devpulse-dashboard/home-three-pane.html)和运行、任务、结果、对话数据。
+**当前状态：已接入 devpulse-server 的真实数据。** 工作台从同源 `/api` 读取工作区、运行与任务详情、工作流定义、任务日志和 OpenCode 会话事件；来源与运行操作都走服务端接口。页面使用审批通过的[三栏工作台设计](../design/devpulse-dashboard/home-three-pane.html)。
 
-前端已按静态资源方式集成到 devpulse-server：`npm run build:server` 会导出 `out/` 并复制到 `devpulse-server/src/main/resources/static/`，服务端默认 `/` 返回这个 Next.js 静态页面，随 JAR 一起发布。旧版 `/dashboard.html` 和上一版静态 `/workbench.html` 仍保留在同一个静态目录。
+前端按静态资源方式集成到 devpulse-server：`npm run build:server` 会导出 `out/` 并复制到 `devpulse-server/src/main/resources/static/`，服务端默认 `/` 返回这个 Next.js 静态页面，随 JAR 一起发布。旧版 `/dashboard.html` 与上一版静态 `/workbench.html` 已移除；工作区重命名/归档、系统信息、权限审批等旧版能力暂未迁移。
 
 ![DevPulse Workbench 工作台](docs/preview.png)
 
@@ -18,11 +18,12 @@ DevPulse Workbench 是 devpulse 的新前端工作台项目，使用 **Next.js 1
 
 ```bash
 npm install
-npm run dev       # http://localhost:3000
 npm run lint
 npm run build
 npm run build:server   # 导出并同步到 devpulse-server 的 static 目录
 ```
+
+前端联调通过 devpulse-server 的 `/api` 进行，因此浏览器访问的是由服务端提供同源静态页面的地址。`npm run dev` 只启动 Next 开发服务器；此时 `/api` 不在同源，真实数据请求会失败，适合不接后端的界面调整。
 
 ### 打包到 devpulse-server
 
@@ -38,19 +39,19 @@ bash run.sh server start   # http://127.0.0.1:18080/
 `build:server` 完成两件事：
 
 1. 以 `output: "export"` 生成静态站点到 `out/`；
-2. 把 `index.html`、`404.html`、`_next/`、图标和预览图复制到 `devpulse-server/src/main/resources/static/`。
+2. 把 `index.html`、`404.html`、`_next/`、图标等 Next 导出文件复制到 `devpulse-server/src/main/resources/static/`。
 
-脚本只替换 `index.html`、`_next/`、`404.html`、`icon.svg`、`devpulse-logo.svg`、`previews/` 等 Next 导出的文件，不会动 `dashboard.*`、`workbench.*` 和 `logo.svg`。`next dev` 仍可用于前端开发；静态导出后服务端不需要 Node.js 进程，也不需要 Next.js 代理。后续接入真实 `/api` 时，页面和 devpulse-server 同源即可。
+脚本只替换 Next 导出的文件；旧版静态页面已经移除。静态导出后服务端不需要 Node.js 进程，也不需要 Next.js 代理；页面与 devpulse-server 同源，直接调用 `/api`。
 
 ### 已包含
 
-- 三栏工作台：工作区、AI 会话、工作流、运行与任务详情
+- 三栏工作台：真实工作区、AI 会话、工作流、运行与任务详情
 - 拓扑图、时间线、任务列表三种运行视图
-- 任务详情、日志、结果预览（截图 / JSON / 表格 / 文本）
+- 任务详情、日志、结果预览（文本、JSON，以及后续 artifact）
 - 可拖动、展开、收起并记住宽度的任务详情面板
 - 左侧导航收起为图标栏，窄屏下左右栏改为抽屉
 - 运行、任务和结果之间的选择联动
-- 会话新建与切换、演示消息发送、上下文引用和「引用到对话」
+- 会话新建与切换、真实 OpenCode 消息、上下文引用和「引用到对话」
 - 搜索过滤、工作流定义弹窗、结果放大预览和下载
 - 1440、1280、1920 及 260–1100 窄屏的自适应布局
 
@@ -70,26 +71,26 @@ src/
     task-detail.tsx     任务详情、日志、结果列表和预览
     brand-mark.tsx      DevPulse 标志
   data/
-    workbench.ts        演示用工作区、运行、任务、结果和会话数据
+    workbench.ts        API 类型、运行/任务适配与结果条目
+  lib/
+    devpulse.ts         同源 API 客户端
 public/
-  previews/checkout.png 结果预览截图
   devpulse-logo.svg     标志
 ```
 
 ### 下一步
 
-1. 用服务端真实 API 替换 `src/data/workbench.ts`：运行列表与详情、任务日志、工作流定义、OpenCode 会话与事件。
-2. 在静态导出下直接调用同源 `/api`，补上服务端 cookie 认证、加载与错误处理。
-3. 按真实数据补充错误、加载、空状态和运行中状态。
-4. 增加列表虚拟化、运行历史筛选和结果 artifact 的更多预览器。
+1. 补齐工作区重命名/归档、系统信息与 OpenCode 权限审批。
+2. 增加运行历史筛选、列表虚拟化和结果 artifact 的更多预览器。
+3. 改善大量任务时的拓扑图缩放与运行中刷新体验。
 
 ## English
 
 DevPulse Workbench is the new frontend workbench project for devpulse, built with **Next.js 16, React 19, TypeScript, and Tailwind CSS 4** using the App Router and Turbopack.
 
-**Status: interactive UI preview with mock run, task, result, and chat data in `src/data/workbench.ts`; it is not yet connected to devpulse-server `/api` endpoints.** The page uses the approved [three-pane workbench design](../design/devpulse-dashboard/home-three-pane.html).
+**Status: connected to live devpulse-server data.** The workbench reads workspaces, run and task details, workflow definitions, task logs, and OpenCode session events from the same-origin `/api`; runs and prompts use the server endpoints as well. The page uses the approved [three-pane workbench design](../design/devpulse-dashboard/home-three-pane.html).
 
-The frontend is integrated as static server resources: `npm run build:server` exports `out/` and copies it into `devpulse-server/src/main/resources/static/`. The server serves that Next.js static page at `/` and ships it in the JAR. The legacy `/dashboard.html` and the previous static `/workbench.html` remain in the same directory.
+The frontend is integrated as static server resources: `npm run build:server` exports `out/` and copies it into `devpulse-server/src/main/resources/static/`. The server serves that Next.js static page at `/` and ships it in the JAR. The legacy `/dashboard.html` and previous static `/workbench.html` have been removed; workspace rename/archive, system information, and permission approvals from the old UI are not migrated yet.
 
 ### Development
 
@@ -97,13 +98,14 @@ Node.js 20.9+ is required (npm recommended).
 
 ```bash
 npm install
-npm run dev       # http://localhost:3000
 npm run lint
 npm run build
-npm run build:server   # 导出并同步到 devpulse-server 的 static 目录
+npm run build:server   # export and sync into devpulse-server static resources
 ```
 
-### 打包到 devpulse-server
+Live data is served by devpulse-server under the same origin as `/api`. `npm run dev` only starts the Next development server; `/api` is not same-origin there, so real data requests fail. Use it for UI work that does not need the backend.
+
+### Package for devpulse-server
 
 ```bash
 cd devpulse-workbench
@@ -114,22 +116,22 @@ bash build.sh cli
 bash run.sh server start   # http://127.0.0.1:18080/
 ```
 
-`build:server` 完成两件事：
+`build:server` does two things:
 
-1. 以 `output: "export"` 生成静态站点到 `out/`；
-2. 把 `index.html`、`404.html`、`_next/`、图标和预览图复制到 `devpulse-server/src/main/resources/static/`。
+1. builds the static site into `out/` with `output: "export"`;
+2. copies `index.html`, `404.html`, `_next/`, icons, and other Next export files into `devpulse-server/src/main/resources/static/`.
 
-脚本只替换 `index.html`、`_next/`、`404.html`、`icon.svg`、`devpulse-logo.svg`、`previews/` 等 Next 导出的文件，不会动 `dashboard.*`、`workbench.*` 和 `logo.svg`。`next dev` 仍可用于前端开发；静态导出后服务端不需要 Node.js 进程，也不需要 Next.js 代理。后续接入真实 `/api` 时，页面和 devpulse-server 同源即可。
+The script replaces only Next-generated files; the old static pages are gone. In deployment no Node.js process or Next.js proxy is needed: the page and devpulse-server share an origin and call `/api` directly.
 
 ### Included
 
-- Three-pane workbench: workspaces, AI sessions, workflows, run and task detail
+- Three-pane workbench: live workspaces, AI sessions, workflows, run and task detail
 - Graph, timeline, and task-table run views
-- Task details, logs, and result previews (screenshot / JSON / table / text)
+- Task details, logs, and result previews (text, JSON, and future artifacts)
 - Task-detail pane that can be dragged, expanded, collapsed, and remembers its width
 - Collapsible icon sidebar and left/right drawers on narrow screens
 - Shared selection between runs, tasks, and results
-- Session creation/switching, demo messages, context chip, and reference-to-chat
+- Session creation/switching, live OpenCode messages, context chip, and reference-to-chat
 - Search filtering, workflow definition dialog, enlarged result preview, and download
 - Responsive layouts for 1440, 1280, 1920, and 260–1100 px widths
 
@@ -149,15 +151,15 @@ src/
     task-detail.tsx     task details, logs, results, previews
     brand-mark.tsx      DevPulse mark
   data/
-    workbench.ts        mock workspace, run, task, result, and chat data
+    workbench.ts        API types, run/task adapters, and result entries
+  lib/
+    devpulse.ts         same-origin API client
 public/
-  previews/checkout.png result preview image
   devpulse-logo.svg     logo
 ```
 
 ### Next steps
 
-1. Replace `src/data/workbench.ts` with real APIs: run list/detail, task logs, workflow definitions, OpenCode sessions and events.
-2. Use same-origin `/api` calls now that the page is served from devpulse-server; handle authentication and the loopback cookie.
-3. Handle real loading, error, empty, and in-progress states.
-4. Add list virtualization, run-history filters, and more result-artifact previewers.
+1. Add workspace rename/archive, system information, and OpenCode permission approvals.
+2. Add run-history filters, list virtualization, and more result-artifact previewers.
+3. Improve graph zooming and live refresh for runs with many tasks.

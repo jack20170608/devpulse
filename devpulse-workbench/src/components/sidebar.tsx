@@ -4,6 +4,7 @@ import {
   ChevronRight,
   CircleCheck,
   CircleX,
+  Clock,
   Ellipsis,
   Folder,
   MessageSquare,
@@ -17,17 +18,34 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { BrandMark } from "@/components/brand-mark";
-import type { Session, Workflow as WorkflowData } from "@/data/workbench";
-import { WORKSPACE } from "@/data/workbench";
+import {
+  isRunFailure,
+  relativeTime,
+  runShortId,
+  runState,
+  workspaceName,
+  type Session,
+  type Workflow as WorkflowData,
+} from "@/data/workbench";
 
 type SidebarProps = {
   sessions: Session[];
   workflows: WorkflowData[];
+  workspaces: string[];
+  selectedWorkspace: string;
   activeSessionId: string;
+  selectedRunId: string | null;
+  selectedWorkflowId: string | null;
   query: string;
+  connected: boolean;
   onQueryChange: (value: string) => void;
+  onSelectWorkspace: (path: string) => void;
+  onAddWorkspace: () => void;
   onSelectSession: (id: string) => void;
   onNewSession: () => void;
+  onSelectWorkflow: (id: string) => void;
+  onSelectRun: (id: string) => void;
+  onRefreshWorkflows: () => void;
   onToggleCollapse: () => void;
   onExpand: () => void;
   onShowToast: (message: string) => void;
@@ -62,25 +80,45 @@ function IconButton({
 export function Sidebar({
   sessions,
   workflows,
+  workspaces,
+  selectedWorkspace,
   activeSessionId,
+  selectedRunId,
+  selectedWorkflowId,
   query,
+  connected,
   onQueryChange,
+  onSelectWorkspace,
+  onAddWorkspace,
   onSelectSession,
   onNewSession,
+  onSelectWorkflow,
+  onSelectRun,
+  onRefreshWorkflows,
   onToggleCollapse,
   onExpand,
   onShowToast,
 }: SidebarProps) {
-  const [openWorkflow, setOpenWorkflow] = useState("release");
+  const [showAllRuns, setShowAllRuns] = useState<Set<string>>(() => new Set());
   const normalizedQuery = query.trim().toLowerCase();
+  const filteredWorkspaces = workspaces.filter(
+    (path) =>
+      !normalizedQuery ||
+      path.toLowerCase().includes(normalizedQuery) ||
+      workspaceName(path).toLowerCase().includes(normalizedQuery),
+  );
   const filteredSessions = sessions.filter(
-    (session) => !normalizedQuery || `${session.name} ${session.id}`.toLowerCase().includes(normalizedQuery),
+    (session) =>
+      session.workspace === selectedWorkspace &&
+      (!normalizedQuery || `${session.name} ${session.id}`.toLowerCase().includes(normalizedQuery)),
   );
   const filteredWorkflows = workflows.filter(
     (workflow) =>
       !normalizedQuery ||
       workflow.id.toLowerCase().includes(normalizedQuery) ||
-      workflow.runs.some((run) => run.id.toLowerCase().includes(normalizedQuery)),
+      workflow.runs.some((run) =>
+        `${run.id} ${run.target || ""} ${runState(run)}`.toLowerCase().includes(normalizedQuery),
+      ),
   );
 
   return (
@@ -117,56 +155,42 @@ export function Sidebar({
           <section aria-label="工作区">
             <div className={sectionLabel}>
               <span className="flex-1">工作区</span>
-              <IconButton label="新增工作区" onClick={() => onShowToast("工作区管理将在接入服务端后可用。")}>
+              <IconButton label="新增工作区" onClick={onAddWorkspace}>
                 <Plus size={16} />
               </IconButton>
             </div>
 
-            <button
-              type="button"
-              className="flex h-[38px] w-full items-center gap-1.5 rounded-[6px] px-1.5 text-left text-sm text-[#505c6e] transition-colors hover:bg-[#f0f2f7]"
-              aria-expanded="true"
-            >
-              <ChevronRight size={12} className="rotate-90 text-[#9aa3b2]" />
-              <Folder size={18} strokeWidth={1.3} className="text-[#7e8899]" />
-              <span className="font-medium">commerce</span>
-            </button>
-
-            {WORKSPACE.children.map((child) => (
-              <button
-                key={child.name}
-                type="button"
-                className={`flex h-[38px] w-[calc(100%-22px)] items-center gap-1.5 rounded-[6px] px-1.5 pl-[30px] text-left text-[13.5px] transition-colors hover:bg-[#f0f2f7] ${
-                  child.active
-                    ? "bg-primary-soft font-medium text-primary-strong"
-                    : "text-[#505c6e]"
-                }`}
-                aria-current={child.active ? "page" : undefined}
-              >
-                <Folder
-                  size={18}
-                  strokeWidth={1.3}
-                  className={child.active ? "text-primary" : "text-[#7e8899]"}
-                />
-                <span className="min-w-0 flex-1 truncate">{child.name}</span>
-                {child.active ? (
-                  <Ellipsis size={15} className="text-[#8993a3]" aria-hidden />
-                ) : null}
-              </button>
-            ))}
-
-            {WORKSPACE.other.map((name) => (
-              <button
-                key={name}
-                type="button"
-                className="flex h-[38px] w-full items-center gap-1.5 rounded-[6px] px-1.5 text-left text-sm text-[#505c6e] transition-colors hover:bg-[#f0f2f7]"
-                aria-expanded="false"
-              >
-                <ChevronRight size={12} className="text-[#9aa3b2]" />
-                <Folder size={18} strokeWidth={1.3} className="text-[#7e8899]" />
-                <span>{name}</span>
-              </button>
-            ))}
+            {filteredWorkspaces.length === 0 ? (
+              <p className="px-2 py-2 text-[11px] text-faint">
+                {normalizedQuery ? "没有匹配的工作区。" : "还没有工作区。点击 + 添加一个本地目录。"}
+              </p>
+            ) : (
+              filteredWorkspaces.map((path) => {
+                const selected = path === selectedWorkspace;
+                return (
+                  <button
+                    key={path}
+                    type="button"
+                    title={path}
+                    onClick={() => onSelectWorkspace(path)}
+                    className={`flex h-[38px] w-full items-center gap-1.5 rounded-[6px] px-1.5 text-left text-[13.5px] transition-colors hover:bg-[#f0f2f7] ${
+                      selected ? "bg-primary-soft font-medium text-primary-strong" : "text-[#505c6e]"
+                    }`}
+                    aria-current={selected ? "page" : undefined}
+                  >
+                    <Folder
+                      size={18}
+                      strokeWidth={1.3}
+                      className={selected ? "flex-none text-primary" : "flex-none text-[#7e8899]"}
+                    />
+                    <span className="min-w-0 flex-1 truncate">{workspaceName(path)}</span>
+                    {selected ? (
+                      <Ellipsis size={15} className="flex-none text-[#8993a3]" aria-hidden />
+                    ) : null}
+                  </button>
+                );
+              })
+            )}
           </section>
 
           <div className="my-2.5 border-t border-line-soft" />
@@ -184,7 +208,9 @@ export function Sidebar({
             </div>
 
             {filteredSessions.length === 0 ? (
-              <p className="px-2 py-2 text-[11px] text-faint">没有匹配的会话。</p>
+              <p className="px-2 py-2 text-[11px] text-faint">
+                {normalizedQuery ? "没有匹配的会话。" : "这个工作区还没有 AI 会话。"}
+              </p>
             ) : (
               filteredSessions.map((session) => {
                 const active = session.id === activeSessionId;
@@ -197,6 +223,7 @@ export function Sidebar({
                       active ? "bg-primary-soft text-primary-strong" : "text-[#566276] hover:bg-[#f0f2f7]"
                     }`}
                     aria-current={active ? "page" : undefined}
+                    title={session.name}
                   >
                     <MessageSquare
                       size={18}
@@ -225,22 +252,28 @@ export function Sidebar({
           <section aria-label="工作流">
             <div className={sectionLabel}>
               <span className="flex-1">工作流</span>
-              <IconButton label="刷新工作流" onClick={() => onShowToast("本地演示数据已是最新。")}>
+              <IconButton label="刷新工作流" onClick={onRefreshWorkflows}>
                 <RefreshCw size={15} strokeWidth={1.5} />
               </IconButton>
             </div>
 
             {filteredWorkflows.length === 0 ? (
-              <p className="px-2 py-2 text-[11px] text-faint">没有匹配的工作流。</p>
+              <p className="px-2 py-2 text-[11px] text-faint">
+                {normalizedQuery ? "没有匹配的工作流。" : "这个工作区还没有工作流。"}
+              </p>
             ) : (
               filteredWorkflows.map((workflow) => {
-                const open = openWorkflow === workflow.id;
-                const failed = workflow.runs.some((run) => run.state === "failed");
+                const open = selectedWorkflowId === workflow.id;
+                const failed = workflow.runs.some((run) => isRunFailure(run));
+                const running = workflow.runs.some((run) =>
+                  ["RUNNING", "PENDING", "READY"].includes(runState(run)),
+                );
+                const visible = showAllRuns.has(workflow.id) ? workflow.runs : workflow.runs.slice(0, 3);
                 return (
                   <div key={workflow.id}>
                     <button
                       type="button"
-                      onClick={() => setOpenWorkflow(open ? "" : workflow.id)}
+                      onClick={() => onSelectWorkflow(workflow.id)}
                       className="flex h-[42px] w-full items-center gap-1.5 rounded-[6px] px-1.5 text-left text-[14px] text-[#566276] transition-colors hover:bg-[#f0f2f7]"
                       aria-expanded={open}
                     >
@@ -254,8 +287,11 @@ export function Sidebar({
                       </span>
                       {failed ? (
                         <span className="flex flex-none items-center gap-1 text-[10px] text-red">
-                          <span className="h-1.5 w-1.5 rounded-full bg-red" />1 失败
+                          <span className="h-1.5 w-1.5 rounded-full bg-red" />
+                          {workflow.runs.filter((run) => isRunFailure(run)).length} 失败
                         </span>
+                      ) : running ? (
+                        <span className="flex-none text-[10px] text-primary">运行中</span>
                       ) : null}
                     </button>
 
@@ -264,40 +300,55 @@ export function Sidebar({
                         {workflow.runs.length === 0 ? (
                           <p className="px-2 pb-1 pl-8 text-[11px] text-faint">还没有运行记录。</p>
                         ) : (
-                          workflow.runs.map((run) => {
-                            const selected = run.id === "#128";
+                          visible.map((run) => {
+                            const selected = run.id === selectedRunId;
+                            const failure = isRunFailure(run);
                             return (
                               <button
                                 key={run.id}
                                 type="button"
-                                onClick={() => {
-                                  if (!selected) onShowToast("前端演示数据仅包含运行 #128。");
-                                }}
+                                onClick={() => onSelectRun(run.id)}
                                 className={`flex h-[38px] w-full items-center gap-1.5 rounded-[6px] px-1.5 text-left text-[13px] transition-colors ${
-                                  selected ? "bg-primary-soft font-medium text-primary-strong" : "text-[#566276] hover:bg-[#f0f2f7]"
+                                  selected
+                                    ? "bg-primary-soft font-medium text-primary-strong"
+                                    : "text-[#566276] hover:bg-[#f0f2f7]"
                                 }`}
                                 aria-current={selected ? "page" : undefined}
+                                title={run.target || run.id}
                               >
-                                {run.state === "failed" ? (
+                                {failure ? (
                                   <CircleX size={17} className="flex-none text-red" aria-hidden />
+                                ) : ["RUNNING", "PENDING", "READY"].includes(runState(run)) ? (
+                                  <Clock size={17} className="flex-none text-primary" aria-hidden />
                                 ) : (
                                   <CircleCheck size={17} className="flex-none text-green" aria-hidden />
                                 )}
-                                <span className="min-w-0 flex-1 truncate">{run.id}</span>
-                                <span className="flex-none text-[10px] text-[#9aa3b2]">{run.time}</span>
+                                <span className="min-w-0 flex-1 truncate">#{runShortId(run.id)}</span>
+                                <span className="flex-none text-[10px] text-[#9aa3b2]">
+                                  {relativeTime(run.startedAt || run.queuedAt)}
+                                </span>
                               </button>
                             );
                           })
                         )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onShowToast(`演示项目仅包含 ${runLabel(workflow.id)} 的运行 #128。`)
-                          }
-                          className="block px-2 py-1.5 pl-8 text-[11.5px] font-medium text-primary transition-colors hover:text-primary-strong"
-                        >
-                          查看全部 {workflow.total} 次运行 ›
-                        </button>
+                        {workflow.runs.length > 3 ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShowAllRuns((current) => {
+                                const next = new Set(current);
+                                if (next.has(workflow.id)) next.delete(workflow.id);
+                                else next.add(workflow.id);
+                                return next;
+                              })
+                            }
+                            className="block px-2 py-1.5 pl-8 text-[11.5px] font-medium text-primary transition-colors hover:text-primary-strong"
+                          >
+                            {showAllRuns.has(workflow.id)
+                              ? "收起运行记录"
+                              : `查看全部 ${workflow.runs.length} 次运行 ›`}
+                          </button>
+                        ) : null}
                       </div>
                     ) : null}
                   </div>
@@ -308,9 +359,16 @@ export function Sidebar({
         </div>
 
         <div className="mt-2 flex h-[38px] flex-none items-center gap-1.5 border-t border-line-soft px-[5px] pt-2 text-[11.5px] text-[#8c96a6]">
-          <span className="h-1.5 w-1.5 flex-none rounded-full bg-green shadow-[0_0_0_2px_var(--color-green-soft)]" />
-          <span className="flex-1">本地服务已连接</span>
-          <IconButton label="服务设置" onClick={() => onShowToast("服务设置将在连接 devpulse 服务端后可用。")}>
+          <span
+            className={`h-1.5 w-1.5 flex-none rounded-full ${
+              connected ? "bg-green shadow-[0_0_0_2px_var(--color-green-soft)]" : "bg-red"
+            }`}
+          />
+          <span className="flex-1">{connected ? "本地服务已连接" : "本地服务未连接"}</span>
+          <IconButton
+            label="服务设置"
+            onClick={() => onShowToast("服务配置请使用 devpulse server 命令。")}
+          >
             <Settings size={16} strokeWidth={1.4} />
           </IconButton>
         </div>
@@ -330,14 +388,13 @@ export function Sidebar({
         <IconButton label="工作流" onClick={onExpand}>
           <Workflow size={16} strokeWidth={1.5} />
         </IconButton>
-        <IconButton label="服务设置" onClick={() => onShowToast("服务设置将在连接 devpulse 服务端后可用。")}>
+        <IconButton
+          label="服务设置"
+          onClick={() => onShowToast("服务配置请使用 devpulse server 命令。")}
+        >
           <Settings size={16} strokeWidth={1.5} />
         </IconButton>
       </div>
     </aside>
   );
-}
-
-function runLabel(workflow: string) {
-  return workflow === "release" ? "release" : `工作流 ${workflow}`;
 }

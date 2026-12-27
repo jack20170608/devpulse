@@ -75,12 +75,23 @@ class RunDashboardTest {
                             "id=\"task-detail\"",
                             "data-sidebar-collapsed=\"false\"",
                             "data-detail-collapsed=\"false\"",
-                            "/previews/checkout.png",
                             "/_next/static/",
                             "运行工作流",
                             "任务详情",
-                            "结果 3");
+                            "还没有选中的运行",
+                            "OpenCode");
             assertThat(dashboard).doesNotContain("id=\"agent-sidebar\"", "type=\"password\"");
+
+            for (var legacyPath : new String[] {"/dashboard.html", "/workbench.html"}) {
+                var legacy =
+                        client.send(
+                                HttpRequest.newBuilder(URI.create(base + legacyPath))
+                                        .header("X-Devpulse-Client", "test")
+                                        .GET()
+                                        .build(),
+                                HttpResponse.BodyHandlers.ofString());
+                assertThat(legacy.statusCode()).isEqualTo(404);
+            }
 
             var scriptTag = "<script src=\"/_next/static/";
             var scriptStart = dashboard.indexOf(scriptTag);
@@ -98,20 +109,9 @@ class RunDashboardTest {
             assertThat(script.headers().firstValue("Content-Type").orElseThrow())
                     .contains("javascript");
 
-            var preview =
-                    client.send(
-                            HttpRequest.newBuilder(URI.create(base + "/previews/checkout.png"))
-                                    .header("X-Devpulse-Client", "test")
-                                    .GET()
-                                    .build(),
-                            HttpResponse.BodyHandlers.ofString());
-            assertThat(preview.statusCode()).isEqualTo(200);
-            assertThat(preview.headers().firstValue("Content-Type").orElseThrow())
-                    .contains("image/png");
-
             var logo =
                     client.send(
-                            HttpRequest.newBuilder(URI.create(base + "/logo.svg"))
+                            HttpRequest.newBuilder(URI.create(base + "/devpulse-logo.svg"))
                                     .header("X-Devpulse-Client", "test")
                                     .GET()
                                     .build(),

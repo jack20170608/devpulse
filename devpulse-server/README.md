@@ -23,37 +23,27 @@
 
 ### 三栏工作台
 
-默认看板位于 `GET /`，由 `devpulse-workbench/` 导出的 Next.js 静态站点提供（`index.html`、`_next/` 等，位于 `src/main/resources/static/`）；当前页面仍是使用 mock 数据的界面演示，尚未接入 `/api`。旧版看板仍保留在 `/dashboard.html`，上一版静态工作台仍在 `/workbench.html`，两者继续连接真实数据。更新前端后运行 `cd devpulse-workbench && npm run build:server`，再重新构建服务端即可随 JAR 发布。界面设计与交互说明见[三栏工作台与 AI 对话](../docs/design/workbench-ui.md)。
+默认看板位于 `GET /`，由 `devpulse-workbench/` 导出的 Next.js 静态站点提供（`index.html`、`_next/` 等，位于 `src/main/resources/static/`）。页面直接调用同源 `/api`，读取工作区、运行、任务详情、日志、工作流定义和 OpenCode 会话。旧版 `/dashboard.html` 与上一版静态 `/workbench.html` 已移除。更新前端后运行 `cd devpulse-workbench && npm run build:server`，再重新构建服务端即可随 JAR 发布。界面设计与交互说明见[三栏工作台与 AI 对话](../docs/design/workbench-ui.md)。
 
 `GET /api/runs/{id}` 的任务详情区分生命周期 `state` 与语言 `outcome`，包含动作、展示名、`failed`、`skipped`、`skipReason`、`attempts` 和 `result.results` 循环项。主动跳过不计为失败或成功，也不进入 Problems；`DEPENDENCY_FAILED` 表示依赖阻断。每个顶层任务只有一个图节点。旧库处理见[存储说明](../devpulse-storage/README.md)。
 
 工作台围绕“工作区 → 工作流 / 会话 → 运行 → 任务”组织：
 
-- **左栏**：工作区列表来自最近运行、OpenCode 会话和浏览器手动添加的目录；`+` 添加目录，`⋯` 移除。当前工作区下列出 AI 会话和工作流；工作流展开后显示最近三次运行，可通过「查看全部」展开完整列表。搜索框（`/`）过滤左栏的工作区、会话、工作流和运行。
+- **左栏**：工作区列表来自最近运行、OpenCode 会话和浏览器保存的目录；`+` 添加目录。当前工作区下列出 AI 会话和工作流；工作流展开后显示最近三次运行，可通过「查看全部」展开完整列表。搜索框过滤左栏的工作区、会话、工作流和运行。
 - **中间**：运行标题、状态和历史柱，拓扑图、时间线、任务列表三种视图，底部是当前会话。拓扑按依赖分层；三种视图共享任务选择，点击任务更新右栏。运行状态每 2.5 秒刷新。
 - **右栏**：当前任务的详情、日志和结果。结果列表从当前任务结果生成：`stdout`、`stderr`、`outputs.json`、`loop-results.json` 或 `error`；文本和 JSON 可预览、可下载。后续结果类型通过 `result.artifacts` 的 `kind`（`json`、`table`、`screenshot`、`text`）进入同一个预览区；当前执行器尚不生成 artifact，所以截图和表格预览会在后端提供产物后出现。
-- **会话**：可新建、切换和发送消息；首条消息自动创建 OpenCode 会话。新版暂不提供会话设置、权限审批和停止执行，这些仍在旧版看板中。查看运行不需要先建会话。
+- **会话**：可新建、切换和发送消息；首条消息自动创建 OpenCode 会话。会话设置、权限审批和停止执行暂不在本工作台提供。查看运行不需要先建会话。
 - **运行操作**：`运行工作流` 在当前工作区提交选中的工作流，或从所选历史运行的 `workflowPath` 重跑；`查看定义` 只读显示已登记工作流的 YAML。同一工作区已有活动运行时，服务端拒绝新的提交（409）。
 - **刷新与范围**：看板最多显示服务端返回的最近 100 次运行；日志单次最多返回末尾 64 KiB。工作区列表和当前选择保存在当前浏览器；展开状态只影响当前页面。看板不支持修改工作流。
 - **任务详情面板**：右侧面板的左边界可拖动调整宽度，宽度记在当前浏览器；头部「展开」在默认宽度和加宽之间切换，「关闭」后面板收起，中间运行区铺满，顶栏按钮可重新打开。拖动后 DAG 会自动重新适配宽度。
 - **窗口宽度**：桌面宽屏填满窗口；1280 px 以下左右栏收窄，1100 px 以下左右栏改为抽屉，由顶栏的导航／任务详情按钮打开，520 px 以下进一步收紧顶部操作、隐藏运行历史柱和状态计数。窄屏下左栏选择后自动收起，点击任务会自动打开任务详情抽屉。
 
-旧版看板 `/dashboard.html` 仍可用于完整运行历史筛选、关键路径、Problems 过滤、工作区重命名/归档、目录选择器、工作流浏览、系统信息，以及 OpenCode 会话设置、权限审批和停止执行。旧版看板还保留工作区选择弹窗（从服务端用户主目录浏览目录）；这些操作不会更改磁盘目录、工作流或运行历史。
-
-旧版看板还支持：`?view=timeline|tasks` 与 `#<task>` 直接打开运行视图和任务；可折叠侧栏与面板；Follow 日志；工作区 Pinned / Recent 分组与运行日期分组；跨工作区搜索；运行历史筛选；以及只读的环境诊断与 Devpulse 配置。修改配置仍用 `devpulse server config`。
 
 ### OpenCode 桥（可选）
 
-新版工作台的底部对话区支持选择、新建会话和发送消息，并显示 OpenCode 的文本回复与错误。会话设置、权限审批和停止执行仍在旧版看板中提供。
+工作台的底部对话区支持选择、新建会话和发送消息，并显示 OpenCode 的文本回复与错误。先运行 `opencode serve --hostname 127.0.0.1 --port 4096`；必须先选工作区，首条消息自动创建会话。会话设置、权限审批、停止执行和原始事件浏览暂不在本工作台提供。服务端仅在内存中保留每个会话最近 2000 条事件（含用户输入），重启后工作台不再显示这些会话。
 
-旧版看板 `/dashboard.html` 默认打开聊天工作区（`?view=chat`），仅接入 OpenCode。先运行 `opencode serve --hostname 127.0.0.1 --port 4096`。必须先选工作区才能新建聊天。点击目录名或行内「+」开始新对话，首条消息自动创建会话；
-Enter 发送，Shift+Enter 换行。点击目录前的箭头收起或展开会话，点击标题继续对话。窄屏用左上角按钮打开侧栏。
-直连使用所选工作区目录。**Settings** 可设置标题，桥接模式还可单独指定沙箱目录和通道；
-会话始终归属本机工作区，切换模式不影响已有会话。
-回复按文本增量显示，可停止执行、审批当前会话的请求，或在 **Events** 查看最近 500 条原始事件。
-服务端仅在内存中保留每个会话最近 2000 条事件（含用户输入），重启后看板不再显示这些会话。
-它走 `/api/opencode`：`direct` 模式由服务端直接调用 `opencode serve`；`bridge` 模式只读写共享目录，
-由 sandbox 内的 Java shim 调用 loopback 上的 opencode。
+它走 `/api/opencode`：`direct` 模式由服务端直接调用 `opencode serve`；`bridge` 模式只读写共享目录，由 sandbox 内的 Java shim 调用 loopback 上的 opencode。
 
 ```bash
 DEVPULSE_OPENCODE_MODE=bridge \
@@ -68,11 +58,7 @@ devpulse opencode mode bridge
 HTTP Basic 密码。`bridge` 模式要求一个 channel 只有一个 host 和一个 sandbox shim 写；命令可能重放，
 并且过期后不再执行。详见 [devpulse-opencode/README.md](../devpulse-opencode/README.md)。
 
-点击或添加工作区会打开 **Workflows**，先列出该目录 `.workflow/` 下的 `.yaml` 文件，
-再单独显示个人工作流。点击文件后才校验并显示任务数、依赖图和只读 YAML；无效文件只在自己的
-详情中报错，不影响列表。用 **Refresh** 重新读取磁盘，不需要导入文件或同步数据库。
-选定一个工作区和通过校验的工作流后，点击 **Run workflow**，服务端会在该工作区运行它，
-看板会打开这次运行的详情。同一工作区已有活动运行时，服务端会拒绝新的提交。
+工作流列表来自 `GET /api/workflows?workspace=...`；选择工作流后，「查看定义」读取只读 YAML，「运行工作流」在当前工作区提交运行，提交成功后会打开新运行。同一工作区已有活动运行时，服务端会拒绝新的提交。工作流列表不使用旧版中的目录浏览或手动导入。
 
 默认情况下，浏览器需要启动 token。将 `server.browser-auth = false` 写入配置文件
 可关闭随机 token 与浏览器认证，直接访问根 URL。此模式下读取 API 无需凭证；
@@ -251,24 +237,21 @@ It registers no CLI command; `devpulse server run|status|stop` come from the uni
 
 ### Three-pane workbench
 
-The default dashboard is served at `GET /` from the Next.js static export in `devpulse-workbench/` (`index.html`, `_next/`, and related files under `src/main/resources/static/`). It is still a UI preview with mock data and is not connected to `/api` yet. The previous dashboard remains available at `/dashboard.html`; the earlier static workbench remains at `/workbench.html`; both still use real data. After frontend changes, run `cd devpulse-workbench && npm run build:server` and rebuild the server to ship the new assets in the JAR. See the [three-pane workbench and AI chat proposal](../docs/design/workbench-ui.md) for the design and interaction notes.
+The default dashboard is served at `GET /` from the Next.js static export in `devpulse-workbench/` (`index.html`, `_next/`, and related files under `src/main/resources/static/`). It calls the same-origin `/api` for workspaces, runs, task details, logs, workflow definitions, and OpenCode sessions. The previous `/dashboard.html` and the earlier static `/workbench.html` have been removed. After frontend changes, run `cd devpulse-workbench && npm run build:server` and rebuild the server to ship the new assets in the JAR. See the [three-pane workbench and AI chat proposal](../docs/design/workbench-ui.md) for the design and interaction notes.
 
 Task details in `GET /api/runs/{id}` distinguish lifecycle `state` from language `outcome` and include action, display name, `failed`, `skipped`, `skipReason`, `attempts`, and loop items in `result.results`. Intentional skips count as neither successes nor failures and are excluded from Problems. `DEPENDENCY_FAILED` indicates blocking. Each top-level task has one graph node. See [storage instructions](../devpulse-storage/README.md) for older databases.
 
 The workbench is organized as workspace → workflows/chats → runs → tasks:
 
-- **Left**: workspaces come from recent runs, OpenCode sessions, and directories added in this browser. Use `+` to add a directory and `⋯` to remove one. The selected workspace lists AI sessions and workflows; a workflow expands to its three latest runs, with "View all" for the full list. Search (`/`) filters workspaces, sessions, workflows, and runs in the left pane.
+- **Left**: workspaces come from recent runs, OpenCode sessions, and directories saved in this browser. Use `+` to add a directory. The selected workspace lists AI sessions and workflows; a workflow expands to its three latest runs, with "View all" for the full list. Search filters workspaces, sessions, workflows, and runs in the left pane.
 - **Center**: the run title, status, and history bars; graph, timeline, and task table views; and the conversation below. The graph is layered by dependencies; all three views share task selection, and clicking a task updates the right panel. Run status refreshes every 2.5 seconds.
 - **Right**: task details, logs, and results. The result list is built from the current task result: `stdout`, `stderr`, `outputs.json`, `loop-results.json`, or `error`. Text and JSON can be previewed and downloaded. Future result kinds enter the same preview area through `result.artifacts` and its `kind` (`json`, `table`, `screenshot`, `text`). The executor does not yet emit artifacts, so screenshot and table previews will appear only after the backend supplies them.
-- **Chat**: create, switch, and send messages; the first message creates an OpenCode session. Session settings, permission approvals, and stopping execution remain in the previous dashboard. Inspecting runs does not require a session.
+- **Chat**: create, switch, and send messages; the first message creates an OpenCode session. Session settings, permission approvals, and stopping execution are not available in this workbench yet. Inspecting runs does not require a session.
 - **Run actions**: "Run workflow" submits the selected workflow in the current workspace, or reruns the selected historical run from its `workflowPath`. "View definition" shows registered workflow YAML read-only. The server rejects a new submission while the workspace has an active run (409).
 - **Refresh and scope**: the dashboard shows at most the latest 100 runs returned by the server; each log response contains at most the last 64 KiB. The workspace list and current selection stay in this browser; expanded state is per page. The dashboard cannot edit workflows.
 - **Task detail pane**: drag its left boundary to change its width; the width is remembered in this browser. The header expand button toggles between the default and a wider pane, and close collapses it so the center fills the window; the top-bar button reopens it. The DAG refits after a resize.
 - **Window width**: the dashboard fills wide desktop windows. Below 1280 px the side panes narrow, and below 1100 px they become drawers opened from the navigation and task-detail buttons in the top bar. Below 520 px the top actions tighten, and the run history bars and status counts are hidden. On narrow screens, choosing a workspace closes the navigation, and clicking a task opens the task-detail drawer.
 
-The previous dashboard at `/dashboard.html` still provides full run-history filters, critical path, Problems filtering, workspace rename/archive, the directory picker, workflow browsing, system information, and OpenCode session settings, permission approvals, and stop execution. It also keeps the workspace picker (browsing from the server user's home directory); these actions do not change directories, workflows, or run history.
-
-The previous dashboard also supports `?view=timeline|tasks` and `#<task>` deep links, collapsible sidebars and panels, Follow logs, Pinned/Recent workspace grouping, date-grouped run history, cross-workspace search, run-history filters, and read-only environment diagnostics and Devpulse configuration. Use `devpulse server config` to change settings.
 
 ### Configuration hierarchy and precedence
 
@@ -307,20 +290,9 @@ values and their sources.
 
 ### OpenCode bridge (optional)
 
-The new workbench's bottom chat area supports choosing and creating sessions and sending messages, and displays OpenCode text replies and errors. Session settings, permission approvals, and stop execution remain in the previous dashboard.
+The workbench's bottom chat supports choosing and creating sessions and sending messages, and displays OpenCode text replies and errors. Start `opencode serve --hostname 127.0.0.1 --port 4096` first; select a workspace, and the first message creates the session. Session settings, permission approvals, stop execution, and raw-event inspection are not available in this workbench yet. The server keeps only the last 2,000 events per chat (including prompts) in memory; chats disappear from the workbench on restart.
 
-The previous dashboard at `/dashboard.html` opens the chat workspace by default (`?view=chat`). It supports OpenCode only. Start `opencode serve --hostname 127.0.0.1 --port 4096` first. Select a workspace before starting
-a chat. Click a directory name or its “+” to start a conversation. The first message creates the
-session. Enter sends and Shift+Enter inserts a newline. Toggle the arrow to collapse or expand
-chats and click a title to resume. On narrow screens the top-left button opens the sidebar.
-Direct mode uses the selected workspace directory. **Settings** sets the title and, in bridge mode,
-a separate sandbox directory and channel. Chats remain under the host workspace; switching modes
-does not change existing chats. Replies appear incrementally. Stop execution, approve requests
-for the current chat or inspect the last 500 raw events under **Events**. The server keeps only the
-last 2,000 events per chat (including prompts) in memory; chats disappear from the dashboard on restart.
-Chat uses `/api/opencode`. In `direct` mode the server calls `opencode serve`; in
-`bridge` mode it only reads and writes a shared directory, and a Java shim inside the sandbox
-calls the loopback opencode server.
+Chat uses `/api/opencode`. In `direct` mode the server calls `opencode serve`; in `bridge` mode it only reads and writes a shared directory, and a Java shim inside the sandbox calls the loopback opencode server.
 
 ```bash
 DEVPULSE_OPENCODE_MODE=bridge \
@@ -335,14 +307,7 @@ devpulse opencode mode bridge
 and HTTP Basic password. In bridge mode one host and one sandbox shim own a channel; commands may
 replay and are not dispatched after they expire. See [devpulse-opencode/README.md](../devpulse-opencode/README.md).
 
-Selecting or adding a workspace opens **Workflows**. The page lists `.yaml` files from
-its `.workflow/` directory first and personal workflows separately. Selecting a file
-validates it and shows its task count, dependency graph, and read-only YAML. An invalid
-file reports its error in its own details without affecting the list. Use **Refresh**
-to reread files from disk; no import or database sync is needed.
-After selecting a workspace and a valid workflow, click **Run workflow**. The server
-runs it in that workspace, and the dashboard opens the new run. The server rejects
-submissions when the workspace already has an active run.
+Workflows come from `GET /api/workflows?workspace=...`. Selecting a workflow enables "View definition" for its read-only YAML and "Run workflow" to submit it in the current workspace; on success the workbench opens the new run. The server rejects submissions when the workspace already has an active run. The old directory browser and manual import are gone.
 
 By default, browsers need the per-boot token. Set `server.browser-auth = false` in the
 configuration file to disable the random token and browser authentication, so the dashboard is

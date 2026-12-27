@@ -59,7 +59,7 @@ devpulse-cli/            统一 CLI：入口、Workflow 命令与服务端子命
 devpulse-dist/           发行包
 ```
 
-前端工作台项目位于 `devpulse-workbench/`（Next.js + Tailwind CSS），可以导出为静态资源并打进 devpulse-server；当前是可交互的界面演示，数据为 mock，尚未连接服务端 API。详见 [DevPulse Workbench](devpulse-workbench/README.md)。
+前端工作台项目位于 `devpulse-workbench/`，已经接入 devpulse-server 的真实工作区、运行、任务、日志和 OpenCode 会话数据，并以静态资源形式随服务端 JAR 发布。详见 [DevPulse Workbench](devpulse-workbench/README.md)。
 
 项目版本仅在根 `pom.xml` 的 `<revision>` 中定义；子模块的 `<parent><version>` 使用 `${revision}` 引用，不维护独立版本号。`devpulse-dependencies` 和 `devpulse-bom` 只生成 POM。工具输出和 AI 生成的命令应先审核；devpulse 不提供沙箱，不内置模型调用或 Agent 循环；ACP 宿主与 MCP 执行接口是规划中的接入方式，当前尚未实现。
 
@@ -120,6 +120,6 @@ devpulse-cli/            Unified CLI: entry point, workflow commands, server sub
 devpulse-dist/           Release archive
 ```
 
-The frontend workbench lives in `devpulse-workbench/` (Next.js + Tailwind CSS) and can be exported into devpulse-server's static resources. It is currently an interactive UI preview with mock data and is not connected to the server API yet. See [DevPulse Workbench](devpulse-workbench/README.md).
+The frontend workbench lives in `devpulse-workbench/` and reads real workspaces, runs, tasks, logs, and OpenCode sessions from devpulse-server. It is shipped in the server JAR as static resources. See [DevPulse Workbench](devpulse-workbench/README.md).
 
 Define the project version only in the root `pom.xml`'s `<revision>` property; child `<parent><version>` fields reference `${revision}` instead of maintaining separate versions. `devpulse-dependencies` and `devpulse-bom` produce POMs only. Review tool output and AI-generated commands before using them; devpulse is not a sandbox, has no built-in model calls or agent loop, but ACP hosting and the MCP execution interface are planned integrations, not implemented yet.

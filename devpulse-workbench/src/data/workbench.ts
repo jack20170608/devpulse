@@ -1,4 +1,4 @@
-export type TaskStatus = "success" | "failed" | "skipped" | "running";
+export type TaskStatus = "success" | "failed" | "skipped" | "running" | "pending";
 
 export type ResultKind = "screenshot" | "json" | "table" | "text";
 
@@ -27,7 +27,10 @@ export interface TaskData {
   attempts: number;
   exitCode: number | null;
   results: ResultItem[];
-  log: string;
+  startedAt?: string;
+  finishedAt?: string;
+  error?: string;
+  skipReason?: string;
 }
 
 export interface ChatMessage {
@@ -41,362 +44,407 @@ export interface Session {
   id: string;
   name: string;
   time: string;
+  workspace?: string;
   messages: ChatMessage[];
 }
 
-export interface WorkflowRun {
+export interface SessionView {
   id: string;
-  state: "success" | "failed";
-  time: string;
+  title?: string;
+  workspace?: string;
+  createdAt?: string | number;
+}
+
+export interface OpencodeStatus {
+  mode?: string;
+  url?: string;
+  lastError?: string;
+}
+
+export interface ApiTaskResult {
+  outcome?: string;
+  stdout?: string;
+  stderr?: string;
+  outputs?: Record<string, unknown>;
+  results?: {
+    item?: unknown;
+    outcome?: string;
+    attempts?: number;
+    rc?: number;
+    skipReason?: string;
+    outputs?: Record<string, unknown>;
+  }[];
+  artifacts?: ApiArtifact[];
+}
+
+export interface ApiArtifact {
+  kind?: string;
+  name?: string;
+  title?: string;
+  filename?: string;
+  subtitle?: string;
+  description?: string;
+  text?: string;
+  data?: unknown;
+  url?: string;
+  columns?: string[];
+  rows?: (string | number)[][];
+}
+
+export interface ApiTask {
+  name: string;
+  needs?: string[];
+  state?: string;
+  outcome?: string;
+  action?: string;
+  displayName?: string;
+  attempts?: number;
+  exitCode?: number | null;
+  startedAt?: string;
+  finishedAt?: string;
+  skipReason?: string;
+  error?: string;
+  result?: ApiTaskResult;
+}
+
+export interface ApiRun {
+  id: string;
+  target?: string;
+  workflowId?: string;
+  workspace?: string;
+  state?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  queuedAt?: string;
+  workflowPath?: string;
+}
+
+export interface RunItem {
+  run: ApiRun;
+  workspace: string;
+}
+
+export interface RunSnapshot extends ApiRun {
+  tasks: ApiTask[];
+}
+
+export interface WorkflowDefinition {
+  id: string;
+  source?: string;
+  path?: string;
 }
 
 export interface Workflow {
   id: string;
-  runs: WorkflowRun[];
-  total: number;
+  source?: string;
+  path?: string;
+  runs: ApiRun[];
 }
 
-export interface WorkspaceNode {
-  name: string;
-  active?: boolean;
+export interface ApiEvent {
+  seq: number;
+  kind: string;
+  data?: unknown;
 }
 
-export interface WorkspaceGroup {
-  name: string;
-  expanded: boolean;
-  children: WorkspaceNode[];
+export function workspaceName(path: string) {
+  return path.split(/[\\/]/).filter(Boolean).at(-1) || path;
 }
 
-export const WORKSPACE = {
-  name: "commerce",
-  selected: "storefront",
-  children: [
-    { name: "storefront", active: true },
-    { name: "orders-api" },
-  ] as WorkspaceNode[],
-  other: ["data-lab"] as string[],
-};
+export function runShortId(id: string) {
+  return id.length > 9 ? id.slice(-6) : id;
+}
 
-export const SESSIONS: Session[] = [
-  {
-    id: "checkout-failure",
-    name: "结账测试失败排查",
-    time: "2m",
-    messages: [
-      {
-        id: "m1",
-        role: "user",
-        content: "这次发布为什么失败？帮我看下截图。",
-      },
-      {
-        id: "m2",
+export function runState(run: ApiRun | RunSnapshot | null | undefined) {
+  return String(run?.state || "PENDING").toUpperCase();
+}
+
+export function isRunFailure(run: ApiRun | RunSnapshot | null | undefined) {
+  return ["FAILED", "CANCELLED", "INTERRUPTED"].includes(runState(run));
+}
+
+export function runTime(run: ApiRun | undefined) {
+  const value = Date.parse(run?.startedAt || run?.queuedAt || "");
+  return Number.isFinite(value) ? value : -Infinity;
+}
+
+export function startSeconds(start: string | undefined, end: string | undefined) {
+  const from = Date.parse(start || "");
+  const to = end ? Date.parse(end) : Date.now();
+  if (!Number.isFinite(from)) return null;
+  return Math.max(0, ((Number.isFinite(to) ? to : Date.now()) - from) / 1000);
+}
+
+export function taskSeconds(task: ApiTask | undefined) {
+  if (!task || ["PENDING", "READY", "SKIPPED"].includes(String(task.state || "").toUpperCase())) {
+    return null;
+  }
+  return startSeconds(task.startedAt, task.finishedAt);
+}
+
+export function formatSeconds(seconds: number | null) {
+  if (seconds == null || !Number.isFinite(seconds)) return "—";
+  if (seconds < 60) return `${Math.round(seconds)} 秒`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.round(seconds % 60);
+  return rest ? `${minutes} 分 ${String(rest).padStart(2, "0")} 秒` : `${minutes} 分`;
+}
+
+export function shortSeconds(seconds: number | null) {
+  if (seconds == null || !Number.isFinite(seconds)) return "—";
+  if (seconds < 60) return `${Math.round(seconds)} s`;
+  return `${Math.floor(seconds / 60)}m ${String(Math.round(seconds % 60)).padStart(2, "0")}s`;
+}
+
+export function fullTime(value: string | undefined) {
+  const date = new Date(value || "");
+  if (!Number.isFinite(date.getTime())) return "尚未开始";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getMonth() + 1} 月 ${date.getDate()} 日 ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+export function clockTime(value: string | undefined) {
+  const date = new Date(value || "");
+  if (!Number.isFinite(date.getTime())) return "—";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+export function relativeTime(value: string | number | undefined) {
+  if (value == null) return "";
+  const stamp = typeof value === "number" ? value : Date.parse(value);
+  if (!Number.isFinite(stamp)) return "";
+  const seconds = Math.max(0, (Date.now() - stamp) / 1000);
+  if (seconds < 45) return "刚刚";
+  if (seconds < 3600) return `${Math.max(1, Math.round(seconds / 60))} 分钟前`;
+  if (seconds < 86400) return `${Math.round(seconds / 3600)} 小时前`;
+  if (seconds < 86400 * 7) return `${Math.round(seconds / 86400)} 天前`;
+  const date = new Date(stamp);
+  return `${date.getMonth() + 1} 月 ${date.getDate()} 日`;
+}
+
+export function taskStatusFromState(state: string | undefined): TaskStatus {
+  const value = String(state || "PENDING").toUpperCase();
+  if (value === "SUCCESS") return "success";
+  if (["FAILED", "CANCELLED", "INTERRUPTED"].includes(value)) return "failed";
+  if (value === "SKIPPED") return "skipped";
+  if (["RUNNING", "READY"].includes(value)) return "running";
+  return "pending";
+}
+
+export function taskStateLabel(state: string | undefined) {
+  return (
+    {
+      SUCCESS: "成功",
+      FAILED: "失败",
+      CANCELLED: "已取消",
+      INTERRUPTED: "已中断",
+      RUNNING: "运行中",
+      PENDING: "等待中",
+      READY: "就绪",
+      SKIPPED: "已跳过",
+    } as Record<string, string>
+  )[String(state || "PENDING").toUpperCase()] || String(state || "PENDING");
+}
+
+function resultEntriesFor(task: ApiTask): ResultItem[] {
+  const result = task.result || {};
+  const entries: ResultItem[] = [];
+  const add = (entry: Omit<ResultItem, "id">) => {
+    entries.push({ id: `r${entries.length}`, ...entry });
+  };
+  for (const artifact of result.artifacts || []) {
+    if (!artifact?.kind) continue;
+    const rawKind = String(artifact.kind).toLowerCase();
+    const kind: ResultKind =
+      rawKind === "image" || rawKind === "screenshot"
+        ? "screenshot"
+        : rawKind === "json"
+          ? "json"
+          : rawKind === "table"
+            ? "table"
+            : "text";
+    add({
+      kind,
+      title: artifact.name || artifact.title || artifact.filename || `artifact.${kind}`,
+      subtitle: artifact.subtitle || artifact.description || "结果",
+      source: artifact.url,
+      code: artifact.text ?? (artifact.data != null ? JSON.stringify(artifact.data, null, 2) : ""),
+      columns: artifact.columns,
+      rows: artifact.rows,
+    });
+  }
+  const outputs = result.outputs && Object.keys(result.outputs).length ? result.outputs : null;
+  if (outputs) {
+    add({
+      kind: "json",
+      title: "outputs.json",
+      subtitle: `任务输出 · ${Object.keys(outputs).length} 项`,
+      code: JSON.stringify(outputs, null, 2),
+    });
+  }
+  if (result.stdout) {
+    add({
+      kind: "text",
+      title: "stdout",
+      subtitle: `标准输出 · ${String(result.stdout).split("\n").length} 行`,
+      code: result.stdout,
+    });
+  }
+  if (result.stderr) {
+    add({
+      kind: "text",
+      title: "stderr",
+      subtitle: `错误输出 · ${String(result.stderr).split("\n").length} 行`,
+      code: result.stderr,
+    });
+  }
+  if (Array.isArray(result.results) && result.results.length) {
+    add({
+      kind: "json",
+      title: "loop-results.json",
+      subtitle: `循环结果 · ${result.results.length} 项`,
+      code: JSON.stringify(
+        result.results.map((item) => ({
+          item: item.item,
+          outcome: item.outcome,
+          attempts: item.attempts,
+          rc: item.rc,
+          skipReason: item.skipReason,
+          outputs: item.outputs,
+        })),
+        null,
+        2,
+      ),
+    });
+  }
+  if (!entries.length && task.error) {
+    add({
+      kind: "text",
+      title: "error",
+      subtitle: "任务错误",
+      code: task.error,
+    });
+  }
+  return entries;
+}
+
+function layoutTasks(tasks: Omit<TaskData, "x" | "y">[]) {
+  const byName = new Map(tasks.map((task) => [task.name, task]));
+  const depth = new Map<string, number>();
+  const visiting = new Set<string>();
+  const calc = (name: string): number => {
+    const cached = depth.get(name);
+    if (cached != null) return cached;
+    if (visiting.has(name)) return 0;
+    visiting.add(name);
+    let value = 0;
+    for (const dep of byName.get(name)?.needs || []) {
+      if (byName.has(dep)) value = Math.max(value, calc(dep) + 1);
+    }
+    visiting.delete(name);
+    depth.set(name, value);
+    return value;
+  };
+  tasks.forEach((task) => calc(task.name));
+  const columns = new Map<number, typeof tasks>();
+  const ordered = [...tasks].sort(
+    (a, b) => (depth.get(a.name) || 0) - (depth.get(b.name) || 0),
+  );
+  for (const task of ordered) {
+    const column = depth.get(task.name) || 0;
+    const list = columns.get(column) ?? [];
+    list.push(task);
+    columns.set(column, list);
+  }
+  const positions = new Map<string, { x: number; y: number }>();
+  for (const [column, entries] of columns) {
+    entries.forEach((task, row) => {
+      positions.set(task.name, { x: column * 206, y: row * 104 });
+    });
+  }
+  return positions;
+}
+
+export function adaptRunSnapshot(snapshot: RunSnapshot): TaskData[] {
+  const mapped: Omit<TaskData, "x" | "y">[] = (snapshot.tasks || []).map((task) => {
+    const seconds = taskSeconds(task);
+    const action = task.action || "—";
+    return {
+      id: task.name,
+      name: task.name,
+      action,
+      meta: `${action}${seconds == null ? "" : ` · ${shortSeconds(seconds)}`}`,
+      status: taskStatusFromState(task.state),
+      needs: task.needs || [],
+      duration: seconds == null ? "—" : shortSeconds(seconds),
+      timeRange: task.startedAt
+        ? `${clockTime(task.startedAt)}${task.finishedAt ? ` - ${clockTime(task.finishedAt)}` : " - 运行中"}`
+        : "尚未开始",
+      attempts: task.attempts ?? 0,
+      exitCode: task.exitCode ?? null,
+      results: resultEntriesFor(task),
+      startedAt: task.startedAt,
+      finishedAt: task.finishedAt,
+      error: task.error,
+      skipReason: task.skipReason,
+    };
+  });
+  const positions = layoutTasks(mapped);
+  return mapped.map((task) => ({
+    ...task,
+    x: positions.get(task.name)?.x ?? 0,
+    y: positions.get(task.name)?.y ?? 0,
+  }));
+}
+
+function eventData(event: ApiEvent) {
+  const raw = event?.data as { data?: unknown } | undefined;
+  if (raw?.data && typeof raw.data === "object") return raw.data as Record<string, unknown>;
+  if (event?.data && typeof event.data === "object") return event.data as Record<string, unknown>;
+  return {};
+}
+
+export function chatMessagesFromEvents(events: ApiEvent[]): ChatMessage[] {
+  const messages: { role: "user" | "assistant"; content: string; key?: string }[] = [];
+  const byKey = new Map<string, { role: "assistant"; content: string }>();
+  for (const event of [...events].sort((a, b) => (a.seq || 0) - (b.seq || 0))) {
+    const data = eventData(event);
+    if (event.kind === "chat.user") {
+      const text = typeof data.text === "string" ? data.text : "";
+      if (text) messages.push({ role: "user", content: text });
+    } else if (
+      event.kind === "session.text.delta" ||
+      event.kind === "session.text.ended" ||
+      event.kind === "session.text"
+    ) {
+      const key = String(data.assistantMessageID || data.messageID || data.id || "assistant");
+      let message = byKey.get(key);
+      if (!message) {
+        message = { role: "assistant", content: "" };
+        byKey.set(key, message);
+        messages.push(message);
+      }
+      if (event.kind === "session.text.ended" && typeof data.text === "string") {
+        message.content = data.text;
+      } else if (typeof data.delta === "string") {
+        message.content += data.delta;
+      } else if (typeof data.text === "string") {
+        message.content += data.text;
+      }
+    } else if (
+      ["session.execution.failed", "session.execution.interrupted", "bridge.error", "chat.send.failed"].includes(
+        event.kind,
+      )
+    ) {
+      const error = (data.error as { message?: string } | undefined)?.message;
+      messages.push({
         role: "assistant",
-        content:
-          "checkout-ui 等待「确认支付」按钮可用，30 秒后超时，导致 publish 被阻断。\n截图显示「库存不足」，接口也返回了 409。建议先核对测试商品的可售库存。",
-        chips: ["日志 L42", "checkout.png", "response.json"],
-      },
-    ],
-  },
-  {
-    id: "inventory-slow-query",
-    name: "分析库存慢查询",
-    time: "昨天",
-    messages: [
-      {
-        id: "m3",
-        role: "user",
-        content: "库存查询最近为什么变慢了？",
-      },
-      {
-        id: "m4",
-        role: "assistant",
-        content:
-          "先看 inventory 表的可用库存索引和最近一次查询计划。这个会话是演示数据，接入 devpulse 服务端后会读取真实运行与日志。",
-      },
-    ],
-  },
-  {
-    id: "release-checklist",
-    name: "发布前检查清单",
-    time: "周五",
-    messages: [
-      {
-        id: "m5",
-        role: "user",
-        content: "发布前需要确认哪些检查？",
-      },
-      {
-        id: "m6",
-        role: "assistant",
-        content:
-          "建议至少确认单元测试、接口测试、结账冒烟和库存服务健康。当前页面展示一次失败的 release 运行，方便对照检查项。",
-      },
-    ],
-  },
-];
-
-export const WORKFLOWS: Workflow[] = [
-  {
-    id: "release",
-    total: 128,
-    runs: [
-      { id: "#128", state: "failed", time: "今天 14:32" },
-      { id: "#127", state: "success", time: "今天 11:07" },
-      { id: "#126", state: "success", time: "昨天 18:45" },
-    ],
-  },
-  {
-    id: "nightly-check",
-    total: 42,
-    runs: [],
-  },
-  {
-    id: "sync-orders",
-    total: 11,
-    runs: [],
-  },
-];
-
-export const RUN_HISTORY = [
-  [12, true],
-  [18, true],
-  [22, true],
-  [17, true],
-  [26, true],
-  [18, true],
-  [29, false],
-  [20, false],
-  [30, true],
-  [17, false],
-  [26, false],
-  [31, false],
-  [29, false],
-  [34, true],
-  [26, false],
-  [32, false],
-] as const;
-
-export const TASKS: TaskData[] = [
-  {
-    id: "checkout",
-    name: "checkout",
-    action: "Bash",
-    meta: "Bash · 8 s",
-    status: "success",
-    x: 0,
-    y: 118,
-    needs: [],
-    duration: "8 s",
-    timeRange: "14:32:06 - 14:32:14",
-    attempts: 1,
-    exitCode: 0,
-    log: "$ checkout --workspace /workspace/storefront\ncheckout ok\n",
-    results: [
-      {
-        id: "checkout-stdout",
-        title: "stdout",
-        subtitle: "标准输出 · 1 行",
-        kind: "text",
-        code: "checkout ok",
-      },
-    ],
-  },
-  {
-    id: "build",
-    name: "build",
-    action: "Bash",
-    meta: "Bash · 30 s",
-    status: "success",
-    x: 190,
-    y: 118,
-    needs: ["checkout"],
-    duration: "30 s",
-    timeRange: "14:32:14 - 14:32:44",
-    attempts: 1,
-    exitCode: 0,
-    log: "$ build storefront\nbuild complete\n",
-    results: [
-      {
-        id: "build-stdout",
-        title: "stdout",
-        subtitle: "标准输出 · 1 行",
-        kind: "text",
-        code: "build complete",
-      },
-    ],
-  },
-  {
-    id: "unit-test",
-    name: "unit-test",
-    action: "Bash",
-    meta: "Bash · 21 s",
-    status: "success",
-    x: 380,
-    y: 10,
-    needs: ["build"],
-    duration: "21 s",
-    timeRange: "14:32:44 - 14:33:05",
-    attempts: 1,
-    exitCode: 0,
-    log: "$ unit-test\n21 tests passed\n",
-    results: [
-      {
-        id: "unit-stdout",
-        title: "stdout",
-        subtitle: "标准输出 · 1 行",
-        kind: "text",
-        code: "21 tests passed",
-      },
-    ],
-  },
-  {
-    id: "checkout-ui",
-    name: "checkout-ui",
-    action: "Playwright",
-    meta: "Playwright · 30 s",
-    status: "failed",
-    x: 380,
-    y: 118,
-    needs: ["build"],
-    duration: "30 s",
-    timeRange: "14:32:44 - 14:33:14",
-    attempts: 1,
-    exitCode: 1,
-    log: `14:32:44  checkout-ui 开始
-14:32:44  navigating to /checkout
-14:32:45  waiting for [data-testid="pay-button"] to be enabled
-14:33:14  TimeoutError: page.waitForSelector('[data-testid="pay-button"]:not([disabled])') exceeded 30000ms
-14:33:14  screenshot saved: checkout.png
-14:33:14  response: GET /api/inventory/sku_1024 → 409
-14:33:14  checkout-ui 失败，退出码 1`,
-    results: [
-      {
-        id: "checkout-png",
-        title: "checkout.png",
-        subtitle: "Playwright 截图 · 800 × 640",
-        kind: "screenshot",
-        source: "/previews/checkout.png",
-      },
-      {
-        id: "response-json",
-        title: "response.json",
-        subtitle: "接口响应 · HTTP 409 · 1.2 KB",
-        kind: "json",
-        code: `{
-  "error": "INSUFFICIENT_STOCK",
-  "message": "Requested quantity exceeds available stock",
-  "item": "sku_1024",
-  "available": 0,
-  "requested": 1,
-  "status": 409
-}`,
-      },
-      {
-        id: "inventory",
-        title: "inventory",
-        subtitle: "数据库查询 · 3 行 × 4 列",
-        kind: "table",
-        columns: ["sku", "name", "stock", "reserved"],
-        rows: [
-          ["sku_1024", "Air 头戴式耳机", 0, 0],
-          ["sku_1025", "石墨黑 · 标准版", 4, 2],
-          ["sku_1026", "Air 头戴式耳机", 2, 2],
-        ],
-      },
-    ],
-  },
-  {
-    id: "api-test",
-    name: "api-test",
-    action: "HTTP",
-    meta: "HTTP · 4 s",
-    status: "success",
-    x: 380,
-    y: 226,
-    needs: ["build"],
-    duration: "4 s",
-    timeRange: "14:32:44 - 14:32:48",
-    attempts: 1,
-    exitCode: 0,
-    log: "GET /api/health → 200\n",
-    results: [
-      {
-        id: "api-json",
-        title: "response.json",
-        subtitle: "接口响应 · HTTP 200 · 412 B",
-        kind: "json",
-        code: `{
-  "status": "ok",
-  "service": "inventory",
-  "latencyMs": 42,
-  "checkedAt": "2026-12-20T14:32:48+08:00"
-}`,
-      },
-    ],
-  },
-  {
-    id: "publish",
-    name: "publish",
-    action: "Bash",
-    meta: "依赖阻断 · —",
-    status: "skipped",
-    x: 614,
-    y: 118,
-    needs: ["unit-test", "checkout-ui", "api-test"],
-    duration: "—",
-    timeRange: "—",
-    attempts: 0,
-    exitCode: null,
-    log: "跳过：DEPENDENCY_FAILED（checkout-ui 失败）",
-    results: [],
-  },
-];
-
-export const RUN = {
-  id: "#128",
-  workflow: "release",
-  title: "运行 #128",
-  date: "12 月 20 日 14:32:06",
-  duration: "1 分 08 秒",
-  counts: [
-    { label: "成功", value: 4, tone: "success" as const },
-    { label: "失败", value: 1, tone: "failed" as const },
-    { label: "阻断", value: 1, tone: "blocked" as const },
-  ],
-  workspace: "storefront",
-  breadcrumb: ["commerce", "storefront", "release"],
-};
-
-export const WORKFLOW_YAML = `name: release
-vars:
-  app: storefront
-
-tasks:
-  - id: checkout
-    action: bash
-    shell: checkout --workspace "$DEVPULSE_WORKSPACE"
-
-  - id: build
-    needs: [checkout]
-    action: bash
-    shell: build storefront
-
-  - id: unit-test
-    needs: [build]
-    action: bash
-    shell: unit-test
-
-  - id: checkout-ui
-    needs: [build]
-    action: playwright
-    shell: playwright test checkout.spec.ts
-
-  - id: api-test
-    needs: [build]
-    action: http
-    shell: curl -fsS http://localhost:8080/api/health
-
-  - id: publish
-    needs: [unit-test, checkout-ui, api-test]
-    action: bash
-    shell: deploy storefront`;
+        content: error || (typeof data.message === "string" ? data.message : event.kind),
+      });
+    }
+  }
+  return messages
+    .filter((message) => message.content)
+    .map((message, index) => ({ ...message, id: `m-${index}-${message.role}` }));
+}
