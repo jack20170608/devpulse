@@ -70,61 +70,44 @@ class RunDashboardTest {
             assertThat(dashboard)
                     .contains(
                             "lang=\"zh-CN\"",
-                            "href=\"/workbench.css\"",
-                            "src=\"/workbench.js\"",
+                            "<title>DevPulse Workbench</title>",
                             "aria-label=\"工作区导航\"",
-                            "id=\"workspace-list\"",
-                            "id=\"chat-list\"",
-                            "id=\"workflow-list\"",
-                            "id=\"run-title\"",
-                            "id=\"run-workflow\"",
-                            "id=\"view-definition\"",
-                            "id=\"run-tabs\"",
-                            "data-run-view=\"graph\"",
-                            "data-run-view=\"timeline\"",
-                            "data-run-view=\"tasks\"",
-                            "id=\"dag-board\"",
-                            "id=\"chat-form\"",
-                            "id=\"chat-input\"",
-                            "id=\"task-title\"",
-                            "data-task-tab=\"result\"",
-                            "id=\"result-list\"",
-                            "id=\"result-preview\"",
-                            "id=\"workspace-dialog\"",
-                            "id=\"definition-dialog\"",
-                            "id=\"nav-toggle\"",
-                            "id=\"detail-toggle\"",
-                            "id=\"detail-expand\"",
-                            "id=\"detail-resizer\"",
-                            "id=\"wb-backdrop\"",
+                            "id=\"task-detail\"",
+                            "data-sidebar-collapsed=\"false\"",
+                            "data-detail-collapsed=\"false\"",
+                            "/previews/checkout.png",
+                            "/_next/static/",
                             "运行工作流",
-                            "任务详情");
-            assertThat(dashboard)
-                    .doesNotContain(
-                            "id=\"agent-sidebar\"",
-                            "type=\"password\"",
-                            "data-page=\"environment\"",
-                            "search-workspaces",
-                            "id=\"system-dialog\"");
+                            "任务详情",
+                            "结果 3");
+            assertThat(dashboard).doesNotContain("id=\"agent-sidebar\"", "type=\"password\"");
 
-            var script = read(client, base + "/workbench.js");
-            assertThat(script)
-                    .contains(
-                            "\"X-Devpulse-Client\": \"workbench\"",
-                            "/api/opencode/sessions",
-                            "resultEntriesFor",
-                            "renderWorkflowList",
-                            "renderGraph",
-                            "submitWorkflow",
-                            "renderTaskTable");
-            var css = read(client, base + "/workbench.css");
-            assertThat(css)
-                    .contains(
-                            ":root {",
-                            ".chat-dock",
-                            ".wb-task-table",
-                            ".preview-shell",
-                            ".result-item");
+            var scriptTag = "<script src=\"/_next/static/";
+            var scriptStart = dashboard.indexOf(scriptTag);
+            assertThat(scriptStart).isGreaterThan(-1);
+            var pathStart = scriptStart + "<script src=\"".length();
+            var scriptPath = dashboard.substring(pathStart, dashboard.indexOf('"', pathStart));
+            var script =
+                    client.send(
+                            HttpRequest.newBuilder(URI.create(base + scriptPath))
+                                    .header("X-Devpulse-Client", "test")
+                                    .GET()
+                                    .build(),
+                            HttpResponse.BodyHandlers.ofString());
+            assertThat(script.statusCode()).isEqualTo(200);
+            assertThat(script.headers().firstValue("Content-Type").orElseThrow())
+                    .contains("javascript");
+
+            var preview =
+                    client.send(
+                            HttpRequest.newBuilder(URI.create(base + "/previews/checkout.png"))
+                                    .header("X-Devpulse-Client", "test")
+                                    .GET()
+                                    .build(),
+                            HttpResponse.BodyHandlers.ofString());
+            assertThat(preview.statusCode()).isEqualTo(200);
+            assertThat(preview.headers().firstValue("Content-Type").orElseThrow())
+                    .contains("image/png");
 
             var logo =
                     client.send(

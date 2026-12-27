@@ -23,7 +23,7 @@
 
 ### 三栏工作台
 
-默认看板位于 `GET /`，由 `workbench.html`、`workbench.css`、`workbench.js` 提供；旧版看板仍保留在 `/dashboard.html`。界面设计与交互说明见[三栏工作台与 AI 对话](../docs/design/workbench-ui.md)。
+默认看板位于 `GET /`，由 `devpulse-workbench/` 导出的 Next.js 静态站点提供（`index.html`、`_next/` 等，位于 `src/main/resources/static/`）；当前页面仍是使用 mock 数据的界面演示，尚未接入 `/api`。旧版看板仍保留在 `/dashboard.html`，上一版静态工作台仍在 `/workbench.html`，两者继续连接真实数据。更新前端后运行 `cd devpulse-workbench && npm run build:server`，再重新构建服务端即可随 JAR 发布。界面设计与交互说明见[三栏工作台与 AI 对话](../docs/design/workbench-ui.md)。
 
 `GET /api/runs/{id}` 的任务详情区分生命周期 `state` 与语言 `outcome`，包含动作、展示名、`failed`、`skipped`、`skipReason`、`attempts` 和 `result.results` 循环项。主动跳过不计为失败或成功，也不进入 Problems；`DEPENDENCY_FAILED` 表示依赖阻断。每个顶层任务只有一个图节点。旧库处理见[存储说明](../devpulse-storage/README.md)。
 
@@ -251,7 +251,7 @@ It registers no CLI command; `devpulse server run|status|stop` come from the uni
 
 ### Three-pane workbench
 
-The default dashboard is served at `GET /` by `workbench.html`, `workbench.css`, and `workbench.js`. The previous dashboard remains available at `/dashboard.html`. See the [three-pane workbench and AI chat proposal](../docs/design/workbench-ui.md) for the design and interaction notes.
+The default dashboard is served at `GET /` from the Next.js static export in `devpulse-workbench/` (`index.html`, `_next/`, and related files under `src/main/resources/static/`). It is still a UI preview with mock data and is not connected to `/api` yet. The previous dashboard remains available at `/dashboard.html`; the earlier static workbench remains at `/workbench.html`; both still use real data. After frontend changes, run `cd devpulse-workbench && npm run build:server` and rebuild the server to ship the new assets in the JAR. See the [three-pane workbench and AI chat proposal](../docs/design/workbench-ui.md) for the design and interaction notes.
 
 Task details in `GET /api/runs/{id}` distinguish lifecycle `state` from language `outcome` and include action, display name, `failed`, `skipped`, `skipReason`, `attempts`, and loop items in `result.results`. Intentional skips count as neither successes nor failures and are excluded from Problems. `DEPENDENCY_FAILED` indicates blocking. Each top-level task has one graph node. See [storage instructions](../devpulse-storage/README.md) for older databases.
 
